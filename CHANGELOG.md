@@ -2,7 +2,7 @@
 
 형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전: [SemVer](https://semver.org/lang/ko/)
 
-## [Unreleased] — AI Agent Boarding (`feature/ai-agent-boarding`)
+## [0.4.0.dev0] - 개발 버전 — AI Agent Boarding (`feature/ai-agent-boarding`)
 
 - AI 탑승 센터: Claude Code 또는 Codex CLI가 실습 Lab을 관측하고 방어를 제안. 변경은 관리자 승인 → 기존 적용·자동 롤백 흐름으로만 실행 ([docs/AI_AGENT_BOARDING.md](docs/AI_AGENT_BOARDING.md))
 - fac-mcp 어댑터(공식 MCP Python SDK, 새 의존성 `mcp>=2.3,<3`)와 도구 12개, 세션 토큰, 시간·호출 한도
