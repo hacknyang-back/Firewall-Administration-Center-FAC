@@ -13,6 +13,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -29,12 +30,13 @@ from ..deps import Ctx
 from ..engine import ids, lab, suricata
 from ..models import FacConfig
 from . import tools
-from .providers import PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args
+from .providers import PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args, spawn_argv
 
 ADAPTER = Path(__file__).with_name("mcp_server.py")
 CONFIRM_SEC = 180     # automatic rollback of an approved change unless an administrator confirms
 TURN_SEC = 240
 MAX_RESULT = 16000    # characters of one tool result sent to the provider
+MAX_ARGS = 8000       # characters of one tool call; nothing larger is stored
 OPEN = ("applied",)   # proposal states that still wait for confirm / rollback
 
 SYSTEM = """You are the AI operator on board HackNyang FAC (Aegis), a firewall administration center. You defend an isolated \
@@ -61,7 +63,7 @@ class Manager:
         self.proc: subprocess.Popen | None = None
         self.workdir: Path | None = None
         self.queue: list[str] = []
-        self.turning = False
+        self.turning: str | None = None      # id of the session whose turn thread is running
         self.pending_apply: dict[str, object] = {}   # proposal id -> PendingApply
         self.stopping = threading.Event()
         self._recover()
@@ -90,6 +92,18 @@ class Manager:
         except (OSError, ValueError):
             self.s, self.events = None, []
             return
+        d = Path(self.s.pop("_workdir", None) or "-")
+        if d.name.startswith("fac-agent-") and d.parent == Path(tempfile.gettempdir()):
+            _kill_leftover(str(d))
+            shutil.rmtree(d, ignore_errors=True)
+        active = {b["ip"]: b for b in ids.BlockManager(self.c.data_dir).list(tools.LAB, 0)["active"]}
+        for p in self.s["proposals"]:
+            if p["state"] == "executing" and p["rollback"] == "unblock":
+                b = active.get(p["change"]["ip"])
+                p.update(state="active" if b else "failed", until=b["expires"] if b else None, note="server_restart")
+            elif p["state"] in ("applied", "executing"):  # ApplyManager.recover rolls an unconfirmed apply back at start
+                p.update(state="rolled_back", note="server_restart")
+        self._save()
         if self.s["status"] == "active":
             self._end("server_restart")
 
@@ -140,7 +154,14 @@ class Manager:
                 raise AgentError("session_exists", "an AI session is already running")
             if self.s and self.s["experiment_status"] == "running":
                 raise AgentError("experiment_open", "stop the previous experiment first")
+            self._need_settled()
             agent = agent_user()
+            self.token = secrets.token_urlsafe(32)
+            try:
+                self._make_workdir(agent, api_url, cafile)
+            except OSError:
+                self.token = None
+                raise
             run = self.c.store.running(tools.LAB)
             stamp = time.strftime("%Y%m%d-%H%M%S")
             sid = f"s-{stamp}-{secrets.token_hex(2)}"
@@ -156,21 +177,29 @@ class Manager:
                 "metrics": {"turns": 0, "tool_calls": 0, "refused": 0, "input_tokens": None, "output_tokens": None,
                             "cost_usd": None, "agent_ms": 0},
                 "proposals": [], "rounds": [], "restored": None, "availability": None,
+                "consent": {"by": user, "time": time.time(), "scope": "lab observations to the provider, operator CLI account"},
+                "_workdir": str(self.workdir),
                 "baseline": {"available": run is not None, "hash": tools.config_hash(run), "time": time.time()},
                 "_baseline": {"config": run.model_dump() if run else None,
                               "blocks": [b["ip"] for b in ids.BlockManager(self.c.data_dir).list(tools.LAB, 0)["active"]]},
             }
-            self.token = secrets.token_urlsafe(32)
-            self._make_workdir(agent, api_url, cafile)
             self._save()
         self.event("human", "session_start", experiment, {"provider": provider, "budget": self.s["budget"], "by": user})
-        self._audit(user, "agent-session-start", f"{provider}: {experiment}", request="session")
+        self._audit(user, "agent-session-start", f"{provider}: {experiment}", request="session", consent=True)
         threading.Thread(target=self._tick, args=(sid,), daemon=True).start()
         threading.Thread(target=self._begin, args=(sid, objective), daemon=True).start()
 
     def _make_workdir(self, agent, api_url: str, cafile: str | None) -> None:
         """Private directory of the agent account: adapter connection (limited token) and nothing else."""
-        self.workdir = d = Path(tempfile.mkdtemp(prefix="fac-agent-"))
+        d = Path(tempfile.mkdtemp(prefix="fac-agent-"))
+        try:
+            self._fill_workdir(d, agent, api_url, cafile)
+        except OSError:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        self.workdir = d
+
+    def _fill_workdir(self, d: Path, agent, api_url: str, cafile: str | None) -> None:
         conn = {"url": api_url, "token": self.token, "cafile": None}
         if cafile:
             shutil.copyfile(cafile, d / "fac.pem")
@@ -200,10 +229,11 @@ class Manager:
             if not self.active:
                 return
             self.queue.append(text)
-            if self.turning:
+            sid = self.s["id"]
+            if self.turning == sid:
                 return
-            self.turning = True
-        threading.Thread(target=self._turns, args=(self.s["id"],), daemon=True).start()
+            self.turning = sid
+        threading.Thread(target=self._turns, args=(sid,), daemon=True).start()
 
     def message(self, user: str, text: str) -> None:
         self._need_active()
@@ -213,12 +243,14 @@ class Manager:
     def _turns(self, sid: str) -> None:
         while True:
             with self.lock:
-                if not self.active or self.s["id"] != sid or not self.queue:
-                    self.turning = False
+                if self.s["id"] != sid:  # a turn of a stopped session ended late: the flag is not ours any more
+                    return
+                if not self.active or not self.queue:
+                    self.turning = None
                     return
                 m, b = self.s["metrics"], self.s["budget"]
                 if m["turns"] >= b["turns"]:
-                    self.turning = False
+                    self.turning = None
                     return self.stop_ai("system", "budget_turns")
                 text = "\n\n".join(self.queue)
                 self.queue.clear()
@@ -258,7 +290,7 @@ class Manager:
             with self.lock:
                 if not self.active or self.s["id"] != sid:
                     return
-                p = self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
+                p = self.proc = subprocess.Popen(spawn_argv(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
                                                  cwd=self.workdir / "cwd", start_new_session=True, **spawn_args(agent))
             timed_out = threading.Event()
             timer = threading.Timer(TURN_SEC, lambda: (timed_out.set(), _kill(p)))
@@ -299,7 +331,9 @@ class Manager:
                 return
             t = e["t"]
             if t == "ready":
-                self._set(thread=e.get("thread") or self.s["thread"], model=e.get("model") or self.s["model"])
+                thread = str(e.get("thread") or "")  # goes into the next command line
+                self._set(thread=thread if re.fullmatch(r"\w[\w-]{0,79}", thread) else self.s["thread"],
+                          model=str(e.get("model") or self.s["model"] or "")[:80] or None)
                 if e.get("mcp") not in (None, "connected", "pending"):
                     self._fail(sid, "mcp", f"fac-mcp did not start ({e['mcp']})")
             elif t in ("text", "tool"):
@@ -324,7 +358,8 @@ class Manager:
     # ------------------------------------------------------------------ tool calls (from fac-mcp)
 
     def authorize(self, token: str) -> None:
-        if not (self.active and self.token and hmac.compare_digest(token.encode(), self.token.encode())):
+        if not (self.active and self.token and hmac.compare_digest(token.encode(), self.token.encode())
+                and time.time() <= self.s["started"] + self.s["budget"]["minutes"] * 60):
             raise AgentError("token", "this AI session is not active")
 
     def call(self, token: str, name: str, args: dict) -> dict:
@@ -340,9 +375,12 @@ class Manager:
             verifying = any(p["state"] in OPEN for p in self.s["proposals"])
             self._set(activity="proposing" if t and t.kind == "propose" else "verifying" if verifying or (t and t.kind == "verify")
                       else "observing")
-            self.event("agent", "tool_call", name, {"args": args, "type": t.kind if t else "unknown"})
+            big = len(json.dumps(args, ensure_ascii=False)) > MAX_ARGS
+            self.event("agent", "tool_call", name[:80], {"args": {} if big else args, "type": t.kind if t else "unknown"})
         t0 = time.time()
         try:
+            if big:
+                raise tools.ToolError("arguments are too large")
             if t is None:
                 raise tools.ToolError("unknown tool")
             a = t.args.model_validate(args)
@@ -358,7 +396,7 @@ class Manager:
             if not ok:
                 self.s["metrics"]["refused"] += 1
             size = len(json.dumps(out, ensure_ascii=False))
-            self.event("system", "tool_result", name, {"ms": int((time.time() - t0) * 1000), "chars": size,
+            self.event("system", "tool_result", name[:80], {"ms": int((time.time() - t0) * 1000), "chars": size,
                                                        "result": _digest(out) if ok else out}, ok=ok)
             self._save()
         if not ok:
@@ -370,10 +408,13 @@ class Manager:
     def _propose(self, name: str, a) -> dict:
         if self.s["owner"] != "ai":
             raise tools.ToolError("the administrator has taken control; observe only")
-        if any(p["state"] in ("pending", "executing", "applied") for p in self.s["proposals"]):
-            raise tools.ToolError("a proposal is already waiting for a decision or confirmation; end your turn")
+        def one_at_a_time():
+            if any(p["state"] in ("pending", "executing", "applied") for p in self.s["proposals"]):
+                raise tools.ToolError("a proposal is already waiting for a decision or confirmation; end your turn")
+        one_at_a_time()
         rv = tools.review(self.c, name, a)
         with self.lock:
+            one_at_a_time()  # again: a parallel call may have passed the first check
             if not self.active or self.s["owner"] != "ai":
                 raise tools.ToolError("the session was stopped")
             p = {"id": f"p{len(self.s['proposals']) + 1}", "tool": name, "args": a.model_dump(), "change": rv["change"],
@@ -387,6 +428,11 @@ class Manager:
             self._audit(self._ai(), "agent-propose", f"{p['id']} {name} {json.dumps(rv['change'])}", request=name,
                         proposal=p["id"], approval="pending")
         return {"proposal": p["id"], "state": "waiting for the administrator", "next": "end your turn now"}
+
+    def _need_settled(self) -> None:
+        """An approved change still being executed would land after a restore, or in the next experiment."""
+        if self.s and any(p["state"] == "executing" for p in self.s["proposals"]):
+            raise AgentError("executing", "an approved change is still being executed; try again in a moment")
 
     def _ai(self) -> str:
         return f"ai:{self.s['provider']}"
@@ -527,9 +573,7 @@ class Manager:
             self.token = None
             self.queue.clear()
             self._cancel_pending(reason)
-            for p in self.s["proposals"]:  # only after a restart: ApplyManager.recover already rolled it back
-                if reason == "server_restart" and p["state"] in ("applied", "executing"):
-                    p.update(state="rolled_back", note=reason)
+            self.s.pop("_workdir", None)
             self._set(status="ended", ended=time.time(), end_reason=reason, activity="stopped", connection="disconnected")
             self.event("system", "session_end", reason)
 
@@ -576,6 +620,7 @@ class Manager:
                 raise AgentError("no_baseline", "the Lab had no confirmed configuration when the session started")
             if not lab.status(self.c.data_dir)["up"]:
                 raise AgentError("lab_down", "the Practice Lab is not running")
+            self._need_settled()
             self._cancel_pending("baseline_restored")
             for p in self.s["proposals"]:
                 if p["state"] in ("applied", "active"):
@@ -703,6 +748,7 @@ class Manager:
             s = self.s
             if not s:
                 return {"mode": "user", "session": None, "events": [], "recovery": None}
+            self._sync()
             live = tools.config_hash(tools.lab_config(self.c))
             rec = {"baseline_available": s["baseline"]["available"], "configuration_changed": s["baseline"]["available"] and live != s["baseline"]["hash"],
                    "open_changes": [p["id"] for p in s["proposals"] if p["state"] in ("applied", "active", "executing")]}
@@ -743,6 +789,16 @@ def _kill(p: subprocess.Popen) -> None:
             p.wait(2)
             return
         except subprocess.TimeoutExpired:
+            continue
+
+
+def _kill_leftover(workdir: str) -> None:
+    """Provider CLI and adapter of a FAC process that was killed: their command line names the session directory."""
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            if int(d.name) != os.getpid() and workdir.encode() in (d / "cmdline").read_bytes():
+                os.kill(int(d.name), signal.SIGKILL)
+        except (OSError, ValueError):
             continue
 
 

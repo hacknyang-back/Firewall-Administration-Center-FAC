@@ -22,7 +22,8 @@ registerStrings('ko', {
   'ab.expName': '실험 이름', 'ab.objective': '목표', 'ab.objectiveHint': 'AI에게 맡길 일을 적습니다. 예: Lab의 이상 징후를 찾고 필요한 방어를 제안해.',
   'ab.defaultExp': 'Lab 방어 실험', 'ab.defaultObj': 'Lab의 현재 상태를 관측하고 이상 징후가 있으면 가장 좁은 범위의 방어를 제안해.',
   'ab.minutes': '시간 한도(분)', 'ab.maxCalls': '도구 호출 한도',
-  'ab.consent': 'Lab의 정책, 세션, 경보 내용이 선택한 Provider에 전송되고, 이 서버에 로그인된 내 계정의 사용량이 쓰이는 것에 동의합니다.',
+  'ab.consent': 'Lab의 정책, 주소, 세션, 경보 내용이 선택한 Provider에 전송되고, 이 서버에 로그인된 내 계정의 사용량이 쓰이는 것에 동의합니다. Lab에 적용한 구성에 실제 주소나 이름이 있으면 그 값도 전송됩니다.',
+  'ab.subNote': '구독 로그인은 계정 소유자 본인만 사용하세요. 여러 사람이 쓰는 서버에는 API 키 로그인을 쓰세요.', 'ab.err.executing': '승인한 변경을 아직 실행하고 있습니다. 잠시 뒤 다시 시도하세요.',
   'ab.start': 'AI 세션 시작', 'ab.started': 'AI 세션을 시작했습니다', 'ab.needCheck': '먼저 Provider 연결을 확인하세요',
   'ab.canTitle': '탑승한 AI의 권한', 'ab.can1': '실습 Lab의 정책, 세션, IDS 경보, 차단 목록 조회', 'ab.can2': 'Lab 안의 정상 서비스 측정', 'ab.can3': '정책 추가와 변경, IDS 전환, 임시 주소 차단 제안',
   'ab.cannot1': '승인 없이 변경 실행', 'ab.cannot2': '호스트 방화벽, 관리자 설정, 감사 로그 접근', 'ab.cannot3': '셸, 파일, 저장소 사용',
@@ -76,7 +77,8 @@ registerStrings('en', {
   'ab.expName': 'Experiment name', 'ab.objective': 'Objective', 'ab.objectiveHint': 'What the AI should do, for example: look for anything unusual in the Lab and propose a defence if one is needed.',
   'ab.defaultExp': 'Lab defence', 'ab.defaultObj': 'Observe the current state of the Lab. If something looks wrong, propose the narrowest defence.',
   'ab.minutes': 'Time limit (minutes)', 'ab.maxCalls': 'Tool call limit',
-  'ab.consent': 'I agree that Lab policies, sessions and alerts are sent to the selected provider, and that the account logged in on this server is used for it.',
+  'ab.consent': 'I agree that Lab policies, addresses, sessions and alerts are sent to the selected provider, and that the account logged in on this server is used for it. Real addresses or names in the configuration applied to the Lab are sent too.',
+  'ab.subNote': 'A subscription login is for its owner only. On a server used by several people, log in with an API key.', 'ab.err.executing': 'An approved change is still being executed. Try again in a moment.',
   'ab.start': 'Start AI session', 'ab.started': 'AI session started', 'ab.needCheck': 'Check the provider connection first',
   'ab.canTitle': 'What the boarded AI may do', 'ab.can1': 'Read Lab policies, sessions, IDS alerts and blocks', 'ab.can2': 'Measure normal services inside the Lab', 'ab.can3': 'Propose policies, policy changes, IDS switching and temporary address blocks',
   'ab.cannot1': 'Change anything without approval', 'ab.cannot2': 'Reach the host firewall, administrator settings or the audit log', 'ab.cannot3': 'Use a shell, files or the repository',
@@ -226,7 +228,7 @@ function startForm(st, refresh) {
       h('label', h('input', { type: 'radio', name: 'ab-provider', value: p.id, checked: chosen === p.id, disabled: !ready(p), onchange: () => { chosen = p.id; paint(); } }),
         h('b', p.label), p.version ? h('span.faint', p.version) : null),
       h('span', !p.checked ? h('span.faint', t('ab.notChecked')) : ready(p) ? chip(t('ab.auth.' + (p.auth || 'other')), 'ok') : chip(t('ab.notReady'), 'bad')),
-      p.error ? h('p.ab-err', errText(p.error)) : null,
+      p.error ? h('p.ab-err', errText(p.error)) : p.auth === 'subscription' ? h('p.faint', t('ab.subNote')) : null,
       btn(t('ab.check'), { sm: true, icon: 'refresh', onclick: async () => { providers[p.id] = await act(api.post('/agent/providers/check', { provider: p.id })); if (ready(providers[p.id])) chosen = chosen || p.id; paint(); } }))));
   }
   chosen = Object.values(providers).find(ready)?.id || null;

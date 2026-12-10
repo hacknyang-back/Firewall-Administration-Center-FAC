@@ -1,0 +1,249 @@
+"""STEP 09-A: security and race regressions of AI Agent Boarding (findings SA-14 ...). The provider is the
+fake CLI of test_agent.py: these tests check FAC's own boundary, not a provider."""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fac.agent import providers, session, tools
+from fac.agent.providers import AgentError
+from fac.app import create_app
+from test_agent import BLOCK, H, UP, app, client, fake, start, until  # noqa: F401
+
+PUBLIC = {("post", "/api/login"), ("post", "/api/logout"), ("get", "/api/session")}
+SLEEP = "import time; time.sleep(60)"
+
+
+def ops(c):
+    for path, o in c.get("/api/openapi.json").json()["paths"].items():
+        for m in o:
+            yield m, path, re.sub(r"\{[^}]+\}", "x", path)
+
+
+# ------------------------------------------------------------------ scope of the session token
+
+def test_agent_token_is_refused_by_every_other_route(app, client):  # noqa: F811
+    """Enumerated from the OpenAPI schema: a new router cannot open itself to the agent."""
+    m = start(app)
+    agent = TestClient(app, headers=H | {"Authorization": f"Bearer {m.token}"})
+    opened = [(me, p) for me, p, url in ops(client) if agent.request(me.upper(), url, json={}).status_code != 401]
+    assert {x for x in opened if x not in PUBLIC} == {("get", "/api/agent/tools"), ("post", "/api/agent/tools/{name}")}
+    assert m.active
+
+
+def test_token_is_not_accepted_as_cookie_query_or_after_the_deadline(app):  # noqa: F811
+    m = start(app, minutes=1)
+    tok = m.token
+    c = TestClient(app, headers=H)
+    c.cookies.set("fac_session", tok)
+    assert c.get("/api/agent/tools").status_code == 401 and c.get("/api/config").status_code == 401
+    assert TestClient(app).get(f"/api/agent/tools?token={tok}").status_code == 401
+    m.s["started"] -= 61  # enforced on the request itself, not only by the background timer
+    with pytest.raises(AgentError):
+        m.authorize(tok)
+
+
+@pytest.mark.parametrize("bad", ["", "x" * 43, "é"])
+def test_wrong_tokens(app, bad):  # noqa: F811
+    m = start(app)
+    with pytest.raises(AgentError):
+        m.authorize(bad)
+
+
+# ------------------------------------------------------------------ what leaves for the provider
+
+def test_observations_carry_no_secrets_notes_or_names_of_people(app, client, monkeypatch):  # noqa: F811
+    """Canaries in every free-text and secret field of the Lab configuration and in the block list."""
+    c = app.state.agent.c
+    cfg = c.store.candidate().model_dump()
+
+    def mark(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in ("description", "comment") or re.search(r"key|secret|password|token|psk", k):
+                    if isinstance(v, str):
+                        x[k] = "CANARY-" + k
+                mark(v)
+        elif isinstance(x, list):
+            for v in x:
+                mark(v)
+    mark(cfg)
+    from fac.models import FacConfig
+    run = FacConfig.model_construct(**cfg)
+    real = FacConfig.model_validate({k: v for k, v in cfg.items() if k not in ("vpn", "wireguard")})
+    assert "CANARY" in json.dumps(run.model_dump(warnings=False), default=str)
+    c.store.set_running(real, "lab")
+    (c.store.dir / "blocks-lab.json").write_text("{}")
+    entry = {"ip": "203.0.113.9", "set": "fac_block4", "reason": "r", "source": "manual", "since": 1, "expires": None,
+             "timeout": 0, "app": None, "user": "CANARY-admin-name", "in_kernel": True, "remaining": None}
+    monkeypatch.setattr(tools.ids.BlockManager, "list", lambda *a, **k: {"active": [entry], "kernel_only": [], "history": [entry | {"event": "block", "time": 1}]})
+    for name in ("get_overview", "get_interfaces", "get_policies", "get_sessions", "get_ids_alerts", "get_network_events", "get_blocks"):
+        t = tools.TOOLS[name]
+        out = json.dumps(t.fn(c, t.args()), default=str)
+        assert "CANARY" not in out, (name, re.findall(r"CANARY-[\w-]+", out))
+
+
+def test_oversized_arguments_are_refused_and_not_stored(app):  # noqa: F811
+    m = start(app)
+    before = sum(f.stat().st_size for f in m.dir.iterdir())
+    with pytest.raises(tools.ToolError):
+        m.call(m.token, "get_blocks", {"x" * 100_000: "y" * 5_000_000})
+    assert sum(f.stat().st_size for f in m.dir.iterdir()) - before < 20_000
+
+
+@pytest.mark.parametrize("thread", ["--dangerously-skip-permissions", "-c", "a b", "x" * 200])
+def test_provider_thread_id_cannot_become_an_option(app, fake, thread):  # noqa: F811
+    fake.script = ("import json,sys; sys.stdin.read()\nprint(json.dumps({'type':'system','subtype':'init','session_id':%r,'tools':[]}))\n"
+                   "print(json.dumps({'type':'result','is_error':False,'result':''}))" % (thread,))
+    m = app.state.agent
+    m.start("admin", "claude", "exp", "objective", 5, 20, "ko", "http://127.0.0.1:1", None)
+    until(lambda: m.s["metrics"]["turns"] == 1 and not m.turning)
+    assert m.s["thread"] is None
+
+
+def test_consent_is_recorded(app, client):  # noqa: F811
+    m = start(app)
+    rec = [a for a in app.state.store.audit_tail(50) if a["action"] == "agent-session-start"][0]
+    assert rec["meta"]["consent"] is True and m.view()["session"]["consent"]["by"] == "admin"
+
+
+# ------------------------------------------------------------------ races
+
+def test_parallel_proposals_leave_one(app, monkeypatch):  # noqa: F811
+    slow = tools.review
+    monkeypatch.setattr(tools, "review", lambda *a: time.sleep(0.2) or slow(*a))
+    m = start(app)
+    res = []
+
+    def go():
+        try:
+            res.append(m.call(m.token, "propose_block_address", BLOCK))
+        except tools.ToolError as e:
+            res.append(e)
+    ts = [threading.Thread(target=go) for _ in range(5)]
+    [t.start() for t in ts], [t.join() for t in ts]
+    assert len(m.s["proposals"]) == 1 and sum(isinstance(r, dict) for r in res) == 1
+
+
+def test_parallel_decisions_run_once(app, monkeypatch):  # noqa: F811
+    ran = []
+    monkeypatch.setattr(tools, "execute", lambda *a: ran.append(1) or {"ok": True, "error": None, "response": {}})
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    errs = []
+
+    def go():
+        try:
+            m.decide("admin", "p1", True)
+        except AgentError:
+            errs.append(1)
+    ts = [threading.Thread(target=go) for _ in range(8)]
+    [t.start() for t in ts], [t.join() for t in ts]
+    until(lambda: m.view()["session"]["proposals"][0]["state"] == "active")
+    assert ran == [1] and len(errs) == 7
+
+
+def test_old_turn_does_not_disturb_the_next_session(app, fake):  # noqa: F811
+    """A CLI that ignores SIGTERM ends 2 s after Stop AI. The next session must still answer, one process at a time."""
+    good = fake.script
+    fake.script = "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('{}', flush=True); time.sleep(60)"
+    m = app.state.agent
+    m.start("admin", "claude", "exp", "objective", 5, 20, "ko", "http://127.0.0.1:1", None)
+    until(lambda: m.proc)
+    time.sleep(0.5)
+    m.stop_experiment("admin")
+    fake.script = good
+    m.start("admin", "claude", "exp2", "objective", 5, 20, "ko", "http://127.0.0.1:1", None)
+    until(lambda: m.s["connection"] == "connected" and m.s["activity"] == "idle", 8)
+
+
+@pytest.mark.parametrize("then", ["start", "restore"])
+def test_running_change_blocks_a_new_session_and_a_restore(app, monkeypatch, then):  # noqa: F811
+    """Otherwise the approved change would land after the restore, or inside the next experiment."""
+    go = threading.Event()
+    monkeypatch.setattr(tools, "execute", lambda *a: go.wait(10) and {"ok": True, "error": None, "response": {}})
+    undone = []
+    monkeypatch.setattr(session.ids.BlockManager, "remove", lambda self, t, ip, **k: undone.append(ip) or {"ok": True})
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    m.decide("admin", "p1", True)
+    m.stop_experiment("admin")
+    try:
+        with pytest.raises(AgentError) as e:
+            m.start("admin", "claude", "e2", "objective", 5, 20, "ko", "x", None) if then == "start" else m.restore_baseline("admin")
+        assert e.value.code == "executing"
+    finally:
+        go.set()
+    until(lambda: m.s["proposals"][0]["state"] == "rolled_back")
+    assert undone == ["203.0.113.80"]
+
+
+# ------------------------------------------------------------------ abnormal end
+
+def test_crash_leaves_no_process_directory_or_open_change(app, data_dir, fake):  # noqa: F811
+    """FAC killed without shutdown: the next start ends what was left behind."""
+    fake.command = lambda t: ["python", "-c", SLEEP, str(t.workdir / "mcp.json")]
+    m = app.state.agent
+    m.start("admin", "claude", "exp", "objective", 5, 20, "ko", "http://127.0.0.1:1", None)
+    until(lambda: m.proc)
+    p, d = m.proc, m.workdir
+    time.sleep(0.3)
+    again = create_app(data_dir).state.agent
+    until(lambda: p.poll() is not None, 5)
+    assert not d.exists() and again.s["status"] == "ended"
+    assert str(d) not in json.dumps(again.view()) and str(d) not in json.dumps(again.record(m.s["id"]))
+
+
+def test_restart_after_stop_ai_closes_the_unconfirmed_change(app, data_dir):  # noqa: F811
+    """ApplyManager rolls an unconfirmed apply back at start; the record must not keep offering to confirm it."""
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    with m.lock:
+        m.s["proposals"][0]["state"] = "applied"
+    m.stop_ai("admin")
+    again = create_app(data_dir).state.agent
+    assert again.s["proposals"][0]["state"] == "rolled_back" and not again.view()["recovery"]["open_changes"]
+
+
+def test_expired_block_is_closed_after_a_restart(app, data_dir):  # noqa: F811
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    with m.lock:
+        m.s["proposals"][0].update(state="active", until=time.time() - 1)
+    m.stop_ai("admin")
+    again = create_app(data_dir).state.agent
+    assert again.view()["session"]["proposals"][0]["state"] == "expired"
+
+
+def test_killed_cli_is_an_error_not_a_connection(app, fake):  # noqa: F811
+    fake.script = SLEEP
+    m = app.state.agent
+    m.start("admin", "claude", "exp", "objective", 5, 20, "ko", "http://127.0.0.1:1", None)
+    until(lambda: m.proc)
+    m.proc.kill()
+    until(lambda: m.s["error"] and not m.turning)
+    assert m.s["connection"] == "error" and m.active
+
+
+def test_failed_start_leaves_no_session(app, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(session.shutil, "copyfile", lambda *a: (_ for _ in ()).throw(OSError("disk full")))
+    m = app.state.agent
+    with pytest.raises(OSError):
+        m.start("admin", "claude", "exp", "objective", 5, 20, "ko", "x", "/cert")
+    assert not m.active and m.token is None
+
+
+# ------------------------------------------------------------------ the agent process
+
+def test_agent_process_cannot_gain_privileges():
+    """no_new_privs: sudo and other setuid programs have no effect below the provider CLI."""
+    u = providers.AgentUser("test", os.getuid(), os.getgid(), "/", False)
+    out = subprocess.run(providers.spawn_argv([sys.executable, "-c", "print(open('/proc/self/status').read())"]),
+                         capture_output=True, text=True, **providers.spawn_args(u)).stdout
+    assert re.search(r"NoNewPrivs:\s+1", out)

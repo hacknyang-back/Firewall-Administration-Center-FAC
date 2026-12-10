@@ -74,6 +74,9 @@ def interfaces(c: Ctx, a: NoArgs) -> dict:
     return {"interfaces": system.get_links(NS), "routes": system.get_routes(NS)}
 
 
+NOTES = {"description", "comment"}  # free text for people: not needed to judge the rules, so it is not sent
+
+
 def policies(c: Ctx, a: NoArgs) -> dict:
     cfg = lab_config(c)
     if cfg is None:
@@ -81,10 +84,11 @@ def policies(c: Ctx, a: NoArgs) -> dict:
     ctr = system.get_counters(NS)["counters"]
     hit = lambda kind, i: {k: ctr.get(f"fac:{kind}:{i}", {}).get(k, 0) for k in ("packets", "bytes")}
     return {"order": "top-down, first match wins", "default_forward_policy": cfg.settings.default_forward_policy,
-            "policies": [p.model_dump(exclude={"schedule"}) | {"hits": hit("pol", p.id)} for p in cfg.policies],
-            "nat": [n.model_dump(exclude_none=True) | {"hits": hit("nat", n.id)} for n in cfg.nat],
-            "zones": [z.model_dump() for z in cfg.zones], "addresses": [x.model_dump() for x in cfg.addresses],
-            "services": [x.model_dump() for x in cfg.services]}
+            "policies": [p.model_dump(exclude=NOTES | {"schedule"}) | {"hits": hit("pol", p.id)} for p in cfg.policies],
+            "nat": [n.model_dump(exclude=NOTES, exclude_none=True) | {"hits": hit("nat", n.id)} for n in cfg.nat],
+            "zones": [z.model_dump(exclude=NOTES) for z in cfg.zones],
+            "addresses": [x.model_dump(exclude=NOTES) for x in cfg.addresses],
+            "services": [x.model_dump(exclude=NOTES) for x in cfg.services]}
 
 
 def sessions(c: Ctx, a: LimitArgs) -> dict:
@@ -105,7 +109,8 @@ def events(c: Ctx, a: EventArgs) -> dict:
 
 def blocks(c: Ctx, a: NoArgs) -> dict:
     r = ids.BlockManager(c.data_dir).list(LAB, history=10)
-    return {k: r[k] for k in ("active", "kernel_only", "history")}
+    people = lambda e: {k: v for k, v in e.items() if k != "user"}  # who did it stays in FAC's audit log
+    return {"active": [people(e) for e in r["active"]], "kernel_only": r["kernel_only"], "history": [people(e) for e in r["history"]]}
 
 
 # ------------------------------------------------------------------ independent availability probe

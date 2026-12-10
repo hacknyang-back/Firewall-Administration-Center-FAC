@@ -94,6 +94,11 @@ def spawn_args(user: AgentUser) -> dict:
     return kw
 
 
+def spawn_argv(argv: list[str]) -> list[str]:
+    """no_new_privs: sudo and other setuid programs stay without effect for everything the CLI starts."""
+    return ["/usr/bin/setpriv", "--no-new-privs", "--", *argv]
+
+
 # ------------------------------------------------------------------ errors
 
 _ERRORS = (  # first match wins; text reported by the CLIs
@@ -137,7 +142,7 @@ class Provider:
         return None
 
     def _run(self, user: AgentUser, args: list[str]) -> subprocess.CompletedProcess:
-        return subprocess.run([self.path(user), *args], capture_output=True, text=True, timeout=20, cwd="/",
+        return subprocess.run(spawn_argv([self.path(user), *args]), capture_output=True, text=True, timeout=20, cwd="/",
                               stdin=subprocess.DEVNULL, **spawn_args(user))
 
     def check(self) -> dict:
