@@ -1,0 +1,388 @@
+{
+ "api_calls": [
+  [
+   "/api/session",
+   200
+  ],
+  [
+   "/api/me",
+   200
+  ],
+  [
+   "/api/config",
+   200
+  ],
+  [
+   "/api/config/running",
+   200
+  ],
+  [
+   "/api/compile",
+   200
+  ],
+  [
+   "/api/compile/services",
+   200
+  ],
+  [
+   "/api/apply/status",
+   200
+  ],
+  [
+   "/api/revisions",
+   200
+  ],
+  [
+   "/api/system",
+   200
+  ],
+  [
+   "/api/engines",
+   200
+  ],
+  [
+   "/api/cli/history",
+   200
+  ],
+  [
+   "/api/interfaces",
+   200
+  ],
+  [
+   "/api/routes",
+   200
+  ],
+  [
+   "/api/throughput",
+   200
+  ],
+  [
+   "/api/sessions",
+   200
+  ],
+  [
+   "/api/counters",
+   200
+  ],
+  [
+   "/api/ruleset",
+   200
+  ],
+  [
+   "/api/logs/firewall",
+   200
+  ],
+  [
+   "/api/logs/audit",
+   200
+  ],
+  [
+   "/api/dashboard",
+   200
+  ],
+  [
+   "/api/ids/status",
+   200
+  ],
+  [
+   "/api/ids/alerts",
+   200
+  ],
+  [
+   "/api/lab",
+   200
+  ],
+  [
+   "/api/agent/state",
+   200
+  ],
+  [
+   "/api/agent/experiments",
+   200
+  ],
+  [
+   "/api/agent/tools",
+   403
+  ],
+  [
+   "/api/analytics/status",
+   200
+  ],
+  [
+   "/api/analytics/timeseries",
+   422
+  ],
+  [
+   "/api/analytics/top",
+   200
+  ],
+  [
+   "/api/analytics/events",
+   200
+  ],
+  [
+   "/api/reports/summary",
+   200
+  ],
+  [
+   "/api/dns/status",
+   200
+  ],
+  [
+   "/api/dns/stats",
+   200
+  ],
+  [
+   "/api/dns/queries",
+   200
+  ],
+  [
+   "/api/dns/categories",
+   200
+  ],
+  [
+   "/api/dns/lists",
+   200
+  ],
+  [
+   "/api/dns/preview",
+   200
+  ],
+  [
+   "/api/lab/sites",
+   200
+  ],
+  [
+   "/api/net/state",
+   200
+  ],
+  [
+   "/api/net/capabilities",
+   200
+  ],
+  [
+   "/api/qos/status",
+   200
+  ],
+  [
+   "/api/qos/stats",
+   200
+  ],
+  [
+   "/api/qos/capabilities",
+   200
+  ],
+  [
+   "/api/qos/plan",
+   200
+  ],
+  [
+   "/api/security/capability",
+   200
+  ],
+  [
+   "/api/security/status",
+   200
+  ],
+  [
+   "/api/security/ids/config",
+   200
+  ],
+  [
+   "/api/security/ids/pipeline",
+   200
+  ],
+  [
+   "/api/security/rules",
+   200
+  ],
+  [
+   "/api/security/rules/update",
+   200
+  ],
+  [
+   "/api/security/alerts",
+   200
+  ],
+  [
+   "/api/security/alerts/summary",
+   200
+  ],
+  [
+   "/api/security/eve/stats",
+   200
+  ],
+  [
+   "/api/security/eve/events",
+   200
+  ],
+  [
+   "/api/security/blocks",
+   200
+  ],
+  [
+   "/api/security/apps",
+   200
+  ],
+  [
+   "/api/security/apps/stats",
+   200
+  ],
+  [
+   "/api/security/apps/dnsmasq",
+   200
+  ],
+  [
+   "/api/vpn/status",
+   200
+  ],
+  [
+   "/api/vpn/pubkey",
+   200
+  ],
+  [
+   "/api/vpn/lab/road/status",
+   200
+  ],
+  [
+   "PUT /api/config",
+   200
+  ]
+ ],
+ "pages": [
+  [
+   "dashboard",
+   "\ub300\uc2dc\ubcf4\ub4dc \u00b7 HackNyang FAC"
+  ],
+  [
+   "interfaces",
+   "\uc778\ud130\ud398\uc774\uc2a4 \u00b7 HackNyang FAC"
+  ],
+  [
+   "zones",
+   "\uc874 \u00b7 HackNyang FAC"
+  ],
+  [
+   "routes",
+   "\ub77c\uc6b0\ud305 \u00b7 HackNyang FAC"
+  ],
+  [
+   "topology",
+   "\ub124\ud2b8\uc6cc\ud06c \ud1a0\ud3f4\ub85c\uc9c0 \u00b7 HackNyang FAC"
+  ],
+  [
+   "lab",
+   "\uc2e4\uc2b5 \ub7a9 \u00b7 HackNyang FAC"
+  ],
+  [
+   "policies",
+   "\ubc29\ud654\ubcbd \uc815\ucc45 \u00b7 HackNyang FAC"
+  ],
+  [
+   "addresses",
+   "\uc8fc\uc18c \uac1d\uccb4 \u00b7 HackNyang FAC"
+  ],
+  [
+   "services",
+   "\uc11c\ube44\uc2a4 \uac1d\uccb4 \u00b7 HackNyang FAC"
+  ],
+  [
+   "nat",
+   "NAT \u00b7 HackNyang FAC"
+  ],
+  [
+   "sessions",
+   "\uc138\uc158 \u00b7 HackNyang FAC"
+  ],
+  [
+   "traffic",
+   "\ud2b8\ub798\ud53d \u00b7 HackNyang FAC"
+  ],
+  [
+   "fwlog",
+   "\ubc29\ud654\ubcbd \ub85c\uadf8 \u00b7 HackNyang FAC"
+  ],
+  [
+   "audit",
+   "\uac10\uc0ac \ub85c\uadf8 \u00b7 HackNyang FAC"
+  ],
+  [
+   "reports",
+   "\ubcf4\uace0\uc11c \u00b7 HackNyang FAC"
+  ],
+  [
+   "threats",
+   "\uc704\ud611 \uc13c\ud130 \u00b7 HackNyang FAC"
+  ],
+  [
+   "ids",
+   "IDS/IPS \u00b7 HackNyang FAC"
+  ],
+  [
+   "appctrl",
+   "\uc571 \uc81c\uc5b4\u00b7\ud2b8\ub798\ud53d \u00b7 HackNyang FAC"
+  ],
+  [
+   "dns",
+   "DNS \ud544\ud130 \u00b7 HackNyang FAC"
+  ],
+  [
+   "vpn",
+   "WireGuard VPN \u00b7 HackNyang FAC"
+  ],
+  [
+   "qos",
+   "QoS \u00b7 HackNyang FAC"
+  ],
+  [
+   "simulator",
+   "\ud328\ud0b7 \ud750\ub984 \uc2dc\ubbac\ub808\uc774\ud130 \u00b7 HackNyang FAC"
+  ],
+  [
+   "capture",
+   "\ud328\ud0b7 \ucea1\ucc98 \u00b7 HackNyang FAC"
+  ],
+  [
+   "cli",
+   "CLI \ucf58\uc194 \u00b7 HackNyang FAC"
+  ],
+  [
+   "ruleset",
+   "\ub8f0\uc14b \ubdf0\uc5b4 \u00b7 HackNyang FAC"
+  ],
+  [
+   "configuration",
+   "\uad6c\uc131 \uad00\ub9ac \u00b7 HackNyang FAC"
+  ],
+  [
+   "engines",
+   "\uc5d4\uc9c4 \u00b7 HackNyang FAC"
+  ],
+  [
+   "admin",
+   "\uad00\ub9ac\uc790 \u00b7 HackNyang FAC"
+  ],
+  [
+   "about",
+   "\uc815\ubcf4 \u00b7 HackNyang FAC"
+  ],
+  [
+   "trust",
+   "\ubcf4\uc548 \uac80\uc99d \u00b7 HackNyang FAC"
+  ],
+  [
+   "easy",
+   "\uc774\uc9c0 \uc13c\ud130 \u00b7 HackNyang FAC"
+  ],
+  [
+   "learn",
+   "\ub7ec\ub2dd \uc13c\ud130 \u00b7 HackNyang FAC"
+  ],
+  [
+   "boarding",
+   "AI \ud0d1\uc2b9 \uc13c\ud130 \u00b7 HackNyang FAC"
+  ]
+ ],
+ "browser_external_requests": [],
+ "csp_console_violations": []
+}

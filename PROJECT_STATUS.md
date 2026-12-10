@@ -15,7 +15,8 @@
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed (2026-12-10, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0)) |
 | 07 | AI Agent Boarding | 개발 브랜치에서 Aegis 구현, root 임시 인스턴스 검증 완료. `/opt/fac` 배포는 `install_dev.sh` 실행 필요 |
-| 08 | Red Team / Blue Team Integration Validation | Planned |
+| 09-A | Standalone AI Security & Regression | 개발 브랜치에서 완료 (2026-12-10). 설치본 확인은 소유자 실행 대기 |
+| 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
 
@@ -140,6 +141,7 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 - (v0.2.1) 매우 부하가 큰 상태에서 교육 실습의 conntrack 조회가 늦어 검증이 한 번 실패할 수 있습니다(“다시 검증”으로 통과).
 
 - (07단계 개발 브랜치) AI 탑승은 실습 Lab만 다룹니다. 설치된 서비스에서는 `FAC_AGENT_USER`와 root 소유의 프로그램 파일이 필요합니다(`docs/AI_AGENT_BOARDING.md`).
+- (09-A) 구독 로그인으로 여러 사람이 쓰거나 배포하는 것은 확인된 사용 방식이 아닙니다. API 키 로그인은 검증하지 못했습니다. 실제 사용량 한도와 세션 중 로그인 만료도 시험하지 못했습니다(`docs/SECURITY_AND_TRUST.md` A11, A12).
 
 ## 7. 다음 단계 (제안)
 

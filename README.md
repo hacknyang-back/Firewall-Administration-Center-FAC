@@ -171,7 +171,8 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed |
 | 07 | AI Agent Boarding | 개발 중 (`feature/ai-agent-boarding`) |
-| 08 | Red Team / Blue Team Integration Validation | Planned |
+| 09-A | Standalone AI Security & Regression | 개발 브랜치에서 완료 |
+| 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
 
@@ -184,7 +185,7 @@ AI 에이전트가 방화벽 엔진을 대체하는 것이 아니라, 이미 검
 - 에이전트의 모든 행동을 감사 로그에 기록
 - 중요한 정책 변경은 사용자 승인 후 적용, 기존 검증 → 적용 → 자동 롤백 흐름 사용
 - HackNyang KSC Scout와 격리된 환경에서 Red Team / Blue Team 실증
-- AI 연동 이후 보안 검사 재실행
+- AI 연동 이후 보안 검사 재실행 (09-A 완료, 결과는 개발 브랜치의 [보안 검증 현황](docs/SECURITY_AND_TRUST.md))
 
 v0.3.0 태그는 AI 연동 이전의 독립형 제품으로 돌아올 수 있는 기준점입니다. 개발 기록: [DEV_LOG.md](DEV_LOG.md)
 

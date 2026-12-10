@@ -1,0 +1,28 @@
+{
+ "beh_exec": [
+  "/usr/bin/cat",
+  "/usr/bin/journalctl",
+  "/usr/bin/pgrep",
+  "/usr/bin/suricata",
+  "/usr/bin/systemctl",
+  "/usr/bin/tcpdump",
+  "/usr/bin/tshark",
+  "/usr/bin/wg",
+  "/usr/lib/x86_64-linux-gnu/wireshark/extcap/ciscodump",
+  "/usr/lib/x86_64-linux-gnu/wireshark/extcap/dpauxmon",
+  "/usr/lib/x86_64-linux-gnu/wireshark/extcap/randpktdump",
+  "/usr/lib/x86_64-linux-gnu/wireshark/extcap/sshdump",
+  "/usr/lib/x86_64-linux-gnu/wireshark/extcap/udpdump",
+  "/usr/sbin/conntrack",
+  "/usr/sbin/dnsmasq",
+  "/usr/sbin/ip",
+  "/usr/sbin/nft",
+  "/usr/sbin/tc"
+ ],
+ "beh_exec_user_dirs": [],
+ "beh_writes_outside": [],
+ "beh_connects": [
+  "127.0.0.1:5037"
+ ],
+ "beh_connects_external": []
+}

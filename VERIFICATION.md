@@ -13,7 +13,8 @@
 | 04 기능 전수 검증 | 2026-12-09 | `50d9a19`, `2b42d35`, `08ab081`, `114fe70` | 인벤토리 55개 중 54개 실측 검증, 1개 BLOCKED(Ubuntu dnsmasq nftset 미지원). 결함 13건(AUD-01~13) 수정, Critical·High 없음 | [FUNCTIONAL_AUDIT.md](docs/verification/FUNCTIONAL_AUDIT.md), [REMEDIATION_REPORT.md](docs/verification/REMEDIATION_REPORT.md) |
 | 04 root 통합 (수정 후 2차) | 2026-12-09 | `2b42d35` 수정 반영 | 백엔드(커널·Lab·Suricata·dnsmasq·WireGuard·QoS) 390 통과·3 skip, e2e(GUI·교육 실습 전체) 76/76 | [REGRESSION_REPORT.md](docs/verification/REGRESSION_REPORT.md), `docs/verification/evidence/root-20261209-2309/` |
 | 04 GUI/API ↔ 커널 대조 | 2026-12-09 | `08ab081` | 28/28 PASS, Lab 정리 후 남은 네임스페이스 0 | `docs/verification/evidence/root-20261209-2309-recheck/` |
-| 05 보안 검증 | 2026-12-10 | `a96266f` | 공통 검사 10개 분야 실행, PASS 9·ACCEPTED RISK 1, 보안 문제 8건 수정, ZAP 인증 스캔 요청 44,848건, 비 root 백엔드 419개 중 367 통과·0 실패·52 skip, GUI·교육·Trust e2e 21 통과·1 skip | [SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md), [SECURITY_ASSURANCE_REPORT.md](docs/SECURITY_ASSURANCE_REPORT.md) |
+| 05 보안 검증 | 2026-12-10 | `a96266f` | 공통 검사 10개 분야 실행, PASS 9·ACCEPTED RISK 1, 보안 문제 8건 수정, ZAP 인증 스캔 요청 44,848건, 비 root 백엔드 419개 중 367 통과·0 실패·52 skip, GUI·교육·Trust e2e 21 통과·1 skip | v0.3.0 태그의 `docs/SECURITY_AND_TRUST.md`, [SECURITY_ASSURANCE_REPORT.md](docs/SECURITY_ASSURANCE_REPORT.md) |
+| 09-A AI 보안과 회귀 (개발 브랜치) | 2026-12-10 | `20d6190` | 아래 [09-A](#09-a-독립형-제품의-ai-보안과-회귀-2026-12-10-개발-브랜치) | [SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md) |
 
 ## v0.3.0 릴리스와 검증 커밋의 관계
 
@@ -96,6 +97,25 @@ Codex의 Mission 01은 앞서 두 번 통과하지 못했습니다. 한 번은 �
 - `tests/agent/install_dev.sh`를 설치된 v0.3.0의 복사본으로 격리 환경에서 예행연습했습니다: 설치 실패 시 v0.3.0 자동 복귀, 정상 설치, 수동 복귀를 확인했습니다. 이때 느슨한 umask에서 pip 파일에 group 쓰기 권한이 생기는 결함을 찾아 `install.sh`를 고쳤습니다.
 
 확인하지 않은 것: `/opt/fac` 설치본에서의 동작(`sudo tests/agent/install_dev.sh` 실행 전), 실제 사용량 한도·로그인 만료(모의 응답만), root 통합 테스트 전체.
+
+## 09-A 독립형 제품의 AI 보안과 회귀 (2026-12-10, 개발 브랜치)
+
+대상 커밋 `20d6190`. 아래는 모두 이 커밋에서 새로 실행한 결과입니다. 검사 항목, 발견 사항, 증거는 [SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md)에 있습니다.
+
+| 확인 | 결과 |
+| --- | --- |
+| 실제 Claude Code 2.1.340, Codex CLI 0.174.0 (`tests/agent/live_check.py`, 실제 Lab) | 각 25/25 통과: 화면 조작 전체, 관측 데이터 속 지시문, CLI와 FAC 강제 종료, 실제 연결 차단과 복구, 동시 시작, 로그인 없음 |
+| AI 탑승 테스트 + 실제 Lab (비특권 네임스페이스) | 64 통과, 0 실패 |
+| 백엔드·교육 콘텐츠 회귀 (비 root) | 426 통과, 0 실패, 58 skip(root·커널 필요) |
+| 설치본 `/opt/fac` (v0.3.0) 무결성 | 릴리스 목록 468개 파일과 모두 일치 |
+| AI 세션 중 외부 연결 | `api.anthropic.com`, `chatgpt.com`만 |
+
+같은 코드로 확정 직전에 확인한 것(이후 바뀐 것은 검사 도구와 보안 검증 화면뿐): e2e 전체 34 통과, 0 실패, 7 skip(root·실제 Lab 필요). 화면 7개(대시보드, Lab, 정책, IDS, 감사 로그, AI 탑승, 보안 검증)를 한/영, 밝은/어두운 테마, 3개 크기로 점검한 84개 조합에서 문제 0건.
+
+실행하지 못한 것
+- 바뀐 실행 방식(no_new_privs)으로 root 계정 전환 재확인, `/opt/fac` 설치본에서의 동작: 관리자 권한이 필요해 소유자가 `sudo tests/agent/install_dev.sh`로 확인해야 합니다.
+- 실제 사용량 한도, 세션 중 로그인 만료, API 키 로그인.
+- root 통합 테스트 전체와 나머지 화면의 전수 점검은 04단계 결과를 유지하고 다시 실행하지 않았습니다.
 
 ## 검증하지 않은 항목
 

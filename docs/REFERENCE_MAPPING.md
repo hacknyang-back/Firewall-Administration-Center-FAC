@@ -283,4 +283,7 @@ Suricata(EVE, AF_PACKET, NFQUEUE, suricata-update), dnsmasq(nftset), WireGuard(w
 | `codex exec --json`, resume, 샌드박스 | Codex — Non-interactive mode | https://learn.chatgpt.com/docs/non-interactive-mode |
 | Codex MCP 서버 설정 | Codex — MCP | https://learn.chatgpt.com/docs/extend/mcp |
 | fac-mcp 어댑터(stdio) | MCP Python SDK / MCP 명세 | https://github.com/modelcontextprotocol/python-sdk · https://modelcontextprotocol.io/specification/latest |
+| 인증 방식과 배포 조건 | Claude Code — Legal and compliance / Codex — Authentication | https://code.claude.com/docs/en/legal-and-compliance · https://learn.chatgpt.com/docs/auth.md |
+| CLI 권한 상승 금지 | setpriv(1), PR_SET_NO_NEW_PRIVS | https://man7.org/linux/man-pages/man1/setpriv.1.html |
+| 프롬프트 주입 | OWASP LLM01 Prompt Injection | https://genai.owasp.org/llmrisk/llm01-prompt-injection/ |
 | sudo 없는 Lab 검증 | user_namespaces(7) | https://man7.org/linux/man-pages/man7/user_namespaces.7.html |

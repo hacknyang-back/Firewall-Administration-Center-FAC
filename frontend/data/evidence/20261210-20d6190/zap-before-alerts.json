@@ -1,0 +1,118 @@
+[
+ {
+  "name": "Path Traversal",
+  "risk": "High",
+  "confidence": "Low",
+  "pluginid": "6",
+  "count": 1,
+  "uris": [
+   "/api/capture"
+  ]
+ },
+ {
+  "name": "Application Error Disclosure",
+  "risk": "Medium",
+  "confidence": "Medium",
+  "pluginid": "90022",
+  "count": 1,
+  "uris": [
+   "/api/compile/services"
+  ]
+ },
+ {
+  "name": "CSP: style-src unsafe-inline",
+  "risk": "Medium",
+  "confidence": "High",
+  "pluginid": "10055",
+  "count": 2,
+  "uris": [
+   "",
+   "/"
+  ]
+ },
+ {
+  "name": "Cross Site Scripting Weakness (Persistent in JSON Response)",
+  "risk": "Low",
+  "confidence": "Low",
+  "pluginid": "40014",
+  "count": 7,
+  "uris": [
+   "/api/cli/history?limit=100",
+   "/api/logs/audit?limit=200"
+  ]
+ },
+ {
+  "name": "Private IP Disclosure",
+  "risk": "Low",
+  "confidence": "Medium",
+  "pluginid": "2",
+  "count": 16,
+  "uris": [
+   "/api/cli/history?limit=100",
+   "/api/compile",
+   "/api/compile/services",
+   "/api/config",
+   "/api/config/running?target=host",
+   "/api/lab",
+   "/api/lab/create",
+   "/api/logs/firewall?limit=300",
+   "/api/openapi.json",
+   "/api/policies/move"
+  ]
+ },
+ {
+  "name": "Timestamp Disclosure - Unix",
+  "risk": "Low",
+  "confidence": "Low",
+  "pluginid": "10096",
+  "count": 5,
+  "uris": [
+   "/api/apply",
+   "/api/apply/status?target=host",
+   "/api/cli/history?limit=100",
+   "/api/revisions"
+  ]
+ },
+ {
+  "name": "Authentication Request Identified",
+  "risk": "Informational",
+  "confidence": "High",
+  "pluginid": "10111",
+  "count": 1,
+  "uris": [
+   "/api/login"
+  ]
+ },
+ {
+  "name": "Information Disclosure - Suspicious Comments",
+  "risk": "Informational",
+  "confidence": "Medium",
+  "pluginid": "10027",
+  "count": 1,
+  "uris": [
+   "/js/app.js"
+  ]
+ },
+ {
+  "name": "Modern Web Application",
+  "risk": "Informational",
+  "confidence": "Medium",
+  "pluginid": "10109",
+  "count": 2,
+  "uris": [
+   "",
+   "/"
+  ]
+ },
+ {
+  "name": "User Agent Fuzzer",
+  "risk": "Informational",
+  "confidence": "Medium",
+  "pluginid": "10104",
+  "count": 3,
+  "uris": [
+   "/api/analytics/sample?target=lab",
+   "/api/apply"
+  ]
+ }
+]

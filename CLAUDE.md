@@ -17,7 +17,8 @@ python3 -m pytest tests/e2e -q                   # Playwright GUI/edu (needs chr
 FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_smoke.py -q   # + an edu lab against the real Lab
 FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_labs.py tests/e2e/test_edu_seclabs.py -q  # all Easy labs incl. engine labs (~5 min)
 FAC_LAB_PREFIX=t1 sudo python3 -m pytest ...     # isolate Lab namespaces (fac-fw -> t1-fw) when several runs share a machine
-tests/agent/run_rootless.sh tests/backend/test_agent.py -q   # real Lab without sudo (unprivileged namespace)
+tests/agent/run_rootless.sh tests/backend/test_agent.py tests/backend/test_agent_security.py -q   # real Lab without sudo (unprivileged namespace)
+.venv/bin/python tests/agent/live_check.py <out.json>            # real Claude Code + Codex: attack, failure, recovery (uses the logged-in accounts)
 sudo ./run.sh --doctor [--json] [--lang en]     # environment/engine capability check
 ```
 Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])` in the e2e tests; on the VM install `chromium` or run `python -m playwright install chromium` and adjust if needed.

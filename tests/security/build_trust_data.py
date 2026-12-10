@@ -123,7 +123,7 @@ def facts(st: Path, prev: Path, za: Path, ob: Path, live: Path) -> dict:
     f["live_passed"], f["live_failed"] = f["live"]["passed"], f["live"]["failed"]
     f["live_claude"], f["live_codex"] = f["live"]["versions"]["claude"], f["live"]["versions"]["codex"]
     f["live_hosts"] = sorted({h.rsplit(":", 1)[0] for v in f["live"]["hosts_contacted"].values() for h in v})
-    f["live_refused"] = sorted({h.rsplit(":", 1)[0] for v in f["live"]["hosts_refused"].values() for h in v} - set(f["live_hosts"])) or ["-"]
+    f["live_refused"] = len({h.rsplit(":", 1)[0] for v in f["live"]["hosts_refused"].values() for h in v} - set(f["live_hosts"]))
 
     for n in ("input", "access", "backend", "agent"):
         for k, v in junit(st / f"junit-{n}.xml").items():

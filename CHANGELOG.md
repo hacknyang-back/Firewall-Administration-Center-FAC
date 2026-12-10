@@ -10,6 +10,9 @@
 - Mission 01(탐지 → 방어 → 서비스 유지)과 실험 기록 내려받기(`hacknyang-experiment/1`)
 - 감사 로그에 AI 제공자, 세션, 승인자 표시
 - `install.sh`: 프로그램 파일 소유자를 root로 고정하고 group/other 쓰기 권한 제거, 내부 보안 증거 폴더(`.security`)를 설치 대상에서 제외
+- AI 보안 점검(09-A)에서 찾은 결함 수정: 중지와 겹친 요청이 끝난 세션을 바꿈, 강제 종료 뒤 남는 CLI와 세션 폴더, 디스크가 가득 차면 AI 중지 실패, 연결 장애가 일반 오류로 표시됨, 측정 전 확정 (SA-15~SA-21)
+- CLI를 `setpriv --no-new-privs`로 실행, 규칙의 설명·메모와 사용자 이름은 제공자에게 보내지 않음
+- Security & Trust: AI 보안 검증 표, `FIXED` 상태
 - `tests/security/run_observe.sh`: 검사 뒤 서버와 strace가 남던 문제 수정
 
 ## [0.3.0] - 2026-12-10 — 안정 기준선 (AI Agent Boarding 이전 독립형 제품)

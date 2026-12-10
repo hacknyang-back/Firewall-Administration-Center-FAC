@@ -1,0 +1,20 @@
+[
+ {
+  "rule": "python.lang.security.audit.network.bind.avoid-bind-to-all-interfaces",
+  "path": "backend/fac/engine/lab_agent.py",
+  "line": 79,
+  "severity": "INFO"
+ },
+ {
+  "rule": "python.lang.security.audit.network.bind.avoid-bind-to-all-interfaces",
+  "path": "backend/fac/engine/lab_agent.py",
+  "line": 123,
+  "severity": "INFO"
+ },
+ {
+  "rule": "python.lang.security.audit.insecure-file-permissions.insecure-file-permissions",
+  "path": "backend/fac/engine/vpn.py",
+  "line": 61,
+  "severity": "WARNING"
+ }
+]
