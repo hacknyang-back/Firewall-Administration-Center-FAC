@@ -6,8 +6,8 @@
   "en": "The subject is HackNyang FAC source commit {commit} (version {version}) on the development branch. It includes AI Agent Boarding, added after release v0.3.0, and what changed with it. Static, dependency, secret and malware checks cover the whole commit; DAST (OWASP ZAP) and network/behaviour observation were run again on a FAC server in an isolated namespace with loopback only. The AI checks used the real Practice Lab (nftables, Suricata) in an unprivileged namespace with the real Claude Code {live_claude} and Codex CLI {live_codex}. The real host firewall, the management network and other systems were neither tested nor changed. Entries dated 2026-12-09 are results of an earlier stage and were not run again."
  },
  "deployment": {
-  "ko": "아직 배포하지 않은 개발 빌드입니다. 검사 시점의 설치본은 {optfac_version}이며 이 결과는 설치본에 적용되지 않습니다. v0.3.0 릴리스의 검증 기록은 태그 v0.3.0의 같은 문서에 있습니다.",
-  "en": "A development build that is not deployed yet. The install at the time of the check was {optfac_version}; these results do not apply to it. The verification record of release v0.3.0 is the same document at tag v0.3.0."
+  "ko": "2026-12-11에 커밋 da239b1(검증 커밋과 제품 코드가 같음)을 설치했습니다. 설치 폴더의 권한 문제로 설치본의 AI 탑승은 아직 재검증 대기입니다(SA-24). 이후 커밋 7019040에서 이 문제를 고치며 {release_changes}를 바꿨고, 바뀐 부분은 해당 테스트와 실제 제공자 실행으로 확인했습니다. 전체 스캔은 다시 하지 않았습니다.",
+  "en": "Commit da239b1 (same product code as the verified commit) was installed on 2026-12-11. AI Boarding on the install still waits for its retest because of a folder-permission problem (SA-24). Commit 7019040 fixes it and changes {release_changes}; these changes were checked with their own tests and real provider runs. The full scans were not repeated."
  },
  "triage": {
   "bandit_total": 28,
@@ -35,7 +35,12 @@
    "Timestamp Disclosure - Unix": "false_positive"
   },
   "writes_outside_reviewed": [],
-  "release_changes_reviewed": []
+  "release_changes_reviewed": [
+   "backend/fac/agent/providers.py",
+   "backend/fac/agent/session.py",
+   "frontend/js/pages/boarding.js",
+   "install.sh"
+  ]
  },
  "checks": [
   {
@@ -1022,6 +1027,28 @@
    "fixed_in": "020d6aa"
   },
   {
+   "id": "SA-24",
+   "severity": "Low",
+   "state": "fixed",
+   "type": {
+    "ko": "설치 폴더 권한과 AI 어댑터",
+    "en": "Install folder mode and the AI adapter"
+   },
+   "risk": {
+    "ko": "원본 폴더의 제한된 권한이 설치 폴더에 옮겨져 AI 기능이 동작하지 않았습니다. 가용성 문제이며 권한이 넓어진 것은 아닙니다.",
+    "en": "The restrictive mode of the source folder was carried over to the install, so the AI feature did not work. An availability problem; no access was widened."
+   },
+   "retest": {
+    "ko": "새 테스트 4개와 격리된 Lab의 두 제공자 실제 실행 통과.",
+    "en": "4 new tests and real runs of both providers in an isolated Lab pass."
+   },
+   "residual": {
+    "ko": "설치본에서의 재확인 대기(A3).",
+    "en": "Retest on the install pending (A3)."
+   },
+   "fixed_in": "7019040"
+  },
+  {
    "id": "SA-10",
    "severity": "Medium",
    "state": "open",
@@ -1196,8 +1223,8 @@
    "en": "This record is not a promise of safety; it is what the tools above found within the scope above."
   },
   {
-   "ko": "이 개발 빌드는 설치된 서비스(/opt/fac)에서 확인하지 않았습니다. 관리자 권한이 필요해 소유자가 실행해야 하며, 그 전에는 A3 항목이 재검사 대기 상태입니다.",
-   "en": "This development build was not checked on the installed service (/opt/fac). That needs administrator rights and is run by the owner; until then A3 waits for its retest."
+   "ko": "설치된 서비스에서 AI 세션의 재확인이 남아 있습니다(A3).",
+   "en": "The retest of an AI session on the installed service is still open (A3)."
   },
   {
    "ko": "구독 로그인으로 다른 사람에게 배포하거나 함께 쓰는 것은 검증·승인된 사용 방식이 아닙니다(A12, SA-23).",
@@ -1324,14 +1351,22 @@
     "en": "At commit e6ffc56 the repository owner passed 8/8 for both providers on a temporary root instance. Since then no_new_privs was added to the way the CLI starts, which was confirmed in this round's real runs."
    },
    "gap": {
-    "ko": "바뀐 실행 방식으로 root 계정 전환을 다시 확인하지 않았습니다. 관리자 권한이 필요해 소유자가 tests/agent/install_dev.sh로 확인해야 합니다. 설치된 서비스에서의 동작도 이때 함께 확인합니다.",
-    "en": "The switch from root to the account was not run again with the new way of starting. It needs administrator rights: the owner runs tests/agent/install_dev.sh, which also checks the installed service."
+    "ko": "고친 권한으로 설치된 서비스에서 AI 세션을 다시 확인하지 않았습니다. 관리자 권한이 필요해 소유자가 tests/agent/install_dev.sh --ui로 확인해야 합니다.",
+    "en": "The AI session was not run again on the installed service with the corrected permissions. It needs administrator rights: the owner runs tests/agent/install_dev.sh --ui."
    },
    "evidence": [
     {
      "label": "VERIFICATION.md"
     }
-   ]
+   ],
+   "found": {
+    "ko": "2026-12-11 설치본 점검에서 AI 계정이 FAC 폴더를 읽지 못해 어댑터가 시작되지 않았습니다(SA-24). 파일 소유권, 쓰기 금지, 호스트 방화벽 유지 확인은 통과했습니다.",
+    "en": "The check of the install on 2026-12-11 found that the AI account could not read the FAC folder, so the adapter did not start (SA-24). File ownership, no write access and an unchanged host firewall passed."
+   },
+   "fix": {
+    "ko": "설치 프로그램을 고치고, 연결 확인이 이 상태를 시작 전에 알리게 했습니다.",
+    "en": "The installer is fixed, and the connection check names this state before the start."
+   }
   },
   {
    "id": "A4",
