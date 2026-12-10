@@ -9,7 +9,7 @@ import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdo
 
 /* ------------------------------------------------------------------ routes */
 const NAV = [
-  ['overview', [['dashboard', 'dashboard', 'dashboard', 'renderDashboard']]],
+  ['overview', [['dashboard', 'dashboard', 'dashboard', 'renderDashboard'], ['boarding', 'cat', 'boarding', 'renderBoarding']]],
   ['network', [
     ['interfaces', 'network', 'network', 'renderInterfaces'], ['zones', 'zones', 'network', 'renderZones'],
     ['routes', 'route', 'network', 'renderRoutes'], ['topology', 'topo', 'network', 'renderTopology'], ['lab', 'lab', 'network', 'renderLab']]],
@@ -150,7 +150,15 @@ function renderBanner(st) {
   }
   if (target.get() === 'lab') parts.push(h('div.banner.lab', icon('lab'), h('span', t('target.labBanner')), labUp ? null
     : h('a', { href: '#/lab', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } }, t('page.lab'))));
+  if (aiRunning && parseHash().page !== 'boarding') parts.push(h('div.banner.lab.ai', { role: 'status' }, icon('cat'), h('span', t('shell.aiRunning')),
+    h('a', { href: '#/boarding', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } }, t('shell.aiOpen'))));
   b.replaceChildren(...parts);
+}
+
+// An AI session is visible on every page, with one click to the stop controls.
+let aiRunning = false;
+async function checkAi() {
+  try { aiRunning = (await api.get('/agent/state?since=1000000')).session?.status === 'active'; } catch { aiRunning = false; }
 }
 
 let labUp = false;
@@ -168,7 +176,7 @@ function buildShell() {
   refs.banners = h('div.banners');
   root.replaceChildren(h('div.shell', sidebar(), h('div.main', topbar(), refs.banners, content)));
   onApplyOff && onApplyOff();
-  onApplyOff = onApply(renderVisor);
+  onApplyOff = onApply((st) => { renderVisor(st); checkAi(); });
   clearInterval(pendingTick);
   pendingTick = setInterval(() => { const st = getApply(); if (st.pending) renderBanner(st); }, 1000);
   route();

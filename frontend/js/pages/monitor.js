@@ -291,7 +291,8 @@ export async function renderAudit(el, ctx) {
       { key: 'time', label: t('common.time'), render: (r) => h('span.mono', { style: { fontSize: '12px' } }, fmtTime(r.time)) },
       { key: 'user', label: t('common.user') },
       { key: 'action', label: t('audit.action'), render: (r) => h('span.tag', r.action) },
-      { key: 'detail', label: t('audit.detail'), render: (r) => h('span', { style: { overflowWrap: 'anywhere' } }, r.detail || '–') },
+      { key: 'detail', label: t('audit.detail'), render: (r) => h('span', { style: { overflowWrap: 'anywhere' } }, r.detail || '–',
+        r.meta ? h('div.faint.mono', { style: { fontSize: '11.5px' } }, [r.meta.provider, r.meta.session, r.meta.approval].filter(Boolean).join(' · ')) : null) },
       { key: 'ok', label: t('audit.result'), render: (r) => (r.ok ? chip(t('audit.ok'), 'ok') : chip(t('audit.fail'), 'bad')) },
     ],
   });

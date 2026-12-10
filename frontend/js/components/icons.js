@@ -4,6 +4,7 @@
 import { h } from '../core.js';
 
 const P = {
+  cat: 'M4.5 3.5l4 4.2a10 10 0 017 0l4-4.2V12a7.5 7.5 0 01-15 0zM8 12.2h8',
   menu: 'M4 6h16M4 12h16M4 18h16',
   dashboard: 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',
   network: 'M12 3v6M5 15v-3h14v3M3 15h4v6H3zM10 15h4v6h-4zM17 15h4v6h-4zM9 3h6v6H9z',

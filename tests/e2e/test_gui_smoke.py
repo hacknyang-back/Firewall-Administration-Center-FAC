@@ -32,7 +32,7 @@ if not CHROME:
 ROUTES = [
     "dashboard", "interfaces", "zones", "routes", "topology", "lab", "policies", "addresses", "services", "nat",
     "sessions", "traffic", "fwlog", "audit", "reports", "threats", "ids", "appctrl", "dns", "vpn", "qos", "simulator", "capture", "cli",
-    "ruleset", "configuration", "engines", "admin", "trust", "about", "easy", "learn",
+    "ruleset", "configuration", "engines", "admin", "trust", "boarding", "about", "easy", "learn",
 ]
 # The education area (js/edu, css/edu.css) ships separately; a missing file there is not a GUI error.
 IGNORED = ("/css/edu.css", "/js/edu/")
