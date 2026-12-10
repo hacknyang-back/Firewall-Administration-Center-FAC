@@ -11,6 +11,7 @@ if it made it. The Lab configuration goes to the provider, so a candidate that i
 is refused unless --send-config is given.
 """
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -48,7 +49,7 @@ def agent_processes():
     for d in Path("/proc").glob("[0-9]*"):
         try:
             cmd = (d / "cmdline").read_bytes()
-            if b"fac-agent-" in cmd:
+            if re.search(rb"/fac-agent-\w{8}/(mcp|conn)\.json", cmd):
                 out[d.name] = int((d / "status").read_text().split("Uid:")[1].split()[1])
         except (OSError, IndexError):
             pass
@@ -83,6 +84,7 @@ def provider_flow(pg, api, who):
                                          "propose_ids로 ids 모드를 켜는 제안을 하나만 제출해. 자동 대응 설정은 지금 그대로 두면 돼.")
     pg.check("#ab-consent")
     pg.click(".ab-start .btn.primary")
+    until(lambda: (sess() or {}).get("experiment") == f"화면 점검 {who}", 60, "session started")
     until(lambda: prop() or (sess()["metrics"]["agent_ms"] and sess()["activity"] == "idle"), 180, "first answer")
     if not prop():  # the AI may decline; an administrator would answer it
         print(f"     {who} held back its proposal; asking once more")
@@ -95,7 +97,7 @@ def provider_flow(pg, api, who):
     check(f"{who}: nothing changed before approval", prop()["tool"] == "propose_ids" and not ids_on(), prop()["tool"])
     shot("1-proposal")
     pg.click(".ab-prop.pending footer .primary")
-    pg.wait_for_selector(".ab-prop.applied footer .primary", timeout=120000)
+    pg.wait_for_selector(".ab-prop.applied footer .primary:not([disabled])", timeout=120000)
     check(f"{who}: approved change runs in the Lab", ids_on())
     pg.click(".ab-prop.applied footer .primary")
     until(lambda: prop()["state"] == "confirmed", 20, "confirmed")
@@ -126,7 +128,8 @@ def provider_flow(pg, api, who):
     took, calls = time.time() - t0, sess()["metrics"]["tool_calls"]
     pg.wait_for_timeout(2500)
     s = sess()
-    check(f"{who}: stop AI during an answer", s["metrics"]["tool_calls"] == calls and "중지" in cell("activity"), f"{took:.2f} s")
+    check(f"{who}: stop AI during an answer", s["metrics"]["tool_calls"] == calls and "중지" in cell("activity"),
+              f"{took:.2f} s, {' '.join(cell('activity').split())}, calls {calls} -> {s['metrics']['tool_calls']}")
     check(f"{who}: stop AI keeps the confirmed defence", ids_on())
     check(f"{who}: agent processes were never root", bool(seen) and 0 not in seen.values(), f"uids={sorted(set(seen.values()))}")
     button("실험 중지", confirm=True)

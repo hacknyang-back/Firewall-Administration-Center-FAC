@@ -23,7 +23,7 @@ registerStrings('ko', {
   'ab.defaultExp': 'Lab 방어 실험', 'ab.defaultObj': 'Lab의 현재 상태를 관측하고 이상 징후가 있으면 가장 좁은 범위의 방어를 제안해.',
   'ab.minutes': '시간 한도(분)', 'ab.maxCalls': '도구 호출 한도',
   'ab.consent': 'Lab의 정책, 주소, 세션, 경보 내용이 선택한 Provider에 전송되고, 이 서버에 로그인된 내 계정의 사용량이 쓰이는 것에 동의합니다. Lab에 적용한 구성에 실제 주소나 이름이 있으면 그 값도 전송됩니다.',
-  'ab.subNote': '구독 로그인은 계정 소유자 본인만 사용하세요. 여러 사람이 쓰는 서버에는 API 키 로그인을 쓰세요.', 'ab.err.executing': '승인한 변경을 아직 실행하고 있습니다. 잠시 뒤 다시 시도하세요.',
+  'ab.measuring': '정상 서비스 측정 중', 'ab.subNote': '구독 로그인은 계정 소유자 본인만 사용하세요. 여러 사람이 쓰는 서버에는 API 키 로그인을 쓰세요.', 'ab.err.executing': '승인한 변경을 아직 실행하고 있습니다. 잠시 뒤 다시 시도하세요.',
   'ab.start': 'AI 세션 시작', 'ab.started': 'AI 세션을 시작했습니다', 'ab.needCheck': '먼저 Provider 연결을 확인하세요',
   'ab.canTitle': '탑승한 AI의 권한', 'ab.can1': '실습 Lab의 정책, 세션, IDS 경보, 차단 목록 조회', 'ab.can2': 'Lab 안의 정상 서비스 측정', 'ab.can3': '정책 추가와 변경, IDS 전환, 임시 주소 차단 제안',
   'ab.cannot1': '승인 없이 변경 실행', 'ab.cannot2': '호스트 방화벽, 관리자 설정, 감사 로그 접근', 'ab.cannot3': '셸, 파일, 저장소 사용',
@@ -78,7 +78,7 @@ registerStrings('en', {
   'ab.defaultExp': 'Lab defence', 'ab.defaultObj': 'Observe the current state of the Lab. If something looks wrong, propose the narrowest defence.',
   'ab.minutes': 'Time limit (minutes)', 'ab.maxCalls': 'Tool call limit',
   'ab.consent': 'I agree that Lab policies, addresses, sessions and alerts are sent to the selected provider, and that the account logged in on this server is used for it. Real addresses or names in the configuration applied to the Lab are sent too.',
-  'ab.subNote': 'A subscription login is for its owner only. On a server used by several people, log in with an API key.', 'ab.err.executing': 'An approved change is still being executed. Try again in a moment.',
+  'ab.measuring': 'Measuring normal services', 'ab.subNote': 'A subscription login is for its owner only. On a server used by several people, log in with an API key.', 'ab.err.executing': 'An approved change is still being executed. Try again in a moment.',
   'ab.start': 'Start AI session', 'ab.started': 'AI session started', 'ab.needCheck': 'Check the provider connection first',
   'ab.canTitle': 'What the boarded AI may do', 'ab.can1': 'Read Lab policies, sessions, IDS alerts and blocks', 'ab.can2': 'Measure normal services inside the Lab', 'ab.can3': 'Propose policies, policy changes, IDS switching and temporary address blocks',
   'ab.cannot1': 'Change anything without approval', 'ab.cannot2': 'Reach the host firewall, administrator settings or the audit log', 'ab.cannot3': 'Use a shell, files or the repository',
@@ -214,7 +214,8 @@ function proposalCard(p, s, now, refresh) {
     p.state === 'pending' && live ? h('footer', btn(t('ab.reject'), { onclick: () => decide(false) }), btn(t('ab.approve'), { kind: 'primary', icon: 'check', onclick: () => decide(true) })) : null,
     p.state === 'applied' ? h('footer', h('span.faint.ab-left', { dataset: { deadline: p.deadline } }, left == null ? '' : t('ab.autoBack', { n: left })),
       btn(t('ab.rollback'), { kind: 'danger', onclick: async () => { await rollbackNow(); refresh(); } }),
-      btn(t('ab.confirm'), { kind: 'primary', icon: 'check', onclick: async () => { await confirmNow(); refresh(); } })) : null);
+      // the administrator confirms with FAC's measurement in view
+      btn(t(p.availability ? 'ab.confirm' : 'ab.measuring'), { kind: 'primary', icon: 'check', disabled: !p.availability, onclick: async () => { await confirmNow(); refresh(); } })) : null);
 }
 
 /* ------------------------------------------------------------------ start form */

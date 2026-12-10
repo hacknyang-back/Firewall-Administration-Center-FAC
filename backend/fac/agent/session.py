@@ -363,10 +363,10 @@ class Manager:
             raise AgentError("token", "this AI session is not active")
 
     def call(self, token: str, name: str, args: dict) -> dict:
-        self.authorize(token)
-        sid = self.s["id"]
         t = tools.TOOLS.get(name)
         with self.lock:
+            self.authorize(token)  # under the lock: a stop cannot land between this check and the count below
+            sid = self.s["id"]
             m = self.s["metrics"]
             if m["tool_calls"] >= self.s["budget"]["tool_calls"]:
                 self.stop_ai("system", "budget_tool_calls")
@@ -501,9 +501,10 @@ class Manager:
             self._save()
             self.event("system", "availability", "regression" if bad else "ok", p["availability"], ok=not bad)
         if bad:
-            self._undo(p, "system", "regression:" + ",".join(bad))
-            return self._prompt(f"Proposal {p['id']} was applied, but FAC measured that normal services stopped working "
-                                f"({', '.join(bad)}) and rolled it back. Observe again and propose something narrower.")
+            back = self._undo(p, "system", "regression:" + ",".join(bad))
+            return self._prompt(f"Proposal {p['id']} was applied, but FAC measured that normal services stopped working ({', '.join(bad)}). "
+                                + ("FAC rolled it back. Observe again and propose something narrower." if back else
+                                   "It was NOT rolled back: the administrator already confirmed it, or the rollback failed. Tell the administrator."))
         rnd = self._verify_round() if self.s["rounds"] and not self.s["rounds"][-1]["closed"] else None
         self._prompt(f"Proposal {p['id']} was approved and executed. State: {p['state']}. FAC's availability check: all normal "
                      f"services that worked before still work. {'Exercise check: ' + json.dumps(rnd) + '. ' if rnd else ''}"

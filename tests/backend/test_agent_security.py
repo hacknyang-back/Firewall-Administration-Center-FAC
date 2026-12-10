@@ -214,7 +214,7 @@ def test_running_change_blocks_a_new_session_and_a_restore(app, monkeypatch, the
 
 # ------------------------------------------------------------------ abnormal end
 
-def test_crash_leaves_no_process_directory_or_open_change(app, data_dir, fake):  # noqa: F811
+def test_crash_leaves_no_process_directory_or_open_change(app, data_dir, fake, monkeypatch):  # noqa: F811
     """FAC killed without shutdown: the next start ends what was left behind."""
     fake.command = lambda t: ["python", "-c", SLEEP, str(t.workdir / "mcp.json")]
     m = app.state.agent
@@ -222,6 +222,8 @@ def test_crash_leaves_no_process_directory_or_open_change(app, data_dir, fake): 
     until(lambda: m.proc)
     p, d = m.proc, m.workdir
     time.sleep(0.3)
+    monkeypatch.setattr(m, "_save", lambda: None)  # a killed process writes nothing any more
+    monkeypatch.setattr(m, "_fail", lambda *a: None)
     again = create_app(data_dir).state.agent
     until(lambda: p.poll() is not None, 5)
     assert not d.exists() and again.s["status"] == "ended"
@@ -315,3 +317,22 @@ def test_approved_changes_never_reach_the_host(real):  # noqa: F811
     assert host() == before
     assert m.stop_experiment("admin")["undone"] == ["p3"] and m.restore_baseline("admin")["ok"]
     assert host() == before
+
+
+def test_call_that_meets_stop_cannot_revive_the_session(app, monkeypatch):  # noqa: F811
+    """Stop AI lands between the token check and the start of the tool: the ended session keeps its final state."""
+    m = start(app)
+    real_auth, stops = m.authorize, []
+
+    def authorize(token):
+        real_auth(token)
+        if not stops:
+            stops.append(threading.Thread(target=m.stop_ai, args=("admin",)))
+            stops[0].start()
+            stops[0].join(0.5)
+    monkeypatch.setattr(m, "authorize", authorize)
+    with pytest.raises(AgentError):
+        m.call(m.token, "get_policies", {})
+    stops[0].join(5)
+    assert m.s["status"] == "ended" and m.s["activity"] == "stopped"
+    assert m.view()["events"][-1]["kind"] != "tool_call"
