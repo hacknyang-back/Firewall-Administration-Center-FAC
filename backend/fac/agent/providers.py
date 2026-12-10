@@ -104,7 +104,8 @@ def spawn_argv(argv: list[str]) -> list[str]:
 _ERRORS = (  # first match wins; text reported by the CLIs
     ("usage_limit", r"usage limit|rate.?limit|quota|too many requests|\b429\b|limit reached|insufficient credits"),
     ("auth", r"not logged in|please run /login|log ?in again|unauthorized|\b401\b|authentication|invalid api key|token.*expired"),
-    ("network", r"network|connection (refused|error|reset)|could not resolve|dns|timed? ?out|unreachable|stream disconnected"),
+    ("network", r"network|connection (refused|error|reset|closed)|could ?n.t connect|failed to connect|could not resolve|dns|timed? ?out|"
+                r"unreachable|stream disconnected|proxy|tunnel|ECONN|ENOTFOUND|error sending request|routing discovery failed"),
     ("overloaded", r"overloaded|\b529\b|\b503\b|at capacity"),
 )
 

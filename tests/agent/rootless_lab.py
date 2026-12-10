@@ -83,7 +83,8 @@ def outer(data: Path, port: int):
             head += d
         method, dst, *_ = head.split(b"\r\n")[0].decode("latin1").split(" ")
         host, _, p = dst.rpartition(":")
-        ok = method == "CONNECT" and p == "443" and any(host == a or host.endswith("." + a) for a in ALLOWED)
+        ok = method == "CONNECT" and p == "443" and any(host == a or host.endswith("." + a) for a in ALLOWED) \
+            and not (data / "offline").exists()  # touch this file to cut the provider off during a session
         with open(data / "egress.log", "a") as f:
             f.write(f"{'allow' if ok else 'deny'} {dst}\n")
         try:

@@ -174,7 +174,9 @@ def test_any_writable_program_file_or_parent_is_found(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("text,code", [("You've hit your usage limit", "usage_limit"), ("429 Too Many Requests", "usage_limit"),
-                                       ("Not logged in · Please run /login", "auth"), ("stream disconnected", "network"), ("boom", "provider_error")])
+                                       ("Not logged in · Please run /login", "auth"), ("stream disconnected", "network"),
+                                       ("API Error: Couldn't connect through your proxy (ERR_PROXY_TUNNEL)", "network"),
+                                       ("workspace routing discovery failed", "network"), ("boom", "provider_error")])
 def test_classify(text, code):
     assert classify(text) == code
 

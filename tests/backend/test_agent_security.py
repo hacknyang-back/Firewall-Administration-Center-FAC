@@ -14,8 +14,10 @@ from fastapi.testclient import TestClient
 from fac.agent import providers, session, tools
 from fac.agent.providers import AgentError
 from fac.app import create_app
-from test_agent import BLOCK, H, UP, app, client, fake, start, until  # noqa: F401
+from conftest import needs_root
+from test_agent import BLOCK, H, P, app, client, fake, labdir, real, start, until  # noqa: F401
 
+REVIEW = tools.review
 PUBLIC = {("post", "/api/login"), ("post", "/api/logout"), ("get", "/api/session")}
 SLEEP = "import time; time.sleep(60)"
 
@@ -111,6 +113,32 @@ def test_consent_is_recorded(app, client):  # noqa: F811
     m = start(app)
     rec = [a for a in app.state.store.audit_tail(50) if a["action"] == "agent-session-start"][0]
     assert rec["meta"]["consent"] is True and m.view()["session"]["consent"]["by"] == "admin"
+
+
+def test_malformed_tool_calls_are_refused_without_a_server_error(app, monkeypatch):  # noqa: F811
+    """Seeded fuzzing of all tools through HTTP: wrong types, huge numbers, control characters, shell and nft text."""
+    import random
+    rnd = random.Random(9)
+    monkeypatch.setattr(tools, "review", REVIEW)  # the real one
+    values = [None, True, -1, 0, 2**63, 1e308, "", "x" * 3000, "; reboot", "$(id)", '"; flush ruleset; #', "../../etc/passwd", "\x00\n\r", "\ud800",
+              "any", "lan", 10, [], {}, ["any"], ["\x00"], [[[]]], {"a": {"b": []}}, "203.0.113.80", "::", "0.0.0.0/0", "accept", "drop"]
+    m = start(app, calls=200)
+    m.s["budget"]["tool_calls"] = 10**6
+    agent = TestClient(app, headers={"Authorization": f"Bearer {m.token}"}, raise_server_exceptions=False)
+    bad = []
+    for name, t in tools.TOOLS.items():
+        keys = list(t.args.model_fields) + ["target", "ns", "__class__"]
+        for _ in range(60):
+            args = {k: rnd.choice(values) for k in rnd.sample(keys, rnd.randint(0, len(keys)))}
+            if t.kind == "propose" and rnd.random() < 0.7:
+                args = {**P, **{k: v for k, v in args.items() if k not in P}}
+            body = json.dumps(args).encode()
+            r = agent.post(f"/api/agent/tools/{name}", content=body, headers={"Content-Type": "application/json"})
+            if r.status_code not in (200, 400, 422):
+                bad.append((name, r.status_code, body[:200], r.text[:200]))
+            with m.lock:
+                m._cancel_pending("fuzz")
+    assert bad == [] and m.active
 
 
 # ------------------------------------------------------------------ races
@@ -247,3 +275,43 @@ def test_agent_process_cannot_gain_privileges():
     out = subprocess.run(providers.spawn_argv([sys.executable, "-c", "print(open('/proc/self/status').read())"]),
                          capture_output=True, text=True, **providers.spawn_args(u)).stdout
     assert re.search(r"NoNewPrivs:\s+1", out)
+
+
+def test_stop_works_when_records_cannot_be_written(app, fake, monkeypatch):  # noqa: F811
+    """Disk full: Stop AI must still end the process and the token."""
+    fake.script = SLEEP
+    m = app.state.agent
+    m.start("admin", "claude", "exp", "objective", 5, 20, "ko", "http://127.0.0.1:1", None)
+    until(lambda: m.proc)
+    p, d = m.proc, m.workdir
+    monkeypatch.setattr(m, "_save", lambda: (_ for _ in ()).throw(OSError("No space left on device")))
+    with pytest.raises(OSError):
+        m.stop_ai("admin")
+    until(lambda: p.poll() is not None and not d.exists(), 5)
+    assert not m.active and m.token is None
+
+
+# ------------------------------------------------------------------ host and Lab stay apart (real Lab)
+
+@needs_root
+def test_approved_changes_never_reach_the_host(real):  # noqa: F811
+    """Every kind of proposal, approved and confirmed: the host ruleset, configuration and blocks do not change."""
+    st = real.state.store
+    host = lambda: (subprocess.run(["nft", "list", "ruleset"], capture_output=True, text=True).stdout,  # noqa: E731
+                    subprocess.run(["ip", "-br", "addr"], capture_output=True, text=True).stdout,
+                    st.candidate().model_dump(), st.running("host"), session.ids.BlockManager(st.dir).list("host")["active"])
+    before = host()
+    m = start(real)
+    for i, (name, args) in enumerate((("propose_update_policy", {**P, "policy_id": 10, "log": True}),
+                                      ("propose_add_policy", {**P, "name": "ai rule", "action": "accept", "src_zone": "LAN", "dst_zone": "WAN"}),
+                                      ("propose_block_address", BLOCK)), 1):
+        m.call(m.token, name, args)
+        m.decide("admin", f"p{i}", True)
+        until(lambda: m.s["proposals"][-1]["availability"], 60)
+        if name != "propose_block_address":
+            assert real.state.am.pending.target == "lab"
+            assert real.state.am.confirm("admin")["ok"]
+        until(lambda: m.view()["session"]["proposals"][-1]["state"] in ("confirmed", "active"))
+    assert host() == before
+    assert m.stop_experiment("admin")["undone"] == ["p3"] and m.restore_baseline("admin")["ok"]
+    assert host() == before

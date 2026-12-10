@@ -581,17 +581,17 @@ class Manager:
         with self.lock:
             if not self.active:
                 return
-            self._end(reason)
-            self._audit(user, "agent-stop", reason, request="stop_ai")
             p, self.proc = self.proc, None
             d, self.workdir = self.workdir, None
 
-        def clean():
-            if p:
-                _kill(p)
-            if d:
-                shutil.rmtree(d, ignore_errors=True)
-        threading.Thread(target=clean, daemon=True).start()
+            def clean():
+                if p:
+                    _kill(p)
+                if d:
+                    shutil.rmtree(d, ignore_errors=True)
+            threading.Thread(target=clean, daemon=True).start()  # first: it must not depend on writing the record
+            self._end(reason)
+            self._audit(user, "agent-stop", reason, request="stop_ai")
 
     def stop_experiment(self, user: str) -> dict:
         self.stop_ai(user, "experiment_stopped")
@@ -657,11 +657,13 @@ class Manager:
         self.stopping.set()
         if self.active:
             p, d = self.proc, self.workdir
-            self.stop_ai("system", "server_restart")
-            if p:
-                _kill(p)
-            if d:
-                shutil.rmtree(d, ignore_errors=True)
+            try:
+                self.stop_ai("system", "server_restart")
+            finally:  # the cleaning thread may not finish before the process exits
+                if p:
+                    _kill(p)
+                if d:
+                    shutil.rmtree(d, ignore_errors=True)
 
     # ------------------------------------------------------------------ Mission 01 (proof of concept)
 
