@@ -129,7 +129,7 @@ mkdir -p "$PREFIX"
 if [ "$SRC" != "$PREFIX" ]; then
   # keep data out of the program directory
   tar -C "$SRC" --exclude=.git --exclude=./data --exclude='__pycache__' --exclude=.venv --exclude='*.zip' \
-      --exclude=.pytest_cache -cf - . | tar -C "$PREFIX" -xf -
+      --exclude=.pytest_cache -cf - . | tar -C "$PREFIX" --no-same-owner -xf -
 fi
 chmod 755 "$PREFIX/run.sh" "$PREFIX/install.sh"
 
