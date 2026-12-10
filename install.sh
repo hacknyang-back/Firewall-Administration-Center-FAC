@@ -128,7 +128,7 @@ say "Copying FAC to $PREFIX"
 mkdir -p "$PREFIX"
 if [ "$SRC" != "$PREFIX" ]; then
   # keep data out of the program directory
-  tar -C "$SRC" --exclude=.git --exclude=./data --exclude='__pycache__' --exclude=.venv --exclude='*.zip' \
+  tar -C "$SRC" --exclude=.git --exclude=./.security --exclude=./data --exclude='__pycache__' --exclude=.venv --exclude='*.zip' \
       --exclude=.pytest_cache -cf - . | tar -C "$PREFIX" --no-same-owner -xf -
 fi
 # The service runs these files as root: nobody else may change them. Also corrects folders and files

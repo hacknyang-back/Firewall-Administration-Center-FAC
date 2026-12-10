@@ -131,6 +131,7 @@ def inner(data: Path):
     # only uid 0 exists in this namespace; it *is* the calling, unprivileged user outside
     me = providers.AgentUser("rootless", 0, 0, home, False)
     providers.agent_user = session.agent_user = lambda: me
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))  # uvicorn re-raises it after its own shutdown
     try:
         uvicorn.run("fac.app:create_app", factory=True, host="127.0.0.1", port=8443, log_level="warning", timeout_graceful_shutdown=3)
     finally:  # Suricata and the Lab hosts would outlive this namespace

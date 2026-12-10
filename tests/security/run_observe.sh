@@ -19,9 +19,10 @@ ip -br addr > "$OUT/netns.txt"; ip route >> "$OUT/netns.txt"
 tshark -q -i any -w "$OUT/observe.pcapng" >"$OUT/tshark.log" 2>&1 & TS=$!
 sleep 2
 cd "$ROOT"
+# (strace -o ignores SIGTERM: the trap below ends the server it runs, then strace exits)
 PYTHONPATH=backend strace -f -qq -s 200 -o "$OUT/strace.txt" -e trace=execve,connect,openat,unlink,unlinkat,rename,renameat2,mkdir \
   .venv/bin/python -m uvicorn --factory fac.app:create_app --host 127.0.0.1 --port $FAC_PORT >"$OUT/server.log" 2>&1 & SRV=$!
-trap "kill $SRV $TS 2>/dev/null; sleep 1; rm -rf $DATA" EXIT
+trap "pkill -P $SRV; kill $TS 2>/dev/null; sleep 1; rm -rf $DATA" EXIT
 for i in $(seq 100); do curl -fs http://127.0.0.1:$FAC_PORT/api/session >/dev/null && break; sleep 0.2; done
 rc=0; .venv/bin/python tests/security/observe.py http://127.0.0.1:$FAC_PORT "$OUT" || rc=$?
 echo "observe rc=$rc" | tee "$OUT/observe.rc"

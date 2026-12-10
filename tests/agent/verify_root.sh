@@ -20,7 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT
 chmod 755 "$D"
-tar -C "$SRC" --exclude=.git --exclude=./data --exclude=.venv --exclude=__pycache__ -cf - . | tar -C "$D" --no-same-owner -xf -
+tar -C "$SRC" --exclude=.git --exclude=./.security --exclude=./data --exclude=.venv --exclude=__pycache__ -cf - . | tar -C "$D" --no-same-owner -xf -
 chmod -R go-w "$D"
 python3 -m venv "$D/.venv"; "$D/.venv/bin/pip" install -q -r "$D/requirements.txt"
 mkdir -m 700 "$D/etc"
