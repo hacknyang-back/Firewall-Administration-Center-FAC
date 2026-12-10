@@ -48,17 +48,14 @@ def _can_write(path: Path, uid: int, gids: list[int]) -> bool:
 
 
 def _writable_program_path(uid: int, gids: list[int]) -> Path | None:
-    """First path root executes FAC from that the agent account could change or replace."""
-    for top in (PRODUCT_DIR, Path(sys.prefix)):
-        for d in (top, *top.parents):  # whoever can write a parent can replace what is below it
-            if _can_write(d, uid, gids) and not (d.stat().st_mode & stat.S_ISVTX and d.stat().st_uid != uid):
-                return d
-    for top in (PRODUCT_DIR / "backend", PRODUCT_DIR / "deploy", Path(sys.prefix)):
-        for d, dirs, files in os.walk(top):
-            for p in (Path(d, n) for n in (".", *files)):
-                if p.exists() and _can_write(p, uid, gids):
-                    return p
-    return next((p for p in (PRODUCT_DIR / "run.sh", Path(sys.executable).resolve()) if p.exists() and _can_write(p, uid, gids)), None)
+    """First program path the agent account could change or replace: code root runs, or the console
+    files the administrator's browser runs (enough to approve its own proposals)."""
+    tops = {PRODUCT_DIR, Path(sys.prefix), Path(os.environ.get("FAC_FRONTEND") or PRODUCT_DIR).resolve()}
+    for d in {d for top in tops for d in (top, *top.parents)}:  # a writable parent can replace what is below it
+        if _can_write(d, uid, gids) and not (d.stat().st_mode & stat.S_ISVTX and d.stat().st_uid != uid):
+            return d
+    files = (Path(d, n) for top in tops for d, _, names in os.walk(top) for n in (".", *names))
+    return next((p for p in (*files, Path(sys.executable).resolve()) if p.exists() and _can_write(p, uid, gids)), None)
 
 
 def agent_user() -> AgentUser:

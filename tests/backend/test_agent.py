@@ -162,6 +162,13 @@ def test_any_writable_program_file_or_parent_is_found(tmp_path, monkeypatch):
     f.chmod(0o664)
     assert providers._writable_program_path(other, [gid]) == f
     f.chmod(0o644)
+    js = tmp_path / "www" / "app.js"  # console files elsewhere: FAC_FRONTEND
+    js.parent.mkdir(mode=0o755)
+    js.write_text("x")
+    js.chmod(0o664)
+    monkeypatch.setenv("FAC_FRONTEND", str(js.parent))
+    assert providers._writable_program_path(other, [gid]) == js
+    monkeypatch.delenv("FAC_FRONTEND")
     (tmp_path / "opt").chmod(0o775)
     assert providers._writable_program_path(other, [gid]) == tmp_path / "opt"
 
