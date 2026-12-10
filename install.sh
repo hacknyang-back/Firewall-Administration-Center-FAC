@@ -14,6 +14,7 @@
 # Re-running is safe (idempotent): existing data, TLS key, admin password and
 # fac.env are kept; new settings are appended to fac.env only when missing.
 set -euo pipefail
+umask 022   # root runs what is installed here: a loose umask of the caller must not make it group-writable
 
 PREFIX="${FAC_PREFIX:-/opt/fac}"
 DATA="${FAC_DATA:-/var/lib/fac}"
