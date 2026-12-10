@@ -61,7 +61,7 @@ registerStrings('ko', {
   'ab.err.agent_user_owns_product': 'AI 계정이 FAC 프로그램 파일을 수정할 수 있습니다. 설치 폴더의 소유자를 root로 바꾸세요.', 'ab.err.not_installed': 'CLI가 설치되어 있지 않습니다.', 'ab.err.auth': 'CLI 로그인이 필요하거나 만료되었습니다. 서버에서 다시 로그인하세요.',
   'ab.err.usage_limit': 'Provider 사용 한도에 도달했습니다. 한도가 풀린 뒤 다시 지시하세요.', 'ab.err.network': 'Provider에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 지시하세요.', 'ab.err.timeout': '제한 시간 안에 응답이 끝나지 않았습니다. 다시 지시할 수 있습니다.', 'ab.err.overloaded': 'Provider가 혼잡합니다. 잠시 뒤 다시 지시하세요.',
   'ab.err.provider_error': 'Provider CLI가 오류를 반환했습니다.', 'ab.err.mcp': 'fac-mcp 어댑터가 시작되지 않았습니다.', 'ab.err.lab_down': '먼저 실습 Lab을 만드세요. AI 세션은 Lab에서만 동작합니다.', 'ab.err.login_disabled': 'AI 모드는 FAC 로그인이 켜져 있어야 합니다(FAC_AUTH=on).', 'ab.err.experiment_open': '이전 실험을 먼저 중지하세요.', 'ab.err.session_exists': '이미 AI 세션이 실행 중입니다.', 'ab.err.ids_not_running': 'Lab의 침입 탐지가 꺼져 있습니다. IDS를 켜거나 AI에게 켜도록 제안하게 하세요.', 'ab.err.internal': 'FAC 내부 오류가 발생했습니다.', 'ab.err.round_open': '현재 라운드가 아직 끝나지 않았습니다.',
-  'ab.openLab': '실습 Lab 열기',
+  'ab.n.experiment_stopped': '실험을 중지하며 되돌림', 'ab.n.baseline_restored': '기준 상태로 복원하며 되돌림', 'ab.n.user_control': '사용자가 조작권을 되찾음', 'ab.n.regression': '정상 서비스가 끊겨 FAC가 자동으로 되돌림', 'ab.n.stale': '제안 뒤에 Lab 설정이 바뀜',
 });
 registerStrings('en', {
   'ab.desc': 'An AI observes the Practice Lab firewall and proposes defences. Changes run only after an administrator approves them, and the host firewall is out of its reach.',
@@ -115,7 +115,7 @@ registerStrings('en', {
   'ab.err.agent_user_owns_product': 'The AI account can modify the FAC program files. Make root the owner of the installation folder.', 'ab.err.not_installed': 'The CLI is not installed.', 'ab.err.auth': 'The CLI is not logged in or its login has expired. Log in again on the server.',
   'ab.err.usage_limit': 'The provider usage limit is reached. Send the instruction again after it resets.', 'ab.err.network': 'The provider could not be reached. Check the network, then send the instruction again.', 'ab.err.timeout': 'The answer did not finish in time. You can send the instruction again.', 'ab.err.overloaded': 'The provider is busy. Try again shortly.',
   'ab.err.provider_error': 'The provider CLI returned an error.', 'ab.err.mcp': 'The fac-mcp adapter did not start.', 'ab.err.lab_down': 'Create the Practice Lab first. AI sessions only work on the Lab.', 'ab.err.login_disabled': 'AI mode needs FAC login to be on (FAC_AUTH=on).', 'ab.err.experiment_open': 'Stop the previous experiment first.', 'ab.err.session_exists': 'An AI session is already running.', 'ab.err.ids_not_running': 'Intrusion detection is off in the Lab. Turn it on, or ask the AI to propose it.', 'ab.err.internal': 'An internal FAC error occurred.', 'ab.err.round_open': 'The current round is not finished.',
-  'ab.openLab': 'Open the Practice Lab',
+  'ab.n.experiment_stopped': 'Undone when the experiment was stopped', 'ab.n.baseline_restored': 'Undone when the baseline was restored', 'ab.n.user_control': 'You took control back', 'ab.n.regression': 'FAC rolled it back because a normal service stopped', 'ab.n.stale': 'The Lab configuration changed after the proposal',
 });
 
 const CONN = { connected: 'ok', connecting: 'info', error: 'bad', disconnected: null };
@@ -133,6 +133,8 @@ async function act(p) {
 }
 const svcChips = (services) => h('span.ab-svcs', Object.entries(services || {}).map(([k, v]) => chip(has('ab.svc.' + k) ? t('ab.svc.' + k) : k, v.ok ? 'ok' : 'bad', v.error || (v.ms != null ? v.ms + ' ms' : ''))));
 const reasonText = (r) => { const [k, v] = r.split(':'); return t('ab.reason.' + k) + (k === 'service_down' && v ? `: ${t('ab.svc.' + v)}` : ''); };
+/** Reason codes: note of a proposal, or why a session ended. */
+const noteText = (n) => { const [k, v] = (n || '').split(':'); const key = ['ab.n.', 'ab.end.'].map((x) => x + k).find(has); return (key ? t(key) : n) + (v ? ': ' + v.split(',').map((x) => t('ab.svc.' + x)).join(', ') : ''); };
 const json = (v) => h('pre.ab-json', typeof v === 'string' ? v : JSON.stringify(v, null, 1));
 const changeText = (c) => Object.entries(c || {}).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`);
 
@@ -151,7 +153,7 @@ function eventRow(e) {
     case 'availability': body = h('div', t('ab.e.availability'), ' ', svcChips(d.services)); break;
     case 'executed': body = h('div', t('ab.e.executed', { id }), ' ', chip(t('ab.ps.' + e.summary), PSTATE[e.summary])); more = h('details', h('summary', t('ab.detail')), json(d.response)); break;
     case 'outcome': body = h('div', id, ' ', chip(t('ab.ps.' + e.summary), PSTATE[e.summary])); break;
-    case 'undone': body = h('div', t('ab.e.undone', { id }), h('div.faint', e.summary)); break;
+    case 'undone': body = h('div', t('ab.e.undone', { id }), h('div.faint', noteText(e.summary))); break;
     case 'detection': body = d.detected ? t('ab.e.detected', { n: d.latency_ms }) : t('ab.e.not_detected'); break;
     case 'round_check': body = h('div', t('ab.e.round_check', { r: t('ab.r.' + e.summary) }), ' ', svcChips(d.services), (d.reasons || []).map((r) => h('div.faint', reasonText(r)))); break;
     case 'provider_error': body = h('div', errText({ code: d.code, message: e.summary }), h('div.faint', e.summary)); break;
@@ -205,7 +207,7 @@ function proposalCard(p, s, now, refresh) {
     p.validation ? h('p.faint', t('ab.pre', { n: p.validation.rules })) : null,
     p.availability ? h('p', svcChips(p.availability.services)) : null,
     p.response?.error ? h('p.ab-err', p.response.error) : null,
-    p.note && has('ab.end.' + p.note) === false && !['stale'].includes(p.note) ? h('p.faint', p.note) : null,
+    p.note ? h('p.faint', noteText(p.note)) : null,
     p.state === 'active' && p.until ? h('p.faint', t('ab.until', { t: fmtTime(p.until) })) : null,
     p.state === 'pending' && live ? h('footer', btn(t('ab.reject'), { onclick: () => decide(false) }), btn(t('ab.approve'), { kind: 'primary', icon: 'check', onclick: () => decide(true) })) : null,
     p.state === 'applied' ? h('footer', h('span.faint.ab-left', { dataset: { deadline: p.deadline } }, left == null ? '' : t('ab.autoBack', { n: left })),

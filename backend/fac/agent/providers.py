@@ -13,6 +13,7 @@ import pwd
 import re
 import stat
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +47,20 @@ def _can_write(path: Path, uid: int, gids: list[int]) -> bool:
     return bool(st.st_uid == uid or (st.st_gid in gids and st.st_mode & stat.S_IWGRP) or st.st_mode & stat.S_IWOTH)
 
 
+def _writable_program_path(uid: int, gids: list[int]) -> Path | None:
+    """First path root executes FAC from that the agent account could change or replace."""
+    for top in (PRODUCT_DIR, Path(sys.prefix)):
+        for d in (top, *top.parents):  # whoever can write a parent can replace what is below it
+            if _can_write(d, uid, gids) and not (d.stat().st_mode & stat.S_ISVTX and d.stat().st_uid != uid):
+                return d
+    for top in (PRODUCT_DIR / "backend", PRODUCT_DIR / "deploy", Path(sys.prefix)):
+        for d, dirs, files in os.walk(top):
+            for p in (Path(d, n) for n in (".", *files)):
+                if p.exists() and _can_write(p, uid, gids):
+                    return p
+    return next((p for p in (PRODUCT_DIR / "run.sh", Path(sys.executable).resolve()) if p.exists() and _can_write(p, uid, gids)), None)
+
+
 def agent_user() -> AgentUser:
     """Root never runs a provider CLI: the operator names the account (FAC_AGENT_USER)."""
     if os.geteuid() != 0:
@@ -61,9 +76,10 @@ def agent_user() -> AgentUser:
     if p.pw_uid == 0:
         raise AgentError("agent_user_root", "FAC_AGENT_USER must not be root")
     gids = os.getgrouplist(p.pw_name, p.pw_gid)
-    if any(_can_write(d, p.pw_uid, gids) for d in (PRODUCT_DIR, PRODUCT_DIR / "backend", Path(__file__))):
-        raise AgentError("agent_user_owns_product", f"account {name} can modify the FAC program files in {PRODUCT_DIR}; "
-                                                    "they must belong to root (sudo chown -R root:root)")
+    bad = _writable_program_path(p.pw_uid, gids)
+    if bad:
+        raise AgentError("agent_user_owns_product", f"account {name} can modify {bad}; the FAC program must belong to root "
+                                                    f"(sudo chown -R root:root {PRODUCT_DIR}; sudo chmod -R go-w {PRODUCT_DIR})")
     return AgentUser(p.pw_name, p.pw_uid, p.pw_gid, p.pw_dir, True)
 
 

@@ -18,7 +18,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..api import security
 from ..deps import Ctx
 from ..engine import ids, lab, system
-from ..engine.apply import live_config
 from ..models import FacConfig, Policy
 
 LAB = "lab"
@@ -46,6 +45,13 @@ class EventArgs(LimitArgs):
     types: list[Literal["flow", "dns", "http", "tls", "ssh", "anomaly", "drop"]] = ["dns", "http", "tls"]
 
 
+def lab_config(c: Ctx) -> FacConfig | None:
+    """What is live in the Lab (unconfirmed or confirmed). Never the candidate: that draft is shared
+    with the host and may describe the real network."""
+    p = c.am.pending
+    return FacConfig.model_validate(p.config) if p is not None and p.target == LAB else c.store.running(LAB)
+
+
 # ------------------------------------------------------------------ observation
 
 def overview(c: Ctx, a: NoArgs) -> dict:
@@ -55,10 +61,11 @@ def overview(c: Ctx, a: NoArgs) -> dict:
     return {"target": "Practice Lab (isolated network namespaces, not the host firewall)",
             "lab_up": lab.status(c.data_dir)["up"], "firewall_table_loaded": system.get_ruleset(NS)["loaded"],
             "confirmed_configuration": run is not None,
-            "pending_apply": {k: ap["pending"][k] for k in ("remaining", "message")} if ap["pending"] else None,
+            "pending_apply": {k: ap["pending"][k] for k in ("remaining", "message")}
+            if ap["pending"] and ap["pending"]["target"] == LAB else None,
             "policies": len(run.policies) if run else 0, "sessions": len(system.get_sessions(NS, 2000)["sessions"]),
             "ids": {"installed": st["installed"], "running": st["running"], "mode": st["mode"],
-                    "configured": st["configured"], "events": st["eve_counts"]},
+                    "configured": st["configured"] if run else None, "events": st["eve_counts"]},
             "blocks_active": st["blocks_active"],
             "topology": [{k: n.get(k) for k in ("id", "label", "ip", "interfaces", "services")} for n in lab.topology()["nodes"]]}
 
@@ -68,7 +75,9 @@ def interfaces(c: Ctx, a: NoArgs) -> dict:
 
 
 def policies(c: Ctx, a: NoArgs) -> dict:
-    cfg = live_config(c.store, LAB)
+    cfg = lab_config(c)
+    if cfg is None:
+        return {"confirmed_configuration": False, "policies": []}
     ctr = system.get_counters(NS)["counters"]
     hit = lambda kind, i: {k: ctr.get(f"fac:{kind}:{i}", {}).get(k, 0) for k in ("packets", "bytes")}
     return {"order": "top-down, first match wins", "default_forward_policy": cfg.settings.default_forward_policy,
@@ -160,7 +169,7 @@ class BlockAddress(_Proposal):
 
 
 def _new_config(c: Ctx, a: _Proposal) -> FacConfig:
-    cfg = live_config(c.store, LAB).model_copy(deep=True)
+    cfg = lab_config(c).model_copy(deep=True)
     if isinstance(a, AddPolicy):
         used = {p.id for p in cfg.policies}
         pos = 0
@@ -203,8 +212,8 @@ def review(c: Ctx, name: str, a: _Proposal) -> dict:
             ip = ipaddress.ip_address(a.ip)
         except ValueError:
             raise ToolError("ip must be one address")
-        cfg = live_config(c.store, LAB)
-        mon = ids.get_monitor(c.data_dir, LAB, cfg_provider=lambda: live_config(c.store, LAB))
+        cfg = lab_config(c)
+        mon = ids.get_monitor(c.data_dir, LAB, cfg_provider=lambda: lab_config(c))
         if str(ip) in mon._protected(cfg) or ip.is_loopback or ip.is_multicast or ip.is_unspecified:
             raise ToolError(f"{ip} is a protected address (firewall, gateway or administrator) and cannot be blocked")
         return {"change": body | {"ip": str(ip)}, "rollback": "unblock", "validation": None}

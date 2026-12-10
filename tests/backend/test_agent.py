@@ -132,10 +132,10 @@ def test_root_needs_a_separate_account(monkeypatch, tmp_path):
     monkeypatch.setenv("FAC_AGENT_USER", "root")
     assert code() == "agent_user_root"
     monkeypatch.setenv("FAC_AGENT_USER", "nobody")
-    monkeypatch.setattr(providers, "_can_write", lambda *a: False)
+    monkeypatch.setattr(providers, "_writable_program_path", lambda *a: None)
     u = providers.agent_user()
     assert u.switch and providers.spawn_args(u)["user"] == u.uid != 0 and providers.spawn_args(u)["extra_groups"] == []
-    monkeypatch.setattr(providers, "_can_write", lambda *a: True)
+    monkeypatch.setattr(providers, "_writable_program_path", lambda *a: "/opt/fac/run.sh")
     assert code() == "agent_user_owns_product"
 
 
@@ -145,6 +145,25 @@ def test_can_write(tmp_path):
     assert providers._can_write(tmp_path, uid, []) and not providers._can_write(tmp_path, uid + 1, [gid])
     tmp_path.chmod(0o775)
     assert providers._can_write(tmp_path, uid + 1, [gid])
+
+
+def test_any_writable_program_file_or_parent_is_found(tmp_path, monkeypatch):
+    top = tmp_path / "opt" / "fac"
+    (top / "backend" / "fac").mkdir(parents=True)
+    f = top / "backend" / "fac" / "app.py"
+    f.write_text("x")
+    for x in (tmp_path / "opt", top, top / "backend", top / "backend" / "fac"):
+        x.chmod(0o755)
+    f.chmod(0o644)
+    monkeypatch.setattr(providers, "PRODUCT_DIR", top)
+    monkeypatch.setattr(providers.sys, "prefix", str(top))
+    other, gid = os.getuid() + 1, f.stat().st_gid
+    assert providers._writable_program_path(other, [gid]) is None
+    f.chmod(0o664)
+    assert providers._writable_program_path(other, [gid]) == f
+    f.chmod(0o644)
+    (tmp_path / "opt").chmod(0o775)
+    assert providers._writable_program_path(other, [gid]) == tmp_path / "opt"
 
 
 @pytest.mark.parametrize("text,code", [("You've hit your usage limit", "usage_limit"), ("429 Too Many Requests", "usage_limit"),
@@ -186,6 +205,17 @@ def test_token_opens_the_tools_and_nothing_else(app, client):
     assert agent.post("/api/agent/tools/get_blocks", json={"target": "host"}).status_code == 400
     client.post("/api/agent/session/stop")
     assert agent.get("/api/agent/tools").status_code == 401
+
+
+def test_agent_never_sees_the_shared_draft(app):
+    """The candidate is shared with the host: without a Lab configuration the agent gets nothing."""
+    c = app.state.agent.c
+    cfg = c.store.candidate()
+    cfg.addresses[0].description = "REAL-OFFICE-NET"
+    c.store.save_candidate(cfg)
+    assert "REAL-OFFICE-NET" not in json.dumps(tools.policies(c, tools.NoArgs()))
+    (c.store.dir / "running-lab.json").unlink()
+    assert tools.policies(c, tools.NoArgs()) == {"confirmed_configuration": False, "policies": []}
 
 
 def test_start_needs_consent_and_login(app, client):
@@ -307,6 +337,56 @@ def test_proposal_text_is_validated():
             assert re.fullmatch(r"[0-9a-f.:]+", a.ip)
     with pytest.raises(ValueError):
         tools.AddPolicy.model_validate({**P, "name": 'x"; flush ruleset', "action": "drop"})
+
+
+# ------------------------------------------------------------------ fac-mcp adapter over HTTPS (as installed)
+
+@pytest.mark.parametrize("trusted", [True, False])
+def test_adapter_speaks_mcp_and_pins_the_certificate(app, monkeypatch, tmp_path, trusted):
+    """The real adapter process, the official MCP client, a self-signed FAC certificate."""
+    import socket
+    import subprocess
+    import threading
+
+    import anyio
+    import uvicorn
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    def cert(name):
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=fac", "-keyout",
+                        str(tmp_path / f"{name}.key"), "-out", str(tmp_path / f"{name}.pem")], check=True, capture_output=True)
+        return str(tmp_path / f"{name}.pem")
+
+    served, other = cert("served"), cert("other")
+    monkeypatch.setitem(tools.TOOLS, "get_blocks", tools.ToolDef("observe", tools.NoArgs, "d", lambda c, a: {"active": ["nyang"]}))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error", lifespan="off",
+                                        ssl_certfile=served, ssl_keyfile=served[:-3] + "key"))
+    threading.Thread(target=srv.run, daemon=True).start()
+    until(lambda: srv.started)
+    m = start(app)
+    conn = tmp_path / "conn.json"
+    conn.write_text(json.dumps({"url": f"https://127.0.0.1:{port}", "token": m.token, "cafile": served if trusted else other}))
+
+    async def talk():
+        async with stdio_client(StdioServerParameters(command=sys.executable, args=["-I", str(session.ADAPTER), str(conn)])) as (r, w):
+            async with ClientSession(r, w) as c:
+                await c.initialize()
+                res = await c.call_tool("get_blocks", {})
+                bad = await c.call_tool("get_blocks", {"target": "host"})
+                names = {t.name for t in (await c.list_tools()).tools} if trusted else set()
+                return res, bad, names
+
+    res, bad, names = anyio.run(talk)
+    srv.should_exit = True
+    assert bad.is_error
+    if trusted:
+        assert names == set(tools.TOOLS) and not res.is_error and "nyang" in res.content[0].text
+    else:
+        assert res.is_error and "not reachable" in res.content[0].text and m.s["metrics"]["tool_calls"] == 0
 
 
 # ------------------------------------------------------------------ the real Lab

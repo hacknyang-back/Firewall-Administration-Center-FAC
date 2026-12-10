@@ -27,7 +27,6 @@ from pydantic import ValidationError
 
 from ..deps import Ctx
 from ..engine import ids, lab, suricata
-from ..engine.apply import live_config
 from ..models import FacConfig
 from . import tools
 from .providers import PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args
@@ -180,10 +179,10 @@ class Manager:
         (d / "mcp.json").write_text(json.dumps({"mcpServers": {"fac": {
             "command": sys.executable, "args": ["-I", str(ADAPTER), str(d / "conn.json")]}}}))
         (d / "cwd").mkdir()
-        for f in (d, *d.iterdir()):
+        for f in (*d.iterdir(), d):  # the directory last: until then the agent account cannot swap an entry
             f.chmod(0o700 if f.is_dir() else 0o600)
             if agent.switch:
-                os.chown(f, agent.uid, agent.gid)
+                os.chown(f, agent.uid, agent.gid, follow_symlinks=False)
 
     def _begin(self, sid: str, objective: str) -> None:
         av = tools.availability()
@@ -380,7 +379,7 @@ class Manager:
             p = {"id": f"p{len(self.s['proposals']) + 1}", "tool": name, "args": a.model_dump(), "change": rv["change"],
                  "reason": a.reason, "evidence": a.evidence, "expected_impact": a.expected_impact,
                  "rollback": rv["rollback"], "validation": rv["validation"], "state": "pending", "created": time.time(),
-                 "base": tools.config_hash(live_config(self.c.store, tools.LAB)), "decided_by": None, "decided": None,
+                 "base": tools.config_hash(tools.lab_config(self.c)), "decided_by": None, "decided": None,
                  "response": None, "availability": None, "note": None}
             self.s["proposals"].append(p)
             self._save()
@@ -409,7 +408,7 @@ class Manager:
             if self.s["owner"] != "ai":
                 raise AgentError("owner", "the administrator has control")
             p.update(decided_by=user, decided=time.time())
-            if approve and p["base"] != tools.config_hash(live_config(self.c.store, tools.LAB)):
+            if approve and p["base"] != tools.config_hash(tools.lab_config(self.c)):
                 approve, p["note"] = False, "stale"  # people have priority: their change is never overwritten
             p["state"] = "executing" if approve else "stale" if p["note"] == "stale" else "rejected"
             self._set(activity="executing" if approve else self._rest())
@@ -443,7 +442,7 @@ class Manager:
                         proposal=p["id"], approval=f"approved by {user}", result=p["state"])
             stopped = self.s["experiment_status"] != "running"
         if stopped:  # Stop experiment was pressed while this was being applied
-            return self._undo(p, "system", "experiment stopped")
+            return self._undo(p, "system", "experiment_stopped")
         if not r["ok"]:
             return self._prompt(f"Proposal {p['id']} was approved but failed: {r['error']}. FAC restored the previous state.")
         # independent check: FAC measures, not the agent
@@ -456,7 +455,7 @@ class Manager:
             self._save()
             self.event("system", "availability", "regression" if bad else "ok", p["availability"], ok=not bad)
         if bad:
-            self._undo(p, "system", "normal service stopped working: " + ", ".join(bad))
+            self._undo(p, "system", "regression:" + ",".join(bad))
             return self._prompt(f"Proposal {p['id']} was applied, but FAC measured that normal services stopped working "
                                 f"({', '.join(bad)}) and rolled it back. Observe again and propose something narrower.")
         rnd = self._verify_round() if self.s["rounds"] and not self.s["rounds"][-1]["closed"] else None
@@ -508,7 +507,7 @@ class Manager:
             if owner == self.s["owner"]:
                 return
             if owner == "user":
-                self._cancel_pending("user took control")
+                self._cancel_pending("user_control")
             self._set(owner=owner, activity=self.s["activity"] if self.turning else self._rest())
             self.event("human", "owner", owner, {"by": user})
             self._audit(user, "agent-owner", owner, request="owner")
@@ -557,7 +556,7 @@ class Manager:
                 raise AgentError("no_experiment", "no experiment is running")
             self._set(experiment_status="stopped")
         self._sync()
-        undone = [p["id"] for p in self.s["proposals"] if p["state"] in ("applied", "active") and self._undo(p, user, "experiment stopped")]
+        undone = [p["id"] for p in self.s["proposals"] if p["state"] in ("applied", "active") and self._undo(p, user, "experiment_stopped")]
         with self.lock:
             if self.s["rounds"] and not self.s["rounds"][-1]["closed"]:
                 self.s["rounds"][-1].update(closed=True, phase="done", result="stopped", ended=time.time())
@@ -577,15 +576,15 @@ class Manager:
                 raise AgentError("no_baseline", "the Lab had no confirmed configuration when the session started")
             if not lab.status(self.c.data_dir)["up"]:
                 raise AgentError("lab_down", "the Practice Lab is not running")
-            self._cancel_pending("baseline restored")
+            self._cancel_pending("baseline_restored")
             for p in self.s["proposals"]:
                 if p["state"] in ("applied", "active"):
-                    self._undo(p, user, "baseline restored")
+                    self._undo(p, user, "baseline_restored")
             cfg = FacConfig.model_validate(base["config"])
             r = {"ok": True}
-            if tools.config_hash(live_config(self.c.store, tools.LAB)) != self.s["baseline"]["hash"]:
+            if tools.config_hash(tools.lab_config(self.c)) != self.s["baseline"]["hash"]:
                 r = self.c.am.apply_config(cfg, user, f"baseline of {self.s['experiment_id']}", tools.LAB, 0)
-        now = tools.config_hash(live_config(self.c.store, tools.LAB))
+        now = tools.config_hash(tools.lab_config(self.c))
         av = tools.availability()
         bad = tools.regressions(self.s["availability"], av) if self.s["availability"] else []
         blocks = {b["ip"] for b in ids.BlockManager(self.c.data_dir).list(tools.LAB, 0)["active"]} - set(base["blocks"])
@@ -704,7 +703,7 @@ class Manager:
             s = self.s
             if not s:
                 return {"mode": "user", "session": None, "events": [], "recovery": None}
-            live = tools.config_hash(live_config(self.c.store, tools.LAB))
+            live = tools.config_hash(tools.lab_config(self.c))
             rec = {"baseline_available": s["baseline"]["available"], "configuration_changed": s["baseline"]["available"] and live != s["baseline"]["hash"],
                    "open_changes": [p["id"] for p in s["proposals"] if p["state"] in ("applied", "active", "executing")]}
             return {"mode": "ai" if self.active and s["owner"] == "ai" else "user", "now": time.time(),

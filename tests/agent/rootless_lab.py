@@ -12,7 +12,7 @@ Differences from the installed service: root is mapped to the calling user, so d
 FAC_AGENT_USER cannot be exercised here (tests/backend/test_agent.py covers that logic).
 """
 import os
-import pwd
+import signal
 import socket
 import subprocess
 import sys
@@ -99,7 +99,12 @@ def outer(data: Path, port: int):
 
     serve(unix_listener(data / "proxy.sock"), proxy)
     serve(socket.create_server(("127.0.0.1", port)), to_unix(data / "fac.sock"))
-    return subprocess.call(["unshare", "-Urmn", "--kill-child", sys.executable, __file__, "--inner", str(data)])
+    p = subprocess.Popen(["unshare", "-Urmn", sys.executable, __file__, "--inner", str(data)])
+    signal.signal(signal.SIGTERM, lambda *a: p.terminate())
+    try:
+        return p.wait()
+    except KeyboardInterrupt:
+        return p.wait()
 
 
 def inner(data: Path):
@@ -126,7 +131,11 @@ def inner(data: Path):
     # only uid 0 exists in this namespace; it *is* the calling, unprivileged user outside
     me = providers.AgentUser("rootless", 0, 0, home, False)
     providers.agent_user = session.agent_user = lambda: me
-    uvicorn.run("fac.app:create_app", factory=True, host="127.0.0.1", port=8443, log_level="warning")
+    try:
+        uvicorn.run("fac.app:create_app", factory=True, host="127.0.0.1", port=8443, log_level="warning", timeout_graceful_shutdown=3)
+    finally:  # Suricata and the Lab hosts would outlive this namespace
+        from fac.engine import lab
+        lab.destroy(data / "fac")
 
 
 if __name__ == "__main__":
