@@ -5,8 +5,8 @@
   "en": "The subject is HackNyang FAC source commit 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce (version 0.4.0.dev0) on the development branch. It includes AI Agent Boarding, added after release v0.3.0, and what changed with it. Static, dependency, secret and malware checks cover the whole commit; DAST (OWASP ZAP) and network/behaviour observation were run again on a FAC server in an isolated namespace with loopback only. The AI checks used the real Practice Lab (nftables, Suricata) in an unprivileged namespace with the real Claude Code 2.1.340 and Codex CLI 0.174.0. The real host firewall, the management network and other systems were neither tested nor changed. Entries dated 2026-12-09 are results of an earlier stage and were not run again."
  },
  "deployment": {
-  "ko": "2026-12-11에 커밋 da239b1(검증 커밋과 제품 코드가 같음)을 설치했습니다. 설치 폴더의 권한 문제로 설치본의 AI 탑승은 아직 재검증 대기입니다(SA-24). 이후 커밋 7019040에서 이 문제를 고치며 backend/fac/agent/providers.py, backend/fac/agent/session.py, frontend/js/pages/boarding.js, install.sh를 바꿨고, 바뀐 부분은 해당 테스트와 실제 제공자 실행으로 확인했습니다. 전체 스캔은 다시 하지 않았습니다.",
-  "en": "Commit da239b1 (same product code as the verified commit) was installed on 2026-12-11. AI Boarding on the install still waits for its retest because of a folder-permission problem (SA-24). Commit 7019040 fixes it and changes backend/fac/agent/providers.py, backend/fac/agent/session.py, frontend/js/pages/boarding.js, install.sh; these changes were checked with their own tests and real provider runs. The full scans were not repeated."
+  "ko": "설치된 서비스는 커밋 da239b1(검증 커밋과 제품 코드가 같음)에 폴더 읽기 권한만 고친 상태입니다. 2026-12-11 점검에서 AI 탑승의 관측과 제안은 동작했지만 승인한 변경의 적용이 끝나기 전에 시간 초과로 실패했습니다(SA-25). 커밋 7019040과 a7c98ee가 두 문제를 고치며 backend/fac/agent/mcp_server.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh를 바꿨고, 바뀐 부분은 해당 테스트와 격리된 Lab의 실제 제공자 실행으로 확인했습니다. 고친 코드는 아직 설치하지 않았고 전체 스캔도 다시 하지 않았습니다.",
+  "en": "The installed service is commit da239b1 (same product code as the verified commit) with only the folder read permission corrected. In the check of 2026-12-11 observing and proposing worked there, but the approved change did not finish before the time limit (SA-25). Commits 7019040 and a7c98ee fix both problems and change backend/fac/agent/mcp_server.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh; these changes were checked with their own tests and real provider runs in an isolated Lab. The corrected code is not installed yet, and the full scans were not repeated."
  },
  "checks": [
   {
@@ -1009,10 +1009,32 @@
     "en": "4 new tests and real runs of both providers in an isolated Lab pass."
    },
    "residual": {
-    "ko": "설치본에서의 재확인 대기(A3).",
-    "en": "Retest on the install pending (A3)."
+    "ko": "권한을 고친 설치본에서 어댑터가 시작되고 도구 호출이 동작했습니다. 읽기 권한을 넓힌 폴더에 비밀값이나 데이터 파일은 없습니다.",
+    "en": "On the install with the corrected mode the adapter starts and tool calls work. The folder made readable holds no secrets or data files."
    },
    "fixed_in": "7019040"
+  },
+  {
+   "id": "SA-25",
+   "severity": "Low",
+   "state": "fixed",
+   "type": {
+    "ko": "큰 규칙 집합에서 제안 시간 초과",
+    "en": "Proposal times out with a large rule set"
+   },
+   "risk": {
+    "ko": "규칙 검증이 약 160초 걸리는데 어댑터는 100초만 기다려, AI가 같은 제안을 다시 보내고 검증이 겹쳐 실행됐습니다. 가용성 문제이며 승인 없이 바뀐 것은 없습니다.",
+    "en": "Validating the rules takes about 160 s but the adapter waited 100 s, so the AI sent the proposal again and two validations overlapped. An availability problem; nothing changed without approval."
+   },
+   "retest": {
+    "ko": "새 테스트 3개와, 같은 규칙 집합을 쓴 두 제공자의 실제 실행 통과.",
+    "en": "3 new tests and real runs of both providers with such a rule set pass."
+   },
+   "residual": {
+    "ko": "설치본에서의 재확인 대기(A3). 규칙 검증의 제한 시간은 180초라 더 느린 장비에서는 부족할 수 있습니다.",
+    "en": "Retest on the install pending (A3). The rule test is limited to 180 s, which may be short on a slower machine."
+   },
+   "fixed_in": "a7c98ee"
   },
   {
    "id": "SA-10",
@@ -1189,8 +1211,8 @@
    "en": "This record is not a promise of safety; it is what the tools above found within the scope above."
   },
   {
-   "ko": "설치된 서비스에서 AI 세션의 재확인이 남아 있습니다(A3).",
-   "en": "The retest of an AI session on the installed service is still open (A3)."
+   "ko": "고친 코드로 설치한 서비스에서 AI 세션의 재확인이 남아 있습니다(A3). 이 빌드는 완료된 릴리스가 아니라 개발 체크포인트입니다.",
+   "en": "The retest of an AI session on the service installed from the corrected code is still open (A3). This build is a development checkpoint, not a finished release."
   },
   {
    "ko": "구독 로그인으로 다른 사람에게 배포하거나 함께 쓰는 것은 검증·승인된 사용 방식이 아닙니다(A12, SA-23).",
@@ -1317,8 +1339,8 @@
     "en": "At commit e6ffc56 the repository owner passed 8/8 for both providers on a temporary root instance. Since then no_new_privs was added to the way the CLI starts, which was confirmed in this round's real runs."
    },
    "gap": {
-    "ko": "고친 권한으로 설치된 서비스에서 AI 세션을 다시 확인하지 않았습니다. 관리자 권한이 필요해 소유자가 tests/agent/install_dev.sh --ui로 확인해야 합니다.",
-    "en": "The AI session was not run again on the installed service with the corrected permissions. It needs administrator rights: the owner runs tests/agent/install_dev.sh --ui."
+    "ko": "고친 코드가 설치된 서비스에서는 승인 뒤의 적용, 확정, 중지, 복원을 확인하지 않았습니다. 관리자 권한이 필요해 소유자가 tests/agent/install_dev.sh로 확인해야 합니다.",
+    "en": "Apply, confirm, stop and restore were not checked on a service installed from the corrected code. It needs administrator rights: the owner runs tests/agent/install_dev.sh."
    },
    "evidence": [
     {
@@ -1326,12 +1348,12 @@
     }
    ],
    "found": {
-    "ko": "2026-12-11 설치본 점검에서 AI 계정이 FAC 폴더를 읽지 못해 어댑터가 시작되지 않았습니다(SA-24). 파일 소유권, 쓰기 금지, 호스트 방화벽 유지 확인은 통과했습니다.",
-    "en": "The check of the install on 2026-12-11 found that the AI account could not read the FAC folder, so the adapter did not start (SA-24). File ownership, no write access and an unchanged host firewall passed."
+    "ko": "2026-12-11 설치본 점검에서 두 문제가 차례로 나왔습니다. AI 계정이 FAC 폴더를 읽지 못해 어댑터가 시작되지 않았고(SA-24), 권한을 고친 뒤에는 큰 규칙 집합의 검증이 어댑터의 제한 시간보다 오래 걸렸습니다(SA-25). 두 번째 점검에서 Claude의 실제 도구 호출, 제안, 승인 전 변경 없음, 호스트 방화벽·네트워크·설정·데이터 유지는 통과했습니다.",
+    "en": "The checks of the install on 2026-12-11 showed two problems, one after the other. The AI account could not read the FAC folder, so the adapter did not start (SA-24). With the permission corrected, validating a large rule set took longer than the adapter waited (SA-25). In the second check Claude's real tool calls, its proposal, no change before approval, and an unchanged host firewall, network, settings and data passed."
    },
    "fix": {
-    "ko": "설치 프로그램을 고치고, 연결 확인이 이 상태를 시작 전에 알리게 했습니다.",
-    "en": "The installer is fixed, and the connection check names this state before the start."
+    "ko": "설치 프로그램과 제한 시간을 고쳤고, 같은 규칙 집합(53,624개)을 넣은 격리된 Lab에서 두 제공자의 전체 흐름이 통과했습니다.",
+    "en": "The installer and the time limits are fixed. In an isolated Lab with a rule set of the same kind (53,624 rules) the whole flow passed for both providers."
    }
   },
   {

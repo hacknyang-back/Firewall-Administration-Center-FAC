@@ -8,8 +8,10 @@
  "dirty": false,
  "verified_version": "0.4.0.dev0",
  "release_changes": [
+  "backend/fac/agent/mcp_server.py",
   "backend/fac/agent/providers.py",
   "backend/fac/agent/session.py",
+  "backend/fac/engine/suricata.py",
   "frontend/js/pages/boarding.js",
   "install.sh"
  ],

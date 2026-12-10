@@ -14,6 +14,8 @@
 - CLI를 `setpriv --no-new-privs`로 실행, 규칙의 설명·메모와 사용자 이름은 제공자에게 보내지 않음
 - Security & Trust: AI 보안 검증 표, `FIXED` 상태
 - `install.sh`: 원본 폴더의 권한(예: `700`)이 `/opt/fac`에 그대로 옮겨져 AI 계정이 fac-mcp를 실행하지 못하던 문제 수정. 연결 확인이 이 상태를 세션 시작 전에 알려 주고, 도구 없이 이어지는 응답은 중단
+- ET Open처럼 큰 규칙 집합에서 AI 제안이 시간 초과되던 문제 수정: 대기 시간 조정, 검증 중 중복 제안 거부, 통과한 같은 규칙은 다시 검증하지 않음 (SA-25)
+- `constraints.txt`(검증한 Python 패키지 버전), 복구 패키지 스크립트 `tests/release/make_package.sh`, `docs/LOCAL_RELEASE.md`, `docs/USER_FEEDBACK.md`
 - `tests/security/run_observe.sh`: 검사 뒤 서버와 strace가 남던 문제 수정
 
 ## [0.3.0] - 2026-12-10 — 안정 기준선 (AI Agent Boarding 이전 독립형 제품)

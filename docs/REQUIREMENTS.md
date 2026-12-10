@@ -182,7 +182,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 | AIB-05 | AI 중지 / 실험 중지 / 기준 복원 분리, 사용자 조작권 회수 | P0 | ✅ | `agent/session.py` |
 | AIB-06 | 행위자·제공자·세션·승인·결과 감사 기록과 내보내기 | P0 | ✅ | `audit.log`, `hacknyang-experiment/1` |
 | AIB-07 | Mission 01: 탐지, 방어, 정상 서비스 유지를 FAC가 판정 | P1 | ✅ | `mission_start`, `mission_verify` |
-| AIB-08 | 설치된 서비스에서 일반 계정으로 권한 전환 | P0 | ✅ | root 임시 인스턴스에서 두 제공자 8/8 (`tests/agent/verify_root.sh`). `/opt/fac` 배포는 별도 |
+| AIB-08 | 설치된 서비스에서 일반 계정으로 권한 전환 | P0 | ✅ | root 임시 인스턴스에서 두 제공자 8/8 (`tests/agent/verify_root.sh`). `/opt/fac`에서는 제안까지 확인, 승인 뒤의 흐름은 재확인 대기(A3) |
 | AIB-09 | Scout(Kali VM) 연동 | P1 | ⬜ | 08단계 (독립 사용 약 한 달 뒤) |
 | AIB-10 | 중지·동시 실행·비정상 종료에도 세션 상태와 프로세스 정리 | P0 | ✅ | `test_agent_security.py`, `tests/agent/live_check.py` |
 | AIB-11 | 제공자에게 필요한 데이터만 전송하고 목록을 공개 | P0 | ✅ | `agent/tools.py`, `docs/AI_AGENT_BOARDING.md` |

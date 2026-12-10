@@ -170,10 +170,12 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 04 | Deep Functional Audit & Remediation | Completed |
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed |
-| 07 | AI Agent Boarding | 개발 중 (`feature/ai-agent-boarding`) |
+| 07 | AI Agent Boarding | 구현 완료, 설치본 확인 남음 (`feature/ai-agent-boarding`) |
 | 09-A | Standalone AI Security & Regression | 개발 브랜치에서 완료 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
+| 10-A | Local AI Research Release | 개발 체크포인트 `v0.4.0-checkpoint.1` ([기록](docs/LOCAL_RELEASE.md)) |
+| 10-B | Private GitHub Backup | 비공개 보관 |
 | 10 | AI-Integrated Product Release | Planned |
 
 ### 다음 방향: AI Agent Boarding (개발 브랜치)

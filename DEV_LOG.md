@@ -10,8 +10,10 @@
 | 04 | Deep Functional Audit & Remediation | 2026-12-09 | `50d9a19`, `2b42d35`, `08ab081`, `114fe70` | Completed |
 | 05 | Security Assurance & Trust Center | 2026-12-10 | `b1427b6`, `60f6432`, `a96266f`(검증 대상), `fc55ec4` | Completed |
 | 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174`, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0) | Completed |
-| 07 | AI Agent Boarding | 2026-12-10 ~ | `feature/ai-agent-boarding`: `66fed5b`부터 | 구현·root 임시 인스턴스 검증 완료, `/opt/fac` 배포 대기 |
-| 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | 완료, 설치본 확인은 소유자 실행 대기 |
+| 07 | AI Agent Boarding | 2026-12-10 ~ | `feature/ai-agent-boarding`: `66fed5b`부터 | 구현 완료. 설치본에서 승인 뒤의 흐름 확인 대기 |
+| 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | 완료. A3만 재확인 대기 (SA-24 `7019040`, SA-25 `a7c98ee` 수정) |
+| 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-checkpoint.1` | 개발 체크포인트로 보존 ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
+| 10-B | Private GitHub Backup | 2026-12-11 | 비공개 저장소 `firewall-administration-center-ai` | 체크포인트 백업 |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
@@ -40,6 +42,14 @@
 - 결함은 주로 코드 검토와 **실제 제공자 실행**에서 나왔습니다(SA-15~SA-21). 예: 중지와 같은 순간에 들어온 도구 호출이 끝난 세션을 다시 "관찰 중"으로 바꾸는 결함은 Codex 실제 실행에서 드러났습니다.
 - `tests/agent/live_check.py`가 화면 조작, 프롬프트 주입, CLI·FAC 강제 종료, 연결 장애, 로그인 없음을 실제 CLI로 한 번에 실행합니다. 보안 검증 기록은 이 결과가 같은 커밋의 것이 아니면 만들어지지 않습니다.
 - Security & Trust에 "AI 보안 검증" 표와 `FIXED` 상태를 추가했습니다. 05단계 증거(`evidence/20261210/`)는 그대로 두고 새 증거는 날짜와 커밋으로 나눕니다.
+
+- 설치본 점검에서 나온 두 결함(SA-24 폴더 권한, SA-25 시간 제한)은 개발용 Lab과 설치본의 차이에서 왔습니다. Lab은 한 계정만 쓰고 ET Open 규칙이 없었습니다. 실제 제공자 점검에는 설치본과 같은 규칙 집합을 넣어야 합니다.
+
+## 10-A · 10-B 로컬 보존과 비공개 백업
+
+- 설치본 재확인이 끝나지 않아 `v0.4.0-local.1` 대신 `v0.4.0-checkpoint.1`로 보존했습니다. `local.1`은 A3을 통과한 빌드에 씁니다.
+- 비공개 저장소는 `private-backup` 원격으로만 등록했습니다. `origin`(공개 저장소), `master`, `v0.3.0`은 그대로입니다.
+- 복구 패키지는 `tests/release/make_package.sh`로 만듭니다.
 
 ## AI Agent Boarding 준비 (07단계 이전)
 

@@ -362,6 +362,8 @@ def test_adapter_the_account_cannot_run_is_named_before_the_start(monkeypatch, t
     p = providers.Claude()
     monkeypatch.setattr(p, "path", lambda u: "/bin/true")
     monkeypatch.setattr(p, "_auth", lambda u: (True, "other"))
+    me = providers.AgentUser("test", os.geteuid(), os.getegid(), "/", False)  # uid 0 in run_rootless.sh
+    monkeypatch.setattr(providers, "agent_user", lambda: me)
     assert p.check()["error"] is None
     denied = tmp_path / "python"
     denied.write_text("#!/bin/sh\n")  # not executable
