@@ -336,3 +336,48 @@ def test_call_that_meets_stop_cannot_revive_the_session(app, monkeypatch):  # no
     stops[0].join(5)
     assert m.s["status"] == "ended" and m.s["activity"] == "stopped"
     assert m.view()["events"][-1]["kind"] != "tool_call"
+
+
+# ------------------------------------------------------------------ the agent account must be able to run the adapter
+
+def test_install_is_readable_whatever_the_source_folder_allows(tmp_path):
+    """The copy used to take over the mode of the source folder: from a private one (mktemp, umask 077) nobody but
+    root could enter /opt/fac, so the AI account could not start fac-mcp."""
+    src, dst = tmp_path / "src", tmp_path / "opt"
+    (src / "backend").mkdir(parents=True)
+    for f in ("run.sh", "install.sh", "backend/mcp_server.py"):
+        (src / f).write_text("x")
+        (src / f).chmod(0o600)
+    (src / "backend").chmod(0o700)
+    src.chmod(0o700)
+    text = (session.ADAPTER.parents[3] / "install.sh").read_text()
+    part = text[text.index('say "Copying FAC'):text.index('say "Creating Python')]
+    subprocess.run(["bash", "-euc", "umask 022; say() { :; }; chown() { :; }\n" + part], check=True,
+                   env={"PATH": os.environ["PATH"], "SRC": str(src), "PREFIX": str(dst)})
+    modes = {p.relative_to(dst).as_posix(): p.stat().st_mode & 0o777 for p in (dst, *dst.rglob("*"))}
+    assert modes == {".": 0o755, "backend": 0o755, "run.sh": 0o755, "install.sh": 0o755, "backend/mcp_server.py": 0o644}
+
+
+def test_adapter_the_account_cannot_run_is_named_before_the_start(monkeypatch, tmp_path):
+    p = providers.Claude()
+    monkeypatch.setattr(p, "path", lambda u: "/bin/true")
+    monkeypatch.setattr(p, "_auth", lambda u: (True, "other"))
+    assert p.check()["error"] is None
+    denied = tmp_path / "python"
+    denied.write_text("#!/bin/sh\n")  # not executable
+    monkeypatch.setattr(providers.sys, "executable", str(denied))
+    e = p.check()["error"]
+    assert e["code"] == "mcp" and "chmod" in e["message"]
+
+
+def test_answer_without_tools_is_stopped(app, fake):  # noqa: F811
+    """Claude Code goes on without a failed MCP server and then makes up tool calls."""
+    fake.script = fake.script.replace('"connected"}', '"failed"}')
+    m = start(app)
+    until(lambda: m.s["error"] and not m.turning)
+    assert m.s["error"]["code"] == "mcp" and m.s["connection"] == "error"
+    assert not [e for e in m.view()["events"] if e["kind"] == "message" and e["actor"] == "agent"]
+
+
+def test_codex_adapter_failure_is_classified():
+    assert providers.classify("Failed to create session: required MCP servers failed to initialize: fac: Permission denied (os error 13)") == "mcp"

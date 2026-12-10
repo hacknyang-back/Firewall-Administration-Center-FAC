@@ -30,9 +30,8 @@ from ..deps import Ctx
 from ..engine import ids, lab, suricata
 from ..models import FacConfig
 from . import tools
-from .providers import PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args, spawn_argv
+from .providers import ADAPTER, MCP_OK, PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args, spawn_argv
 
-ADAPTER = Path(__file__).with_name("mcp_server.py")
 CONFIRM_SEC = 180     # automatic rollback of an approved change unless an administrator confirms
 TURN_SEC = 240
 MAX_RESULT = 16000    # characters of one tool result sent to the provider
@@ -296,13 +295,15 @@ class Manager:
             timer = threading.Timer(TURN_SEC, lambda: (timed_out.set(), _kill(p)))
             timer.daemon = True
             timer.start()
-            done = failed = False
+            done = failed = no_tools = False
             try:
                 p.stdin.write(text)
                 p.stdin.close()
             except OSError:
                 pass  # the exit code and stderr tell why
             for line in p.stdout:
+                if no_tools:
+                    continue
                 try:
                     d = json.loads(line)
                 except ValueError:
@@ -311,6 +312,9 @@ class Manager:
                     done = done or e["t"] == "done"
                     failed = failed or e["t"] == "error"
                     self._provider_event(sid, e)
+                    if e["t"] == "ready" and e.get("mcp") not in MCP_OK:  # an answer without the tools would be made up
+                        failed = no_tools = True
+                        _kill(p)
             rc = p.wait()
             timer.cancel()
             err.seek(0)
@@ -334,7 +338,7 @@ class Manager:
                 thread = str(e.get("thread") or "")  # goes into the next command line
                 self._set(thread=thread if re.fullmatch(r"\w[\w-]{0,79}", thread) else self.s["thread"],
                           model=str(e.get("model") or self.s["model"] or "")[:80] or None)
-                if e.get("mcp") not in (None, "connected", "pending"):
+                if e.get("mcp") not in MCP_OK:
                     self._fail(sid, "mcp", f"fac-mcp did not start ({e['mcp']})")
             elif t in ("text", "tool"):
                 if self.s["connection"] != "connected":  # first real model output is the proof of a connection

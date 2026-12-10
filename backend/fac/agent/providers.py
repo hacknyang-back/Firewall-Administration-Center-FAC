@@ -20,6 +20,8 @@ from pathlib import Path
 from ..engine.runner import SAFE_PATH
 
 PRODUCT_DIR = Path(__file__).resolve().parents[3]
+ADAPTER = Path(__file__).with_name("mcp_server.py")
+MCP_OK = (None, "connected", "pending")  # states Claude Code reports at the start of a turn
 TOOL_PREFIX = "mcp__fac__"
 
 
@@ -94,6 +96,15 @@ def spawn_args(user: AgentUser) -> dict:
     return kw
 
 
+def _adapter_runs(user: AgentUser) -> None:
+    """The CLI starts fac-mcp as the agent account: can that account run it?"""
+    r = subprocess.run(spawn_argv([sys.executable, "-I", "-c", "import sys, mcp; open(sys.argv[1]).close()", str(ADAPTER)]),
+                       capture_output=True, text=True, timeout=20, cwd="/", stdin=subprocess.DEVNULL, **spawn_args(user))
+    if r.returncode:
+        raise AgentError("mcp", f"account {user.name} cannot run the fac-mcp adapter ({''.join(r.stderr.strip().splitlines()[-1:])[:200]}); "
+                                f"the FAC program must be readable (sudo chmod -R a+rX {PRODUCT_DIR})")
+
+
 def spawn_argv(argv: list[str]) -> list[str]:
     """no_new_privs: sudo and other setuid programs stay without effect for everything the CLI starts."""
     return ["/usr/bin/setpriv", "--no-new-privs", "--", *argv]
@@ -102,6 +113,7 @@ def spawn_argv(argv: list[str]) -> list[str]:
 # ------------------------------------------------------------------ errors
 
 _ERRORS = (  # first match wins; text reported by the CLIs
+    ("mcp", r"required MCP servers? failed"),
     ("usage_limit", r"usage limit|rate.?limit|quota|too many requests|\b429\b|limit reached|insufficient credits"),
     ("auth", r"not logged in|please run /login|log ?in again|unauthorized|\b401\b|authentication|invalid api key|token.*expired"),
     ("network", r"network|connection (refused|error|reset|closed)|could ?n.t connect|failed to connect|could not resolve|dns|timed? ?out|"
@@ -161,6 +173,8 @@ class Provider:
             out["logged_in"], out["auth"] = self._auth(user)
             if not out["logged_in"]:
                 out["error"] = {"code": "auth", "message": f"{self.binary} is not logged in for account {user.name}"}
+            else:
+                _adapter_runs(user)
         except AgentError as e:
             out["error"] = {"code": e.code, "message": e.message}
         except (OSError, subprocess.SubprocessError) as e:

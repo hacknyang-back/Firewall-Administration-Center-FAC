@@ -133,9 +133,10 @@ if [ "$SRC" != "$PREFIX" ]; then
       --exclude=.pytest_cache -cf - . | tar -C "$PREFIX" --no-same-owner -xf -
 fi
 # The service runs these files as root: nobody else may change them. Also corrects folders and files
-# left by an earlier install, before anything from $PREFIX is executed.
+# left by an earlier install, before anything from $PREFIX is executed. Everyone may read them (no secrets
+# here): the copy keeps the modes of the source folder, and the AI account has to start the fac-mcp adapter.
 chown -hR root:root "$PREFIX"
-chmod -R go-w "$PREFIX"
+chmod -R go-w,a+rX "$PREFIX"
 chmod 755 "$PREFIX/run.sh" "$PREFIX/install.sh"
 
 say "Creating Python virtual environment"

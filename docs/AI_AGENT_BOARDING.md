@@ -42,8 +42,9 @@ Claude Code나 Codex CLI를 FAC에 "탑승"시켜 **실습 Lab의 방화벽**을
 
 1. 프로그램 파일의 소유자가 root여야 합니다. v0.3.0 이하의 `install.sh`로 설치했다면 파일을 푼 사용자의 소유일 수 있습니다.
    ```bash
-   sudo chown -R root:root /opt/fac && sudo chmod -R go-w /opt/fac
+   sudo chown -R root:root /opt/fac && sudo chmod -R go-w,a+rX /opt/fac
    ```
+   AI 계정은 이 파일을 고칠 수 없어야 하지만 **읽을 수는 있어야** 합니다(fac-mcp 어댑터를 그 계정이 실행). 읽지 못하면 연결 확인에서 "어댑터를 시작하지 못했습니다"가 표시됩니다.
 2. 일반 계정 하나에 Claude Code 또는 Codex CLI를 설치하고 그 계정으로 직접 로그인합니다.
 3. `/etc/fac/fac.env`에 계정 이름을 적고 서비스를 다시 시작합니다.
    ```

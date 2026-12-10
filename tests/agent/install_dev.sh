@@ -60,7 +60,7 @@ state() {  # what must not change: host firewall, network, settings, data
 compare() {  # $1 = label, rest = items
   local label="$1" f bad=""; shift
   for f in "$@"; do cmp -s "$P/before/$f" "$P/$label/$f" || bad="$bad $f"; done
-  check "unchanged ($label): $*" "$([ -z "$bad" ]; echo $?)" "${bad:+DIFFERENT:$bad}"
+  check "unchanged ($label): $*" "$([ -z "$bad" ]; echo $?)" "${bad:+DIFFERENT:$bad (sudo diff -r $P/before $P/$label)}"
 }
 
 ui_check() {

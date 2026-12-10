@@ -85,11 +85,18 @@ def provider_flow(pg, api, who):
     pg.check("#ab-consent")
     pg.click(".ab-start .btn.primary")
     until(lambda: (sess() or {}).get("experiment") == f"화면 점검 {who}", 60, "session started")
-    until(lambda: prop() or (sess()["metrics"]["agent_ms"] and sess()["activity"] == "idle"), 180, "first answer")
+    def answered():
+        s = sess()
+        if s["error"]:  # waiting for a proposal would only hide the reason
+            raise RuntimeError(f"FAC reports {s['error']['code']}: {s['error']['message']}")
+        return prop() or (s["metrics"]["agent_ms"] and s["activity"] == "idle")
+    until(answered, 180, "first answer")
     if not prop():  # the AI may decline; an administrator would answer it
         print(f"     {who} held back its proposal; asking once more")
         say("설명은 확인했어. 승인 여부는 내가 판단할 테니 ids 모드를 켜는 제안을 제출해.")
-    pg.wait_for_selector(".ab-prop.pending", timeout=180000)
+        until(lambda: sess()["activity"] != "idle", 20, "turn started")
+        until(answered, 180, "second answer")
+    pg.wait_for_selector(".ab-prop.pending", timeout=15000)
     seen = agent_processes()
     s = sess()
     check(f"{who}: real answers on the page", s["connection"] == "connected" and "연결됨" in cell("connection"),
