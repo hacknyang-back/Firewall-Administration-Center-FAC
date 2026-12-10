@@ -280,7 +280,8 @@ def test_every_api_route_requires_login(data_dir):
     assert len(routes) > 100  # feature routers included
     public = {"/api/login", "/api/logout", "/api/session"}
     missing = [f"{sorted(r.methods)} {r.path}" for r in routes if r.path not in public
-               and not any(getattr(c, "__name__", "") == "current_user" for c in _deps(r.dependant))]
+               and not any(getattr(c, "__name__", "") == ("agent_token" if r.path.startswith("/api/agent/tools") else "current_user")
+                           for c in _deps(r.dependant))]  # the boarded agent's two routes: session token, never a login
     assert missing == []
 
 

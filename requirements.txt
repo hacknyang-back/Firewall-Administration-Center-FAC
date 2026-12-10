@@ -2,3 +2,4 @@
 fastapi>=0.110
 uvicorn>=0.29
 pydantic>=2.6
+mcp>=2.3,<3  # AI Agent Boarding: fac-mcp stdio adapter (official MCP Python SDK)

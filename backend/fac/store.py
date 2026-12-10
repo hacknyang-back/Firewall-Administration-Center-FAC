@@ -81,9 +81,11 @@ class Store:
         return FacConfig.model_validate(d["config"])
 
     # ---- audit ---------------------------------------------------------
-    def audit(self, user: str, action: str, detail: str = "", ok: bool = True) -> None:
-        line = json.dumps({"time": time.time(), "user": user, "action": action, "detail": detail, "ok": ok},
-                          ensure_ascii=False)
+    def audit(self, user: str, action: str, detail: str = "", ok: bool = True, meta: dict | None = None) -> None:
+        rec = {"time": time.time(), "user": user, "action": action, "detail": detail, "ok": ok}
+        if meta:  # AI Agent Boarding: actor, provider, session, experiment, approval
+            rec["meta"] = meta
+        line = json.dumps(rec, ensure_ascii=False)
         with self.lock, open(self.dir / "audit.log", "a") as f:
             f.write(line + "\n")
 

@@ -148,6 +148,7 @@ class PendingApply:
     user: str
     message: str
     steps: list = field(default_factory=list)
+    outcome: str | None = None  # "confirmed" | "rolled_back" | "rollback_failed" once it is no longer pending
     timer: threading.Timer | None = field(default=None, repr=False)
 
 
@@ -234,6 +235,15 @@ class ApplyManager:
             if self.pending:
                 return {"ok": False, "error": "another apply is waiting for confirmation"}
             return self._apply_cfg(self.store.candidate(), user, message, target, confirm_timeout)
+
+    def apply_config(self, cfg: FacConfig, user: str, message: str, target: str, confirm_timeout: int,
+                     record_revision: bool = True) -> dict:
+        """Apply a given configuration through the same path as ``apply`` without
+        reading or changing the administrator's candidate (AI proposals, baseline restore)."""
+        with self.lock:
+            if self.pending:
+                return {"ok": False, "error": "another apply is waiting for confirmation"}
+            return self._apply_cfg(cfg, user, message, target, confirm_timeout, record_revision=record_revision)
 
     def _apply_cfg(self, cfg: FacConfig, user: str, message: str, target: str, confirm_timeout: int | None,
                    record_revision: bool = True, only_drifted: bool = False, force_all: bool = False) -> dict:
@@ -385,6 +395,7 @@ class ApplyManager:
             cfg = FacConfig.model_validate(p.config)
             self.store.set_running(cfg, p.target)
             rev = self.store.add_revision(cfg, p.message or "apply", user, p.target) if record_revision else None
+            p.outcome = "confirmed"
             self.pending = None
             self._clear_marker()
             self.store.audit(user, "confirm", f"revision {rev}")
@@ -419,6 +430,7 @@ class ApplyManager:
             ctx = ApplyContext(self.store, self.store.dir, user, prev)
             results = self._restore_all(p.snapshots, p.target, ns, ctx)
             ok = all(r.get("ok") for r in results)
+            p.outcome = "rolled_back" if ok else "rollback_failed"
             self.pending = None
             self._clear_marker()
             self.store.audit(user, "rollback", f"{reason}: {results}", ok=ok)
