@@ -1,13 +1,13 @@
 """Build the public Security & Trust record from real scan output.
 
-    python3 tests/security/build_trust_data.py <static_dir> <zap_before_dir> <zap_after_dir> <observe_dir>
+    python3 tests/security/build_trust_data.py <static_dir> <previous_evidence_dir> <zap_dir> <observe_dir> <live.json>
 
-Reads the raw output of run_static.sh, run_dast.sh (before/after the fixes) and
-run_observe.sh, extracts the facts (tool versions, counts, exit codes, dates),
+Reads the raw output of run_static.sh, run_dast.sh, run_observe.sh and
+tests/agent/live_check.py plus the published evidence of the previous assessment, extracts the facts (tool versions, counts, exit codes, dates),
 fills them into tests/security/assessment.json (the reviewed, bilingual triage
 text) and writes:
   frontend/data/security-trust.json            what the Security & Trust screen shows
-  frontend/data/evidence/<date>/...            de-identified public evidence
+  frontend/data/evidence/<date>-<commit>/...   de-identified public evidence
 A status can only be PASS when the facts allow it (gates below); a fact that does
 not match the reviewed triage stops the build, so the record cannot drift from
 the scans. Raw logs, pcaps and strace output stay in the git-ignored .security/.
@@ -57,7 +57,7 @@ def zap(d: Path) -> dict:
             "requests": sum(codes.values()), "status_codes": codes, "rc": rd(d / "zap.rc")}
 
 
-def facts(st: Path, zb: Path, za: Path, ob: Path) -> dict:
+def facts(st: Path, prev: Path, za: Path, ob: Path, live: Path) -> dict:
     f: dict = {}
     f["commit"] = rd(st / "commit.txt")
     f["commit_short"] = f["commit"][:7]
@@ -116,14 +116,23 @@ def facts(st: Path, zb: Path, za: Path, ob: Path) -> dict:
     f["tarball_sha256"] = rd(st / "release-tarball.sha256").split()[0]
     f["optfac"] = rd(st / "integrity-optfac.txt").splitlines()[-1]
     f["optfac_rc"] = rd(st / "integrity-optfac.rc")
-    # which older commit the install is (tests/security/integrity.sh check against that commit's manifest)
-    f["optfac_prev"] = rd(st / "integrity-optfac-f4c186f.txt").splitlines()[-1] if (st / "integrity-optfac-f4c186f.txt").exists() else "not checked"
+    own = rd(st / "integrity-optfac-own.txt").splitlines()  # the install against its own release tag
+    f["optfac_version"], f["optfac_own"] = own if len(own) == 2 else ("?", "not checked")
 
-    for n in ("input", "access", "backend"):
+    f["live"] = json.loads(live.read_text())
+    f["live_passed"], f["live_failed"] = f["live"]["passed"], f["live"]["failed"]
+    f["live_claude"], f["live_codex"] = f["live"]["versions"]["claude"], f["live"]["versions"]["codex"]
+    f["live_hosts"] = sorted({h.rsplit(":", 1)[0] for v in f["live"]["hosts_contacted"].values() for h in v})
+    f["live_refused"] = sorted({h.rsplit(":", 1)[0] for v in f["live"]["hosts_refused"].values() for h in v} - set(f["live_hosts"])) or ["-"]
+
+    for n in ("input", "access", "backend", "agent"):
         for k, v in junit(st / f"junit-{n}.xml").items():
             f[f"pt_{n}_{k}"] = v
 
-    f["zap_before"], f["zap_after"] = zap(zb), zap(za)
+    old = json.loads((prev / "summary.json").read_text())
+    f["prev_commit"], f["prev_date"] = old["commit"][:7], old["assessed_at"][:10]
+    f["zap_before"] = {**old["zap"]["after"], "alerts": json.loads((prev / "zap-after-alerts.json").read_text())}
+    f["zap_after"] = zap(za)
     za_ = f["zap_after"]
     f["zap_version"] = za_["version"]
     for tag, z in (("b", f["zap_before"]), ("a", za_)):
@@ -159,7 +168,7 @@ def gate(cond: bool, msg: str) -> None:
 
 def check_gates(f: dict, a: dict) -> None:
     tri = a["triage"]
-    by = {c["id"]: c["status"] for c in a["checks"]}
+    by = {c["id"]: "PASS" if c["status"] == "FIXED" else c["status"] for c in a["checks"]}  # FIXED = passes after the fix
     gate(not f["dirty"], "scanned tree had uncommitted product changes")
     gate(f["release_changes"] == tri["release_changes_reviewed"],
          f"product files changed since the verified commit {f['release_changes']} != reviewed list (re-run the scans)")
@@ -194,6 +203,9 @@ def check_gates(f: dict, a: dict) -> None:
     if by["10"] == "PASS":
         gate(f["pt_access_failed"] == 0 and f["pt_access_passed"] > 0, "access-control tests")
     gate(f["pt_backend_failed"] == 0, "backend regression suite")
+    gate(f["pt_agent_failed"] == 0 and f["pt_agent_passed"] > 0 and f["pt_agent_skipped"] == 0, "AI Agent Boarding tests (real Lab included)")
+    gate(f["live"]["commit"] == f["commit"] and not f["live"]["dirty"], "live provider check is of another commit")
+    gate(f["live_failed"] == 0 and {r["provider"] for r in f["live"]["results"]} == {"claude", "codex"}, "live provider check")
     gate(f["obs_csp"] == 0, "CSP violations in the GUI")
 
 
@@ -208,7 +220,7 @@ def fill(x, f):
     return x
 
 
-STATUS_KO = {"PASS": "정의된 범위에서 검증 기준 충족", "FAIL": "검사 기준 미충족", "NOT TESTED": "검사를 수행하지 않음",
+STATUS_KO = {"PASS": "정의된 범위에서 검증 기준 충족", "FIXED": "결함을 찾아 고친 뒤 재검증 통과", "FAIL": "검사 기준 미충족", "NOT TESTED": "검사를 수행하지 않음",
              "N/A": "제품에 해당하지 않음(사유 확인)", "BLOCKED": "환경 또는 자원 문제로 검사 불가",
              "RETEST REQUIRED": "수정 후 재검사 필요", "DEFERRED": "향후 검사 예정",
              "MITIGATED": "대체 방어 체계의 효과 검증", "ACCEPTED RISK": "잔여 위험을 평가 후 수용 — PASS 아님"}
@@ -258,10 +270,12 @@ def markdown(d: dict) -> str:
         if ev:
             L.append("- **공개 증거**: " + ", ".join(ev))
         L.append("")
-    L += ["## FAC 특화 검증", "", "| ID | 검증 | 결과 | 일자 | 내용 |", "|---|---|---|---|---|"]
-    for c in d["product_checks"]:
-        L.append(f"| {c['id']} | {cell(c['name'])} | **{c['status']}** | {c['date'] or '–'} | "
-                 f"{cell(c.get('result'))} {cell(c.get('gap'))} |")
+    for title, key in (("AI 보안 검증", "ai_checks"), ("FAC 특화 검증", "product_checks")):
+        L += [f"## {title}", "", "| ID | 검증 | 결과 | 일자 | 내용 |", "|---|---|---|---|---|"]
+        for c in d[key]:
+            L.append(f"| {c['id']} | {cell(c['name'])} | **{c['status']}** | {c['date'] or '–'} | "
+                     + " ".join(filter(None, (cell(c.get(x)) for x in ("result", "found", "fix", "gap")))) + " |")
+        L.append("")
     L += ["", "## 발견 사항과 보완 이력", "", "공격 절차, 인증정보, 내부 경로는 싣지 않습니다.", "",
           "| ID | 유형 | 위험도 | 처리 | 위험 | 재검사 | 남은 제한 |", "|---|---|---|---|---|---|---|"]
     for f in d["findings"]:
@@ -273,24 +287,24 @@ def markdown(d: dict) -> str:
           "- 공개 증거: `frontend/data/evidence/` (화면에서는 각 검사를 펼쳐 링크로 열 수 있습니다)",
           "- 무결성: 증거 폴더의 `SHA256SUMS`는 검증 커밋 기준입니다. 설치본은 GitHub Release의 `SHA256SUMS-v<버전>.txt`와 대조하세요: "
           "`tests/security/integrity.sh check SHA256SUMS-v<버전>.txt /opt/fac`",
-          "- 검사 다시 실행: `tests/security/run_static.sh`, `run_dast.sh`, `run_observe.sh` 다음 `build_trust_data.py` (sudo 불필요, 내부 보고서 참고)", ""]
+          "- 검사 다시 실행: `tests/security/run_static.sh`, `run_dast.sh`, `run_observe.sh`, `tests/agent/live_check.py` 다음 `build_trust_data.py` (sudo 불필요, 내부 보고서 참고)", ""]
     return "\n".join(L)
 
 
 def main() -> None:
-    st, zb, za, ob = (Path(p) for p in sys.argv[1:5])
-    f = facts(st, zb, za, ob)
+    st, prev, za, ob, live = (Path(p) for p in sys.argv[1:6])
+    f = facts(st, prev, za, ob, live)
     a = json.loads((ROOT / "tests/security/assessment.json").read_text())
     check_gates(f, a)
     f["valid_days"] = a["valid_days"]
-    day = f["date"].replace("-", "")
+    day = f["date"].replace("-", "") + "-" + f["commit_short"]  # earlier evidence stays published
     ev = ROOT / "frontend/data/evidence" / day
     if ev.exists():
         shutil.rmtree(ev)
     ev.mkdir(parents=True)
-    pub = {k: v for k, v in f.items() if not k.startswith("zap_")}
+    pub = {k: v for k, v in f.items() if not k.startswith("zap_") and k != "live"}
     pub["zap"] = {"version": f["zap_version"], "auth_ratio_pct": f["zap_auth_ratio"],
-                  "before": {k: f["zap_before"][k] for k in ("by_risk", "requests", "status_codes")},
+                  "before": {k: f["zap_before"].get(k) for k in ("by_risk", "requests", "status_codes")},
                   "after": {k: f["zap_after"][k] for k in ("by_risk", "requests", "status_codes")}}
     (ev / "summary.json").write_text(scrub(json.dumps(pub, indent=1, ensure_ascii=False)))
     (ev / "zap-before-alerts.json").write_text(scrub(json.dumps(f["zap_before"]["alerts"], indent=1)))
@@ -309,6 +323,7 @@ def main() -> None:
     shutil.copy(st / "SHA256SUMS", ev / "SHA256SUMS")
     (ev / "observe.json").write_text(scrub((ob / "observe.json").read_text()))
     (ev / "behaviour.json").write_text(scrub(json.dumps({k: f[k] for k in f if k.startswith("beh_")}, indent=1)))
+    (ev / "ai-live-check.json").write_text(scrub(json.dumps(f["live"], indent=1, ensure_ascii=False)))
     for p in ev.iterdir():  # last line of defence: nothing secret-looking in public evidence
         t = p.read_text()
         gate("fac_session=" not in t and "PRIVATE KEY" not in t and HOME not in t, f"sensitive text in {p.name}")
@@ -316,7 +331,7 @@ def main() -> None:
     out = fill({k: v for k, v in a.items() if k not in ("triage", "_doc")}, f)
     out.update(schema=1, product="HackNyang FAC", version=f["version"], commit=f["commit"], commit_date=f["commit_date"],
                assessed_at=f["assessed_at"], evidence_base=base)
-    for c in out["checks"] + out["product_checks"]:
+    for c in out["checks"] + out["ai_checks"] + out["product_checks"]:
         for e in c.get("evidence", []):
             if e.get("url") and not e["url"].startswith(("http", "data/")):
                 e["url"] = base + e["url"]

@@ -55,7 +55,17 @@ step integrity
 tests/security/integrity.sh make HEAD "$OUT/SHA256SUMS" > "$OUT/integrity-make.txt"
 tests/security/integrity.sh check "$OUT/SHA256SUMS" /opt/fac > "$OUT/integrity-optfac.txt" 2>&1; rc integrity-optfac $?
 
+# the installed version against the manifest of its own release tag
+IV=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' /opt/fac/backend/fac/__init__.py 2>/dev/null)
+if git rev-parse -q --verify "v$IV^{commit}" >/dev/null; then
+  tests/security/integrity.sh make "v$IV" "$OUT/SHA256SUMS-installed" >/dev/null
+  { echo "v$IV"; tests/security/integrity.sh check "$OUT/SHA256SUMS-installed" /opt/fac 2>&1 | tail -1; } > "$OUT/integrity-optfac-own.txt"
+fi
+
 step pytest
+# AI Agent Boarding: boundaries, races, crash, fuzzing and the real Lab (unprivileged namespace)
+tests/agent/run_rootless.sh tests/backend/test_agent.py tests/backend/test_agent_security.py -q -p no:warnings \
+  --junitxml="$OUT/junit-agent.xml" > "$OUT/pytest-agent.log" 2>&1; rc pytest-agent $?
 # 09 input validation, 10 access control, then the whole backend suite as the regression run
 .venv/bin/python -m pytest -q -p no:warnings --junitxml="$OUT/junit-input.xml" tests/backend/test_models.py \
   tests/backend/test_v02_hardening.py tests/backend/test_dns_engine.py tests/backend/test_dns_api.py \

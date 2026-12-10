@@ -20,7 +20,7 @@ BASE, OUT = sys.argv[1].rstrip("/"), sys.argv[2]
 PAGES = ["dashboard", "interfaces", "zones", "routes", "topology", "lab", "policies", "addresses", "services",
          "nat", "sessions", "traffic", "fwlog", "audit", "reports", "threats", "ids", "appctrl", "dns", "vpn",
          "qos", "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "about", "trust",
-         "easy", "learn"]
+         "easy", "learn", "boarding"]
 SKIP = re.compile(r"/stream|/live|/events/tail|/capture/")  # long-lived responses
 
 c = httpx.Client(base_url=BASE, timeout=10)

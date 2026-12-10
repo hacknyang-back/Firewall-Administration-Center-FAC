@@ -72,7 +72,7 @@ def page(server):
 def _check_record(pg, d):
     pg.wait_for_selector(".trust-row")
     rows = pg.locator(".trust-row")
-    assert rows.count() == len(d["checks"]) + len(d["product_checks"])
+    assert rows.count() == len(d["checks"]) + len(d["product_checks"]) + len(d.get("ai_checks", []))
     for c in d["checks"]:
         assert d["checks"] and pg.locator(f"#chk-{c['id']} summary .chip").first.inner_text() == c["status"]
     shown = {li.locator(".chip").inner_text(): int(li.locator("b").inner_text()) for li in pg.locator(".trust-counts li").all()}

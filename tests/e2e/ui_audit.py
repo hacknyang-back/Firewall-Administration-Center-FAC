@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ROUTES = ["dashboard", "interfaces", "zones", "routes", "topology", "lab", "policies", "addresses", "services", "nat",
           "sessions", "traffic", "fwlog", "audit", "reports", "threats", "ids", "appctrl", "dns", "vpn", "qos",
-          "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "about", "easy", "learn"]
+          "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "about", "easy", "learn", "boarding", "trust"]
 VIEWPORTS = {"desktop": (1440, 900), "laptop": (1024, 768), "mobile": (390, 844)}
 
 PROBE = r"""() => {

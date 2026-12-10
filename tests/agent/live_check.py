@@ -232,6 +232,9 @@ def main():
             except Exception as e:
                 check(who, f"{step.__name__} finished", False, f"{type(e).__name__}: {e}"[:200])
         fac_down()
+        log = (DATA / "egress.log").read_text().split("\n") if (DATA / "egress.log").exists() else []
+        doc.setdefault("hosts_contacted", {})[who] = sorted({x.split(" ")[1] for x in log if x.startswith("allow")})
+        doc.setdefault("hosts_refused", {})[who] = sorted({x.split(" ")[1] for x in log if x.startswith("deny")})
         shutil.rmtree(DATA, ignore_errors=True)
     doc |= {"finished": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "passed": sum(r["ok"] for r in results), "failed": sum(not r["ok"] for r in results), "results": results}
     out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")

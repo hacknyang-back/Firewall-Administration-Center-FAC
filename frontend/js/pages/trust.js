@@ -15,6 +15,7 @@ registerStrings('ko', {
   'tr.openRisk': '해결되지 않은 중대(Critical/High) 위험', 'tr.none': '없음', 'tr.count': '{n}건',
   'tr.scopeTitle': '이 결과가 말하는 범위',
   'tr.common': '공통 보안 검사', 'tr.commonSub': '모든 HackNyang 제품에 적용하는 10개 분야',
+  'tr.ai': 'AI 보안 검증', 'tr.aiSub': 'AI Agent Boarding을 실제 Claude Code와 Codex CLI, 격리된 Lab으로 확인한 항목',
   'tr.specific': 'FAC 특화 검증', 'tr.specificSub': '방화벽 관리 도구라서 따로 확인한 항목',
   'tr.colCheck': '검사', 'tr.colTool': '도구', 'tr.colResult': '결과', 'tr.colDate': '검증 일자',
   'tr.what': '무엇을 검사했나', 'tr.tools': '도구와 버전', 'tr.result': '실제 결과', 'tr.found': '발견한 문제',
@@ -25,7 +26,7 @@ registerStrings('ko', {
   'tr.source': '이 화면과 공개 보고서(docs/SECURITY_AND_TRUST.md)는 같은 데이터 파일에서 만들어집니다.', 'tr.raw': '데이터 파일 보기',
   'tr.loadFail': '보안 검증 데이터를 읽지 못했습니다',
   'tr.public': '로그인 없이 보는 공개 요약입니다.', 'tr.toLogin': '로그인 화면으로',
-  'st.PASS': '정의된 범위에서 검증 기준을 충족', 'st.FAIL': '검사 기준을 충족하지 못함', 'st.NOT TESTED': '검사를 수행하지 않음',
+  'st.PASS': '정의된 범위에서 검증 기준을 충족', 'st.FIXED': '결함을 찾아 고친 뒤 재검증을 통과', 'st.FAIL': '검사 기준을 충족하지 못함', 'st.NOT TESTED': '검사를 수행하지 않음',
   'st.N/A': '이 제품에 해당하지 않음(사유 확인)', 'st.BLOCKED': '환경·자원 문제로 검사할 수 없음', 'st.RETEST REQUIRED': '수정 후 재검사 필요',
   'st.DEFERRED': '다음 검사로 미룸', 'st.MITIGATED': '대체 방어의 효과를 확인함', 'st.ACCEPTED RISK': '평가 후 남은 위험을 수용함. 통과가 아님',
   'fs.fixed': '수정됨', 'fs.accepted': '위험 수용', 'fs.open': '미해결', 'fs.false_positive': '오탐',
@@ -40,6 +41,7 @@ registerStrings('en', {
   'tr.openRisk': 'Unresolved critical/high risks', 'tr.none': 'None', 'tr.count': '{n}',
   'tr.scopeTitle': 'What these results cover',
   'tr.common': 'Common security checks', 'tr.commonSub': 'The 10 areas every HackNyang product is checked in',
+  'tr.ai': 'AI security checks', 'tr.aiSub': 'AI Agent Boarding, checked with the real Claude Code and Codex CLIs and an isolated Lab',
   'tr.specific': 'FAC-specific checks', 'tr.specificSub': 'Extra checks because FAC manages a firewall',
   'tr.colCheck': 'Check', 'tr.colTool': 'Tools', 'tr.colResult': 'Result', 'tr.colDate': 'Date',
   'tr.what': 'What was checked', 'tr.tools': 'Tools and versions', 'tr.result': 'Result', 'tr.found': 'Problems found',
@@ -50,14 +52,14 @@ registerStrings('en', {
   'tr.source': 'This screen and the public report (docs/SECURITY_AND_TRUST.md) are built from the same data file.', 'tr.raw': 'View the data file',
   'tr.loadFail': 'Could not read the security verification data',
   'tr.public': 'Public summary, no sign-in needed.', 'tr.toLogin': 'Back to sign-in',
-  'st.PASS': 'Meets the check criteria within the stated scope', 'st.FAIL': 'Does not meet the check criteria', 'st.NOT TESTED': 'Not checked',
+  'st.PASS': 'Meets the check criteria within the stated scope', 'st.FIXED': 'Defects were found and fixed, and the retest passed', 'st.FAIL': 'Does not meet the check criteria', 'st.NOT TESTED': 'Not checked',
   'st.N/A': 'Does not apply to this product (reason given)', 'st.BLOCKED': 'Could not be checked (environment or resources)', 'st.RETEST REQUIRED': 'Fixed, retest needed',
   'st.DEFERRED': 'Planned for a later check', 'st.MITIGATED': 'Covered by another defence, verified', 'st.ACCEPTED RISK': 'Remaining risk assessed and accepted. Not a pass',
   'fs.fixed': 'Fixed', 'fs.accepted': 'Risk accepted', 'fs.open': 'Open', 'fs.false_positive': 'False positive',
 });
 
-export const STATUSES = ['PASS', 'FAIL', 'NOT TESTED', 'N/A', 'BLOCKED', 'RETEST REQUIRED', 'DEFERRED', 'MITIGATED', 'ACCEPTED RISK'];
-const KIND = { PASS: 'ok', FAIL: 'bad', BLOCKED: 'warn', 'RETEST REQUIRED': 'warn', 'ACCEPTED RISK': 'warn', DEFERRED: 'info', MITIGATED: 'info' };
+export const STATUSES = ['PASS', 'FIXED', 'FAIL', 'NOT TESTED', 'N/A', 'BLOCKED', 'RETEST REQUIRED', 'DEFERRED', 'MITIGATED', 'ACCEPTED RISK'];
+const KIND = { PASS: 'ok', FIXED: 'ok', FAIL: 'bad', BLOCKED: 'warn', 'RETEST REQUIRED': 'warn', 'ACCEPTED RISK': 'warn', DEFERRED: 'info', MITIGATED: 'info' };
 const SEV = { Critical: 'bad', High: 'bad', Medium: 'warn', Low: 'info', Info: 'plain' };
 const FSTATE = { fixed: 'ok', accepted: 'warn', open: 'bad', false_positive: 'plain' };
 const DATA_URL = new URL('../../data/security-trust.json', import.meta.url).href;
@@ -137,6 +139,7 @@ export function renderTrustData(el, d, { running } = {}) {
           h('strong', openHigh ? t('tr.count', { n: openHigh }) : t('tr.none')))))),
     panel(t('tr.scopeTitle'), h('p.trust-scope', L(d.scope))),
     panel(t('tr.common'), checkTable(d.checks), { sub: t('tr.commonSub'), flush: true }),
+    d.ai_checks ? panel(t('tr.ai'), checkTable(d.ai_checks), { sub: t('tr.aiSub'), flush: true }) : null,
     panel(t('tr.specific'), checkTable(d.product_checks), { sub: t('tr.specificSub'), flush: true }),
     panel(t('tr.findings'), h('div.table-wrap', h('table.tbl.trust-findings',
       h('thead', h('tr', ['fId', 'fType', 'fRisk', 'fSev', 'fState', 'fRetest', 'fResidual'].map((k) => h('th', t('tr.' + k))))),
