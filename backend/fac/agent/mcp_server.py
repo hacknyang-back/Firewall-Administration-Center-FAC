@@ -19,6 +19,7 @@ from mcp.server.stdio import stdio_server
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 CONN = json.load(open(sys.argv[1]))
+TOOL_SEC = 240  # suricata -T on a proposal may take 180 s with a large rule set (keep in step with providers.py)
 
 
 def _context():
@@ -39,7 +40,7 @@ def api(method, path, body=None):
                                  data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": "Bearer " + CONN["token"], "Content-Type": "application/json"})
     try:
-        with OPENER.open(req, timeout=100) as r:
+        with OPENER.open(req, timeout=TOOL_SEC) as r:
             return True, json.load(r)
     except urllib.error.HTTPError as e:
         try:

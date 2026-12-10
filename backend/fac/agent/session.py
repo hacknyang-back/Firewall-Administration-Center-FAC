@@ -33,7 +33,7 @@ from . import tools
 from .providers import ADAPTER, MCP_OK, PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args, spawn_argv
 
 CONFIRM_SEC = 180     # automatic rollback of an approved change unless an administrator confirms
-TURN_SEC = 240
+TURN_SEC = 360        # a proposal may take up to TOOL_SEC (suricata -T with a large rule set)
 MAX_RESULT = 16000    # characters of one tool result sent to the provider
 MAX_ARGS = 8000       # characters of one tool call; nothing larger is stored
 OPEN = ("applied",)   # proposal states that still wait for confirm / rollback
@@ -63,6 +63,7 @@ class Manager:
         self.workdir: Path | None = None
         self.queue: list[str] = []
         self.turning: str | None = None      # id of the session whose turn thread is running
+        self.reviewing: str | None = None    # id of the session whose proposal is being validated
         self.pending_apply: dict[str, object] = {}   # proposal id -> PendingApply
         self.stopping = threading.Event()
         self._recover()
@@ -415,9 +416,20 @@ class Manager:
         def one_at_a_time():
             if any(p["state"] in ("pending", "executing", "applied") for p in self.s["proposals"]):
                 raise tools.ToolError("a proposal is already waiting for a decision or confirmation; end your turn")
-        one_at_a_time()
-        rv = tools.review(self.c, name, a)
         with self.lock:
+            one_at_a_time()
+            if self.reviewing == self.s["id"]:
+                raise tools.ToolError("your previous proposal is still being validated (this can take minutes); end your turn")
+            sid = self.reviewing = self.s["id"]
+        try:
+            rv = tools.review(self.c, name, a)
+        finally:
+            with self.lock:
+                if self.reviewing == sid:
+                    self.reviewing = None
+        with self.lock:
+            if self.s["id"] != sid:
+                raise tools.ToolError("the session was stopped")
             one_at_a_time()  # again: a parallel call may have passed the first check
             if not self.active or self.s["owner"] != "ai":
                 raise tools.ToolError("the session was stopped")

@@ -313,3 +313,23 @@ def test_supported_app_rule_filters_unknown_protocols():
     assert suricata.supported_app_rule(rule, frozenset({"bittorrent-dht"}))
     assert suricata.supported_app_rule(rule, None)  # unknown engine: keep the rule
     assert suricata.supported_app_rule('alert tls any any -> any any (tls.sni; content:"a"; sid:2;)', frozenset())
+
+
+def test_same_content_is_tested_once(tmp_path, monkeypatch):
+    """suricata -T takes minutes with ET Open: proposal, approval and apply of one change share the result."""
+    from types import SimpleNamespace
+    runs, ok = [], [True]
+    monkeypatch.setattr(suricata, "_TESTED", {})
+    monkeypatch.setattr(suricata, "installed", lambda: True)
+    monkeypatch.setattr(suricata, "version", lambda: "6.0.4")
+    monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: runs.append(argv) or SimpleNamespace(ok=ok[0], rc=0, stdout="", stderr="", argv=argv))
+    cfg = FacConfig.model_validate(DEFAULT_CONFIG)
+    cfg.ips.enabled = True
+
+    def test(base):
+        suricata.write_config(cfg, tmp_path, "lab", "ids", base=tmp_path / base)
+        return suricata.test_config(tmp_path, "lab", base=tmp_path / base)["ok"]
+    assert test("a") and test("b") and len(runs) == 1
+    cfg.ips.custom_rules = ['alert tcp any any -> any any (msg:"x"; sid:9900001; rev:1;)']
+    ok[0] = False
+    assert not test("c") and not test("d") and len(runs) == 3  # changed rules are tested; a failure is not remembered

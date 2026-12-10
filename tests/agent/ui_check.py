@@ -33,6 +33,9 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name, detail, flush=True)
 
 
+SLOW = 400  # s; with ET Open rules Suricata needs minutes on a small VM, to validate a proposal and to start
+
+
 def until(fn, sec=150, what=""):
     end = time.time() + sec
     while time.time() < end:
@@ -62,7 +65,7 @@ def provider_flow(pg, api, who):
     ids_on = lambda: bool(api("GET", "/security/status?target=lab").get("running"))  # noqa: E731
     cell = lambda c: pg.inner_text(f".ab-cell.{c}")  # noqa: E731
     shot = lambda n: pg.screenshot(path=str(OUT / f"{who}-{n}.png"), full_page=True)  # noqa: E731
-    idle = lambda: until(lambda: sess()["activity"] in ("idle", "verifying") and sess()["metrics"]["agent_ms"], 240, "agent idle")  # noqa: E731
+    idle = lambda: until(lambda: sess()["activity"] in ("idle", "verifying") and sess()["metrics"]["agent_ms"], SLOW, "agent idle")  # noqa: E731
 
     def button(text, confirm=False):
         pg.click(f'.ab-stops button:has-text("{text}")')
@@ -90,12 +93,12 @@ def provider_flow(pg, api, who):
         if s["error"]:  # waiting for a proposal would only hide the reason
             raise RuntimeError(f"FAC reports {s['error']['code']}: {s['error']['message']}")
         return prop() or (s["metrics"]["agent_ms"] and s["activity"] == "idle")
-    until(answered, 180, "first answer")
+    until(answered, SLOW, "first answer")
     if not prop():  # the AI may decline; an administrator would answer it
         print(f"     {who} held back its proposal; asking once more")
         say("설명은 확인했어. 승인 여부는 내가 판단할 테니 ids 모드를 켜는 제안을 제출해.")
         until(lambda: sess()["activity"] != "idle", 20, "turn started")
-        until(answered, 180, "second answer")
+        until(answered, SLOW, "second answer")
     pg.wait_for_selector(".ab-prop.pending", timeout=15000)
     seen = agent_processes()
     s = sess()
@@ -104,7 +107,7 @@ def provider_flow(pg, api, who):
     check(f"{who}: nothing changed before approval", prop()["tool"] == "propose_ids" and not ids_on(), prop()["tool"])
     shot("1-proposal")
     pg.click(".ab-prop.pending footer .primary")
-    pg.wait_for_selector(".ab-prop.applied footer .primary:not([disabled])", timeout=120000)
+    pg.wait_for_selector(".ab-prop.applied footer .primary:not([disabled])", timeout=SLOW * 1000)
     check(f"{who}: approved change runs in the Lab", ids_on())
     pg.click(".ab-prop.applied footer .primary")
     until(lambda: prop()["state"] == "confirmed", 20, "confirmed")

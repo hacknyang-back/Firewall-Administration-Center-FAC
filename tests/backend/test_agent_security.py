@@ -381,3 +381,29 @@ def test_answer_without_tools_is_stopped(app, fake):  # noqa: F811
 
 def test_codex_adapter_failure_is_classified():
     assert providers.classify("Failed to create session: required MCP servers failed to initialize: fac: Permission denied (os error 13)") == "mcp"
+
+
+def test_second_proposal_is_refused_while_the_first_is_validated(app, monkeypatch):  # noqa: F811
+    """With a large rule set validation takes minutes: a repeated call must not start it twice."""
+    import threading
+    go, calls = threading.Event(), []
+    monkeypatch.setattr(tools, "review", lambda c, n, a: (calls.append(n), go.wait(10), {"change": {"ip": "203.0.113.80"}, "rollback": "unblock", "validation": None})[2])
+    m = start(app)
+    t = threading.Thread(target=m.call, args=(m.token, "propose_block_address", BLOCK))
+    t.start()
+    until(lambda: calls)
+    with pytest.raises(tools.ToolError, match="still being validated"):
+        m.call(m.token, "propose_block_address", BLOCK)
+    go.set()
+    t.join(5)
+    assert len(calls) == 1 and [p["state"] for p in m.s["proposals"]] == ["pending"] and m.reviewing is None
+
+
+def test_adapter_waits_longer_than_the_validation():
+    """rule test limit < fac-mcp < Codex' tool limit < one turn"""
+    import inspect
+    from fac.engine import suricata
+    limit = inspect.signature(suricata.test_config).parameters["timeout"].default
+    mcp = int(re.search(r"^TOOL_SEC = (\d+)", session.ADAPTER.read_text(), re.M).group(1))
+    codex = int(re.search(r"tool_timeout_sec=(\d+)", " ".join(providers.Codex.SET)).group(1))
+    assert limit < mcp < codex < session.TURN_SEC

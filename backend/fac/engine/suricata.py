@@ -30,6 +30,7 @@ rule reload (rule-management/rule-reload.html), suricata-update
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import os
 import re
@@ -471,7 +472,6 @@ threshold-file: {p['base'] / 'threshold.config'}
 def write_config(cfg: FacConfig, data_dir, target: str, mode: str | None = None, base: Path | None = None) -> dict:
     """Write suricata.yaml + rule files for ``target`` (or into ``base`` for a
     dry-run validation). Returns a summary incl. a content digest."""
-    import hashlib
     mode = mode or effective_mode(cfg)
     p = paths(data_dir, target, base)
     for k in ("base", "rules", "log", "run"):
@@ -496,11 +496,26 @@ def write_config(cfg: FacConfig, data_dir, target: str, mode: str | None = None,
                                                        if l and not l.startswith("#"))}
 
 
+_TESTED: dict[str, dict] = {}  # digest of what passed -> result; ET Open takes minutes on a small VM
+
+
+def _content_digest(p: dict[str, Path]) -> str:
+    """Everything ``suricata -T`` reads, independent of the folder it was written to."""
+    h = hashlib.sha256(f"{version()}\n".encode())
+    for f in (p["yaml"], p["classification"], p["base"] / "threshold.config", *sorted(p["rules"].glob("*.rules"))):
+        h.update(f.name.encode() + b"\0" + (f.read_bytes().replace(str(p["base"]).encode(), b"") if f.exists() else b"") + b"\0")
+    return h.hexdigest()
+
+
 def test_config(data_dir, target: str, timeout: float = 180, base: Path | None = None) -> dict:
-    """``suricata -T``: parse the YAML and load every rule (no packets)."""
+    """``suricata -T``: parse the YAML and load every rule (no packets).
+    The same content is not tested twice: a change is validated when proposed and again when applied."""
     p = paths(data_dir, target, base)
     if not installed():
         return {"ok": False, "error": "suricata is not installed", "output": ""}
+    key = _content_digest(p)
+    if key in _TESTED:
+        return _TESTED[key]
     logf = p["log"] / "suricata.log"
     p["log"].mkdir(parents=True, exist_ok=True)
     start = logf.stat().st_size if logf.exists() else 0
@@ -531,7 +546,12 @@ def test_config(data_dir, target: str, timeout: float = 180, base: Path | None =
             warnings.append(f"{n} third-party rule(s) failed to load and will be skipped ({', '.join(sorted(bad_files))})")
         else:
             err = ("; ".join(errs[:3]) if errs else out.strip().splitlines()[-1] if out.strip() else f"rc={r.rc}")[:600]
-    return {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": " ".join(r.argv)}
+    res = {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": " ".join(r.argv)}
+    if ok:  # a failure may be a timeout: try again next time
+        while len(_TESTED) >= 4:
+            _TESTED.pop(next(iter(_TESTED)), None)
+        _TESTED[key] = res
+    return res
 
 
 # ------------------------------------------------------------------ process control

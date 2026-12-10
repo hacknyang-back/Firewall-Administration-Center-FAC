@@ -260,7 +260,7 @@ class Codex(Provider):
     SET = ('sandbox_mode="read-only"', 'approval_policy="never"', 'web_search="disabled"', "agents.enabled=false",
            "skills.include_instructions=false", "tools.experimental_request_user_input.enabled=false",
            "analytics.enabled=false", "mcp_servers.fac.required=true", 'mcp_servers.fac.default_tools_approval_mode="approve"',
-           "mcp_servers.fac.tool_timeout_sec=100")
+           "mcp_servers.fac.tool_timeout_sec=250")  # longer than fac-mcp waits (TOOL_SEC)
     FORBIDDEN = ("command_execution", "file_change", "web_search", "collab_tool_call")
 
     def command(self, t):
