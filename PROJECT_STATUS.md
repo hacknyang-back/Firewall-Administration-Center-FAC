@@ -14,7 +14,7 @@
 | 04 | Deep Functional Audit & Remediation | Completed |
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed (2026-12-10, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0)) |
-| 07 | AI Agent Boarding | Planned |
+| 07 | AI Agent Boarding | 개발 브랜치에서 Aegis 구현. 설치 환경(root) 검증과 Scout 연동 남음 |
 | 08 | Red Team / Blue Team Integration Validation | Planned |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -139,6 +139,8 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 - (v0.2.1) Ubuntu 22.04: dnsmasq가 nftset 없이 빌드되어 앱 제어 DNS 학습이 동작하지 않습니다(경고 표시). Suricata 6.0은 bittorrent-dht 등 일부 앱 프로토콜 룰을 생략합니다.
 - (v0.2.1) 매우 부하가 큰 상태에서 교육 실습의 conntrack 조회가 늦어 검증이 한 번 실패할 수 있습니다(“다시 검증”으로 통과).
 
+- (07단계 개발 브랜치) AI 탑승은 실습 Lab만 다룹니다. 설치된 서비스에서는 `FAC_AGENT_USER`와 root 소유의 프로그램 파일이 필요합니다(`docs/AI_AGENT_BOARDING.md`).
+
 ## 7. 다음 단계 (제안)
 
 1. VMware 검증 V1~V24 실행 후 아래 표에 기록
@@ -146,7 +148,7 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 3. 리비전 간 구조적 비교, 정책 사용 현황(미사용/신규) 배지
 4. 위협 인텔 목록(Spamhaus DROP 등) 자동 갱신과 라이선스 표기
 5. 강사 모드(학생 진행 현황, IP 마스킹)
-6. (로드맵) 07 AI Agent Boarding: 기존 API와 적용·롤백 흐름을 도구로 쓰는 에이전트 연동, 권한 제한, 감사 기록, 사용자 승인(`DEV_LOG.md`)
+6. AI 탑승: `sudo tests/agent/verify_root.sh`로 설치 형태 검증, 08단계에서 Scout(Kali VM)와 연동
 
 ## 8. VMware 검증 기록
 

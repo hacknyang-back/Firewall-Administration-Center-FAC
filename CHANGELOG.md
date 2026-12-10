@@ -2,6 +2,16 @@
 
 형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전: [SemVer](https://semver.org/lang/ko/)
 
+## [Unreleased] — AI Agent Boarding (`feature/ai-agent-boarding`)
+
+- AI 탑승 센터: Claude Code 또는 Codex CLI가 실습 Lab을 관측하고 방어를 제안. 변경은 관리자 승인 → 기존 적용·자동 롤백 흐름으로만 실행 ([docs/AI_AGENT_BOARDING.md](docs/AI_AGENT_BOARDING.md))
+- fac-mcp 어댑터(공식 MCP Python SDK, 새 의존성 `mcp>=2.3,<3`)와 도구 12개, 세션 토큰, 시간·호출 한도
+- AI 중지, 실험 중지, 기준 상태 복원을 분리. 적용 뒤 정상 서비스가 끊기면 자동 롤백
+- Mission 01(탐지 → 방어 → 서비스 유지)과 실험 기록 내려받기(`hacknyang-experiment/1`)
+- 감사 로그에 AI 제공자, 세션, 승인자 표시
+- `install.sh`: 프로그램 파일 소유자를 root로 고정하고 group/other 쓰기 권한 제거, 내부 보안 증거 폴더(`.security`)를 설치 대상에서 제외
+- `tests/security/run_observe.sh`: 검사 뒤 서버와 strace가 남던 문제 수정
+
 ## [0.3.0] - 2026-12-10 — 안정 기준선 (AI Agent Boarding 이전 독립형 제품)
 
 UI/UX 고도화, 기능 전수 검증과 결함 수정, 보안 검증과 Security & Trust 화면을 묶은 릴리스입니다. 보안 검사 대상은 소스 커밋 `a96266f`이고, 0.3.0은 여기에 버전 문자열, 보안 검증 화면 문구("배포 빌드")와 모바일 배치 CSS만 더했습니다(서버·엔진 코드 동일). 검증 기록: [VERIFICATION.md](VERIFICATION.md).

@@ -170,14 +170,14 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 04 | Deep Functional Audit & Remediation | Completed |
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed |
-| 07 | AI Agent Boarding | Planned |
+| 07 | AI Agent Boarding | 개발 중 (`feature/ai-agent-boarding`) |
 | 08 | Red Team / Blue Team Integration Validation | Planned |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
 
-### 다음 방향: AI Agent Boarding (계획, 미구현)
+### 다음 방향: AI Agent Boarding (개발 브랜치)
 
-AI 에이전트가 방화벽 엔진을 대체하는 것이 아니라, 이미 검증된 FAC API와 적용·복구 체계를 **도구로 사용**하게 하는 방향입니다. 아래는 계획이며 v0.3.0에는 들어 있지 않습니다.
+AI 에이전트가 방화벽 엔진을 대체하는 것이 아니라, 이미 검증된 FAC API와 적용·복구 체계를 **도구로 사용**하게 하는 방향입니다. v0.3.0에는 들어 있지 않으며 `feature/ai-agent-boarding` 브랜치에서 개발합니다. 구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다.
 
 - Claude Code, Codex 기반 에이전트를 FAC API에 연동
 - 에이전트가 호출할 수 있는 도구와 권한의 범위를 제한

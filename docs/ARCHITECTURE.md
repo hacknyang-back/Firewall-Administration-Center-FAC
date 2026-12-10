@@ -142,7 +142,11 @@ fac/
 ├─ install.sh  run.sh  requirements*.txt  CLAUDE.md  README.md  PROJECT_STATUS.md  CHANGELOG.md
 ```
 
-## 10. v0.2 엔진 플러그인 구조
+## 10. AI 탑승 (개발 브랜치)
+
+`backend/fac/agent/`는 엔진이 아니라 기존 API의 사용자입니다. 제공자 CLI → `fac-mcp`(stdio) → `/api/agent/tools/*`(세션 토큰) → `ApplyManager`·`BlockManager` 순서로 호출하며 대상은 항상 `lab`입니다. 상세와 보안 경계: [AI_AGENT_BOARDING.md](AI_AGENT_BOARDING.md).
+
+## 11. v0.2 엔진 플러그인 구조
 
 ```
            ┌──────────── ApplyManager (engine/apply.py) ─────────────┐

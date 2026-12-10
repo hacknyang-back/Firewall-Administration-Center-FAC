@@ -272,3 +272,15 @@ Suricata(EVE, AF_PACKET, NFQUEUE, suricata-update), dnsmasq(nftset), WireGuard(w
 | DAST | OWASP ZAP Automation Framework | https://www.zaproxy.org/docs/automate/automation-framework/ |
 | 악성코드 | ClamAV 문서 | https://docs.clamav.net/ |
 | 네트워크·행위 | tshark(1), strace(1), unshare(1) | https://www.wireshark.org/docs/man-pages/tshark.html · https://man7.org/linux/man-pages/man1/strace.1.html · https://man7.org/linux/man-pages/man1/unshare.1.html |
+
+## AI Agent Boarding 레퍼런스 (2026-12)
+
+| 구현 | 공식 문서 | URL |
+|---|---|---|
+| Claude Code 비대화형 실행, stream-json, 세션 이어가기 | Claude Code — Headless | https://code.claude.com/docs/en/headless |
+| 내장 도구 끄기, 권한 모드, 설정 출처 제한 | Claude Code — CLI reference | https://code.claude.com/docs/en/cli-reference |
+| MCP 서버 설정(`--mcp-config`, `--strict-mcp-config`) | Claude Code — MCP | https://code.claude.com/docs/en/mcp |
+| `codex exec --json`, resume, 샌드박스 | Codex — Non-interactive mode | https://learn.chatgpt.com/docs/non-interactive-mode |
+| Codex MCP 서버 설정 | Codex — MCP | https://learn.chatgpt.com/docs/extend/mcp |
+| fac-mcp 어댑터(stdio) | MCP Python SDK / MCP 명세 | https://github.com/modelcontextprotocol/python-sdk · https://modelcontextprotocol.io/specification/latest |
+| sudo 없는 Lab 검증 | user_namespaces(7) | https://man7.org/linux/man-pages/man7/user_namespaces.7.html |

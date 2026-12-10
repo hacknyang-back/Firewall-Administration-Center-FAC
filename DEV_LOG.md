@@ -10,7 +10,7 @@
 | 04 | Deep Functional Audit & Remediation | 2026-12-09 | `50d9a19`, `2b42d35`, `08ab081`, `114fe70` | Completed |
 | 05 | Security Assurance & Trust Center | 2026-12-10 | `b1427b6`, `60f6432`, `a96266f`(검증 대상), `fc55ec4` | Completed |
 | 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174`, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0) | Completed |
-| 07 | AI Agent Boarding | – | – | Planned |
+| 07 | AI Agent Boarding | 2026-12-10 ~ | `feature/ai-agent-boarding`: `66fed5b`부터 | Aegis 구현, 설치 환경·Scout 연동 검증 남음 |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
@@ -20,6 +20,14 @@
 - 03~05단계는 v0.2.1 태그에서 갈라진 `ui/enterprise-refresh` 브랜치에서 진행했습니다. 그동안 원격 `master`에 문서 커밋 4개가 쌓여 이를 병합했습니다(강제 푸시나 이력 재작성 없음).
 - 버전을 0.3.0으로 올렸습니다(SemVer minor: 화면·보안 동작 변경, 기존 구성과 호환). `VERSION`, `backend/fac/__init__.py`, CHANGELOG, README 배지가 같은지 `tests/backend/test_version.py`가 확인합니다.
 - 보안 검증 대상 커밋 `a96266f`와 릴리스의 차이는 [VERIFICATION.md](VERIFICATION.md#v030-릴리스와-검증-커밋의-관계)에 있습니다.
+
+## 07 AI Agent Boarding (FAC Aegis)
+
+- v0.3.0 이후 `master`(`eb866a0`)에서 `feature/ai-agent-boarding`을 만들어 진행했습니다. 태그와 `master`는 그대로이고 푸시하지 않았습니다.
+- 먼저 Claude Code로 관측 → 제안 → 승인 → 적용 → 재확인의 한 줄기를 완성한 뒤 Codex CLI를 같은 구조에 연결했습니다. 제공자별 코드는 `agent/providers.py`에만 있습니다.
+- CLI 내장 도구는 옵션만 믿지 않고 측정했습니다. Claude는 시작 이벤트의 도구 목록, Codex는 모델 서버로 보내는 요청 내용을 확인했습니다.
+- sudo 없이 실제 Lab을 쓰기 위해 비특권 네임스페이스 실행기(`tests/agent/rootless_lab.py`)를 만들었습니다. 이 환경에서는 dnsmasq가 필요한 통합 테스트 등 18건이 실패하는데, v0.3.0에서도 같은 18건이 실패하므로 이번 변경의 회귀가 아닙니다.
+- 커밋별 보안 리뷰 지적을 반영했습니다: 작업 폴더 소유권 이전 순서, 공유 초안(candidate) 노출, 프로그램 파일 쓰기 권한 검사 범위(화면 파일 포함), 업그레이드 설치의 소유자·권한.
 
 ## AI Agent Boarding 준비 (07단계 이전)
 

@@ -171,6 +171,20 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 | SYS-06 | 백업/복원, 펌웨어식 업그레이드 | P1 | ⬜ | |
 | SYS-07 | 로그인 시도 제한 | P1 | ⬜ | |
 
+### 4.11 AI 탑승 (AIB, 개발 브랜치)
+
+| ID | 요구사항 | 우선 | 상태 | 구현 위치 |
+|---|---|---|---|---|
+| AIB-01 | AI 없이 모든 기능 동작, AI 세션은 동의 후 명시적으로 시작 | P0 | ✅ | `agent/session.py`, `pages/boarding.js` |
+| AIB-02 | 제공자 2종(Claude Code, Codex CLI), 인증정보를 FAC에 저장하지 않음 | P0 | ✅ | `agent/providers.py` |
+| AIB-03 | Lab 전용을 서버가 강제, 에이전트 토큰은 도구 경로만 허용 | P0 | ✅ | `agent/tools.py`, `api/agent.py` |
+| AIB-04 | 변경은 관리자 승인 후 실행, 미확인·서비스 중단 시 자동 롤백 | P0 | ✅ | `ApplyManager.apply_config` |
+| AIB-05 | AI 중지 / 실험 중지 / 기준 복원 분리, 사용자 조작권 회수 | P0 | ✅ | `agent/session.py` |
+| AIB-06 | 행위자·제공자·세션·승인·결과 감사 기록과 내보내기 | P0 | ✅ | `audit.log`, `hacknyang-experiment/1` |
+| AIB-07 | Mission 01: 탐지, 방어, 정상 서비스 유지를 FAC가 판정 | P1 | ✅ | `mission_start`, `mission_verify` |
+| AIB-08 | 설치된 서비스에서 일반 계정으로 권한 전환 | P0 | 🟡 | 단위 테스트만. `tests/agent/verify_root.sh` 실행 필요 |
+| AIB-09 | Scout(Kali VM) 연동 | P1 | ⬜ | 08단계 |
+
 ## 5. 비기능 요구사항
 
 | ID | 요구사항 | 상태 |

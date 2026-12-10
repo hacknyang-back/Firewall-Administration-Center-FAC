@@ -17,6 +17,7 @@ python3 -m pytest tests/e2e -q                   # Playwright GUI/edu (needs chr
 FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_smoke.py -q   # + an edu lab against the real Lab
 FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_labs.py tests/e2e/test_edu_seclabs.py -q  # all Easy labs incl. engine labs (~5 min)
 FAC_LAB_PREFIX=t1 sudo python3 -m pytest ...     # isolate Lab namespaces (fac-fw -> t1-fw) when several runs share a machine
+tests/agent/run_rootless.sh tests/backend/test_agent.py -q   # real Lab without sudo (unprivileged namespace)
 sudo ./run.sh --doctor [--json] [--lang en]     # environment/engine capability check
 ```
 Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])` in the e2e tests; on the VM install `chromium` or run `python -m playwright install chromium` and adjust if needed.
@@ -35,6 +36,7 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - `backend/fac/engine/apply.py` – `ApplyManager` + `Applier` plugins (validate → snapshot → apply → confirm/auto-rollback, +60 s extend). Appliers in `backend/fac/appliers/` are auto-discovered, ordered: network 40, nftables 50, vpn/appctl 55, dns/ips 60, qos 70. A new engine = one applier file.
 - Engines: `engine/suricata.py` + `ids.py` (EVE poller, active response `fac_block4/6`), `appctl.py`, `dnsfilter.py` (dnsmasq), `vpn.py` (WireGuard, kernel or wireguard-go), `qos.py` (tc HTB/IFB), `network.py` (iproute2 diff + verify), `analytics.py` (SQLite sampler) + `report.py`. Background processes go through `engine/procs.py`.
 - `backend/fac/api/*.py` – feature routers, auto-registered (optional `setup(app)`); shared deps in `deps.py` (`current_user`, `ctx`).
+- `backend/fac/agent/` – AI Agent Boarding (Lab only): `session.py` (Manager: session, proposals, stops, Mission 01), `tools.py` (the 12 tools), `providers.py` (Claude Code / Codex CLI, account switch `FAC_AGENT_USER`), `mcp_server.py` (fac-mcp stdio adapter); routes in `api/agent.py`. Read `docs/AI_AGENT_BOARDING.md` first. Never give a tool a target argument or expose the candidate config.
 - `backend/fac/doctor.py` – `run.sh --doctor`.
 - `docs/dev-notes/{security-engines,network-engines,ui,edu,qa}.md` – detailed design/verification notes per area (read before changing that area).
 - `backend/fac/engine/system.py` – live readers; parsers are pure `parse_*` functions with unit tests.
