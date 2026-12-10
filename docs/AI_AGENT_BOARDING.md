@@ -98,7 +98,11 @@ Lab의 외부 호스트가 무해한 진단 요청(SQL 삽입 문자열이 든 H
 .venv/bin/python -m pytest tests/backend/test_agent.py -q      # 논리, 권한, HTTPS 어댑터 (가짜 CLI)
 tests/agent/run_rootless.sh tests/backend/test_agent.py -q     # + 실제 Lab, sudo 불필요
 .venv/bin/python tests/agent/rootless_lab.py <빈 폴더> [포트]   # 실제 제공자로 직접 사용, sudo 불필요
-sudo tests/agent/verify_root.sh [계정] [claude|codex]          # 설치된 형태: root + HTTPS + 계정 전환
+sudo tests/agent/verify_root.sh [계정] [claude|codex]          # 설치된 형태: root + HTTPS + 계정 전환 (임시 인스턴스)
+sudo tests/agent/install_dev.sh [계정]                         # /opt/fac에 반영하고 화면까지 점검
+sudo tests/agent/install_dev.sh --rollback <백업>              # 이전 프로그램으로 복귀 (데이터·설정 유지)
 ```
+
+`install_dev.sh`는 프로그램·설정·데이터를 `/var/backups/`에 백업한 뒤 현재 커밋을 설치합니다. 설치에 실패하면 이전 프로그램으로 스스로 돌아갑니다. 호스트 방화벽에는 적용하지 않으며, 화면 점검은 실습 Lab에서만 합니다.
 
 `rootless_lab.py`와 `run_rootless.sh`는 비특권 네임스페이스 안에서 실행되어 호스트 방화벽에 닿지 않습니다. 가짜 CLI를 쓰는 테스트는 실제 제공자 연동의 증거가 아닙니다. 실제 연동 결과는 [VERIFICATION.md](../VERIFICATION.md)에 있습니다.

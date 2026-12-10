@@ -10,7 +10,7 @@
 | 04 | Deep Functional Audit & Remediation | 2026-12-09 | `50d9a19`, `2b42d35`, `08ab081`, `114fe70` | Completed |
 | 05 | Security Assurance & Trust Center | 2026-12-10 | `b1427b6`, `60f6432`, `a96266f`(검증 대상), `fc55ec4` | Completed |
 | 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174`, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0) | Completed |
-| 07 | AI Agent Boarding | 2026-12-10 ~ | `feature/ai-agent-boarding`: `66fed5b`부터 | Aegis 구현, 설치 환경·Scout 연동 검증 남음 |
+| 07 | AI Agent Boarding | 2026-12-10 ~ | `feature/ai-agent-boarding`: `66fed5b`부터 | 구현·root 임시 인스턴스 검증 완료, `/opt/fac` 배포 대기 |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
@@ -28,6 +28,10 @@
 - CLI 내장 도구는 옵션만 믿지 않고 측정했습니다. Claude는 시작 이벤트의 도구 목록, Codex는 모델 서버로 보내는 요청 내용을 확인했습니다.
 - sudo 없이 실제 Lab을 쓰기 위해 비특권 네임스페이스 실행기(`tests/agent/rootless_lab.py`)를 만들었습니다. 이 환경에서는 dnsmasq가 필요한 통합 테스트 등 18건이 실패하는데, v0.3.0에서도 같은 18건이 실패하므로 이번 변경의 회귀가 아닙니다.
 - 커밋별 보안 리뷰 지적을 반영했습니다: 작업 폴더 소유권 이전 순서, 공유 초안(candidate) 노출, 프로그램 파일 쓰기 권한 검사 범위(화면 파일 포함), 업그레이드 설치의 소유자·권한.
+
+- 소유자가 root 임시 인스턴스에서 두 제공자를 검증했습니다(각 8/8). `/opt/fac`에 배포한 것은 아닙니다.
+- 개발 빌드의 버전은 `0.4.0.dev0`입니다. 설치본이 v0.3.0으로 보이지 않게 하고, 보안 검증 화면이 "검증한 버전과 다름"을 표시하게 하기 위해서입니다.
+- 설치본 반영은 `tests/agent/install_dev.sh`가 백업, 설치, 비교, 실패 시 복귀까지 처리합니다.
 
 ## AI Agent Boarding 준비 (07단계 이전)
 

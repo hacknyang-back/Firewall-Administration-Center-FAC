@@ -74,7 +74,28 @@ Codex의 Mission 01은 앞서 두 번 통과하지 못했습니다. 한 번은 �
 | `test_agent.py` + 실제 Lab | 35 통과, 0 실패 |
 | e2e 전체 | 33 통과, 0 실패, 7 skip(root·실제 Lab 필요) |
 
-확인하지 않은 것: 설치된 root 서비스에서의 계정 전환(`sudo tests/agent/verify_root.sh`), 실제 사용량 한도·로그인 만료·네트워크 장애(모의 응답만), Scout와의 연동, root 통합 테스트 전체, 새 의존성 `mcp`를 포함한 보안 재검사(09단계).
+### root 환경 검증 (2026-12-10, 저장소 소유자가 직접 실행)
+
+`sudo tests/agent/verify_root.sh guru claude`와 `... guru codex`를 커밋 `e6ffc56`의 작업 트리에서 실행한 결과입니다. 원본 출력은 보관하지 않았고, 소유자가 전달한 결과를 그대로 옮겼습니다.
+
+| 확인 | Claude Code | Codex CLI |
+| --- | --- | --- |
+| 전체 결과 | PASS, 8/8 | PASS, 8/8 |
+| 실제 계정 인증과 실제 AI 응답 | PASS | PASS |
+| HTTPS를 통한 fac-mcp 도구 호출 | PASS | PASS |
+| AI 프로세스 권한 | UID 1000, root 아님 | UID 1000, root 아님 |
+| 중지 후 프로세스·임시 폴더 | 남지 않음 | 남지 않음 |
+| Lab 기준 상태 복원 | PASS | PASS |
+
+이 검증은 `/opt`에 만든 **임시 root 소유 인스턴스**(포트 18444, 별도 Lab)에서 했습니다. 설치된 서비스 `/opt/fac`에 STEP 07 기능을 배포한 결과가 아닙니다. 같은 날 `/opt/fac`의 소유권과 쓰기 권한도 소유자가 수정했고, root가 아닌 소유자 0개, group/other 쓰기 가능 0개, 서비스 active/enabled를 확인했습니다.
+
+### 화면 조작 검증과 설치 예행연습 (2026-12-10)
+
+- `tests/agent/ui_check.py`로 AI 탑승 센터의 실제 버튼을 조작했습니다(비특권 네임스페이스의 실제 Lab, 실제 제공자). 두 제공자 모두 연결 확인, 제안 → 승인 → 확정, 사용자 모드의 제안 거부, 응답 중 AI 중지(Claude 0.18초, Codex 0.51초), 실험 중지, 기준 상태 복원을 통과했고 콘솔 오류는 없었습니다.
+- Codex의 첫 시도에서는 "탐지 전용" 지시가 Lab의 자동 대응 설정과 맞지 않는다며 AI가 제안을 보류했습니다. 지시문을 고친 뒤 통과했습니다.
+- `tests/agent/install_dev.sh`를 설치된 v0.3.0의 복사본으로 격리 환경에서 예행연습했습니다: 설치 실패 시 v0.3.0 자동 복귀, 정상 설치, 수동 복귀를 확인했습니다. 이때 느슨한 umask에서 pip 파일에 group 쓰기 권한이 생기는 결함을 찾아 `install.sh`를 고쳤습니다.
+
+확인하지 않은 것: `/opt/fac` 설치본에서의 동작(`sudo tests/agent/install_dev.sh` 실행 전), 실제 사용량 한도·로그인 만료(모의 응답만), root 통합 테스트 전체.
 
 ## 검증하지 않은 항목
 
