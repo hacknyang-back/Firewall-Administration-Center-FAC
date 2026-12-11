@@ -4,13 +4,14 @@
  "commit_date": "2026-12-10T23:39:05+09:00",
  "assessed_at": "2026-12-10T23:44:15+09:00",
  "date": "2026-12-10",
- "version": "0.4.0.dev0",
+ "version": "0.4.0-local.1",
  "dirty": false,
  "verified_version": "0.4.0.dev0",
  "release_changes": [
-  "backend/fac/agent/mcp_server.py",
+  "backend/fac/__init__.py",
   "backend/fac/agent/providers.py",
   "backend/fac/agent/session.py",
+  "backend/fac/agent/tools.py",
   "backend/fac/engine/suricata.py",
   "frontend/js/pages/boarding.js",
   "install.sh"

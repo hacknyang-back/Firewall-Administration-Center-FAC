@@ -1,12 +1,12 @@
 {
  "valid_days": 90,
  "scope": {
-  "ko": "검증 대상은 개발 브랜치의 HackNyang FAC 소스 커밋 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce(버전 0.4.0.dev0)입니다. v0.3.0 릴리스 이후 추가된 AI 탑승(AI Agent Boarding)과 그로 인해 바뀐 부분을 포함합니다. 정적·의존성·비밀정보·악성코드 검사는 이 커밋 전체를, 동적 검사(OWASP ZAP)와 네트워크·행위 관찰은 루프백만 있는 격리 네임스페이스의 FAC 서버를 대상으로 새로 실행했습니다. AI 검사는 비특권 네임스페이스 안의 실제 Practice Lab(nftables, Suricata)에서 실제 Claude Code 2.1.340, Codex CLI 0.174.0로 했습니다. 실제 호스트 방화벽, 관리망, 다른 시스템은 검사하거나 변경하지 않았습니다. 날짜가 2026-12-09인 항목은 이전 단계의 결과이며 이번에 다시 실행하지 않았습니다.",
-  "en": "The subject is HackNyang FAC source commit 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce (version 0.4.0.dev0) on the development branch. It includes AI Agent Boarding, added after release v0.3.0, and what changed with it. Static, dependency, secret and malware checks cover the whole commit; DAST (OWASP ZAP) and network/behaviour observation were run again on a FAC server in an isolated namespace with loopback only. The AI checks used the real Practice Lab (nftables, Suricata) in an unprivileged namespace with the real Claude Code 2.1.340 and Codex CLI 0.174.0. The real host firewall, the management network and other systems were neither tested nor changed. Entries dated 2026-12-09 are results of an earlier stage and were not run again."
+  "ko": "검증 대상은 개발 브랜치의 HackNyang FAC 소스 커밋 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce(버전 0.4.0-local.1)입니다. v0.3.0 릴리스 이후 추가된 AI 탑승(AI Agent Boarding)과 그로 인해 바뀐 부분을 포함합니다. 정적·의존성·비밀정보·악성코드 검사는 이 커밋 전체를, 동적 검사(OWASP ZAP)와 네트워크·행위 관찰은 루프백만 있는 격리 네임스페이스의 FAC 서버를 대상으로 새로 실행했습니다. AI 검사는 비특권 네임스페이스 안의 실제 Practice Lab(nftables, Suricata)에서 실제 Claude Code 2.1.340, Codex CLI 0.174.0로 했습니다. 실제 호스트 방화벽, 관리망, 다른 시스템은 검사하거나 변경하지 않았습니다. 날짜가 2026-12-09인 항목은 이전 단계의 결과이며 이번에 다시 실행하지 않았습니다.",
+  "en": "The subject is HackNyang FAC source commit 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce (version 0.4.0-local.1) on the development branch. It includes AI Agent Boarding, added after release v0.3.0, and what changed with it. Static, dependency, secret and malware checks cover the whole commit; DAST (OWASP ZAP) and network/behaviour observation were run again on a FAC server in an isolated namespace with loopback only. The AI checks used the real Practice Lab (nftables, Suricata) in an unprivileged namespace with the real Claude Code 2.1.340 and Codex CLI 0.174.0. The real host firewall, the management network and other systems were neither tested nor changed. Entries dated 2026-12-09 are results of an earlier stage and were not run again."
  },
  "deployment": {
-  "ko": "설치된 서비스는 커밋 da239b1(검증 커밋과 제품 코드가 같음)에 폴더 읽기 권한만 고친 상태입니다. 2026-12-11 점검에서 AI 탑승의 관측과 제안은 동작했지만 승인한 변경의 적용이 끝나기 전에 시간 초과로 실패했습니다(SA-25). 커밋 7019040과 a7c98ee가 두 문제를 고치며 backend/fac/agent/mcp_server.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh를 바꿨고, 바뀐 부분은 해당 테스트와 격리된 Lab의 실제 제공자 실행으로 확인했습니다. 고친 코드는 아직 설치하지 않았고 전체 스캔도 다시 하지 않았습니다.",
-  "en": "The installed service is commit da239b1 (same product code as the verified commit) with only the folder read permission corrected. In the check of 2026-12-11 observing and proposing worked there, but the approved change did not finish before the time limit (SA-25). Commits 7019040 and a7c98ee fix both problems and change backend/fac/agent/mcp_server.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh; these changes were checked with their own tests and real provider runs in an isolated Lab. The corrected code is not installed yet, and the full scans were not repeated."
+  "ko": "설치된 서비스는 커밋 b24628e입니다. 2026-12-11 점검에서 AI 탑승의 승인 카드가 시간 안에 나타나지 않았습니다(SA-25). 커밋 b9c6d66이 이 문제와 백업 뒤 자동 검토의 지적 3건(SA-26~SA-28)을 고쳤습니다. 검증 커밋 이후 바뀐 제품 파일은 backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh이며, 해당 테스트와 격리된 Lab의 실제 제공자 실행으로 확인했습니다. 전체 스캔은 다시 하지 않았습니다.",
+  "en": "The installed service is commit b24628e. In the check of 2026-12-11 the approval card of AI Boarding did not appear in time (SA-25). Commit b9c6d66 fixes this and the three findings of the review after the backup (SA-26 to SA-28). Product files changed since the verified commit: backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh. They were checked with their own tests and real provider runs in an isolated Lab. The full scans were not repeated."
  },
  "checks": [
   {
@@ -1019,22 +1019,88 @@
    "severity": "Low",
    "state": "fixed",
    "type": {
-    "ko": "큰 규칙 집합에서 제안 시간 초과",
-    "en": "Proposal times out with a large rule set"
+    "ko": "큰 규칙 집합에서 제안이 멈춤",
+    "en": "Proposal hangs with a large rule set"
    },
    "risk": {
-    "ko": "규칙 검증이 약 160초 걸리는데 어댑터는 100초만 기다려, AI가 같은 제안을 다시 보내고 검증이 겹쳐 실행됐습니다. 가용성 문제이며 승인 없이 바뀐 것은 없습니다.",
-    "en": "Validating the rules takes about 160 s but the adapter waited 100 s, so the AI sent the proposal again and two validations overlapped. An availability problem; nothing changed without approval."
+    "ko": "규칙 검증이 약 160초 걸리는 동안 AI의 도구 호출이 응답하지 않아, AI가 결과를 모른 채 답을 마쳤습니다. 제한 시간만 늘린 첫 수정(a7c98ee)은 충분하지 않았습니다. 가용성 문제이며 승인 없이 바뀐 것은 없습니다.",
+    "en": "The AI's tool call did not answer during the rule validation of about 160 s, so the AI finished without knowing the result. The first fix (a7c98ee), longer limits only, was not enough. An availability problem; nothing changed without approval."
    },
    "retest": {
-    "ko": "새 테스트 3개와, 같은 규칙 집합을 쓴 두 제공자의 실제 실행 통과.",
-    "en": "3 new tests and real runs of both providers with such a rule set pass."
+    "ko": "새 테스트 4개와, 같은 규칙 집합을 쓴 두 제공자의 실제 실행 통과. Codex는 검증이 오래 걸리는 경우를 따로 확인.",
+    "en": "4 new tests and real runs of both providers with such a rule set pass. For Codex the slow validation was also checked on its own."
    },
    "residual": {
     "ko": "설치본에서의 재확인 대기(A3). 규칙 검증의 제한 시간은 180초라 더 느린 장비에서는 부족할 수 있습니다.",
     "en": "Retest on the install pending (A3). The rule test is limited to 180 s, which may be short on a slower machine."
    },
-   "fixed_in": "a7c98ee"
+   "fixed_in": "b9c6d66"
+  },
+  {
+   "id": "SA-26",
+   "severity": "Medium",
+   "state": "fixed",
+   "type": {
+    "ko": "AI 작업 폴더의 권한 경계",
+    "en": "Privilege boundary of the AI work folder"
+   },
+   "risk": {
+    "ko": "FAC가 권한을 낮추기 전에 AI 계정 소유 폴더로 이동했습니다. 그 계정이 이미 장악된 경우에만 의미가 있습니다.",
+    "en": "FAC entered a folder owned by the AI account before dropping its privileges. Relevant only if that account is already compromised."
+   },
+   "retest": {
+    "ko": "재발 방지 테스트 통과.",
+    "en": "Its regression test passes."
+   },
+   "residual": {
+    "ko": "없음. 폴더 이동은 권한을 낮춘 뒤에 합니다.",
+    "en": "None. The folder is entered after the privileges are dropped."
+   },
+   "fixed_in": "b9c6d66"
+  },
+  {
+   "id": "SA-27",
+   "severity": "Low",
+   "state": "fixed",
+   "type": {
+    "ko": "승인과 적용 사이의 설정 변경",
+    "en": "Configuration change between approval and apply"
+   },
+   "risk": {
+    "ko": "그 사이 다른 관리자가 바꾼 Lab 설정을 덮을 수 있었습니다. 호스트 방화벽은 해당하지 않습니다.",
+    "en": "A Lab change made by another administrator in between could be overwritten. The host firewall was not affected."
+   },
+   "retest": {
+    "ko": "재발 방지 테스트 통과.",
+    "en": "Its regression test passes."
+   },
+   "residual": {
+    "ko": "없음. 적용 잠금 안에서 다시 비교하고 다르면 적용하지 않습니다.",
+    "en": "None. It is compared again under the apply lock and refused if different."
+   },
+   "fixed_in": "b9c6d66"
+  },
+  {
+   "id": "SA-28",
+   "severity": "Low",
+   "state": "fixed",
+   "type": {
+    "ko": "AI 차단 제안과 차단 제외 목록",
+    "en": "AI block proposals and the never-block list"
+   },
+   "risk": {
+    "ko": "AI의 차단 제안이 차단 제외 목록을 확인하지 않았습니다. 관리자 승인은 필요했습니다.",
+    "en": "Block proposals of the AI did not check the never-block list. An administrator still had to approve."
+   },
+   "retest": {
+    "ko": "재발 방지 테스트 통과.",
+    "en": "Its regression test passes."
+   },
+   "residual": {
+    "ko": "없음. 제안할 때와 실행 직전에 모두 확인합니다.",
+    "en": "None. Checked when proposed and again right before it runs."
+   },
+   "fixed_in": "b9c6d66"
   },
   {
    "id": "SA-10",
@@ -1348,12 +1414,12 @@
     }
    ],
    "found": {
-    "ko": "2026-12-11 설치본 점검에서 두 문제가 차례로 나왔습니다. AI 계정이 FAC 폴더를 읽지 못해 어댑터가 시작되지 않았고(SA-24), 권한을 고친 뒤에는 큰 규칙 집합의 검증이 어댑터의 제한 시간보다 오래 걸렸습니다(SA-25). 두 번째 점검에서 Claude의 실제 도구 호출, 제안, 승인 전 변경 없음, 호스트 방화벽·네트워크·설정·데이터 유지는 통과했습니다.",
-    "en": "The checks of the install on 2026-12-11 showed two problems, one after the other. The AI account could not read the FAC folder, so the adapter did not start (SA-24). With the permission corrected, validating a large rule set took longer than the adapter waited (SA-25). In the second check Claude's real tool calls, its proposal, no change before approval, and an unchanged host firewall, network, settings and data passed."
+    "ko": "2026-12-11 설치본 점검 세 번에서 차례로 나온 문제: AI 계정이 FAC 폴더를 읽지 못함(SA-24), 큰 규칙 집합의 검증 동안 AI의 도구 호출이 멈춤(SA-25). 도구 호출, 승인 전 변경 없음, 호스트 방화벽·네트워크·설정·데이터 유지는 통과했습니다.",
+    "en": "Three checks of the install on 2026-12-11 showed, one after the other: the AI account could not read the FAC folder (SA-24), and the AI's tool call hung while a large rule set was validated (SA-25). Tool calls, no change before approval, and an unchanged host firewall, network, settings and data passed."
    },
    "fix": {
-    "ko": "설치 프로그램과 제한 시간을 고쳤고, 같은 규칙 집합(53,624개)을 넣은 격리된 Lab에서 두 제공자의 전체 흐름이 통과했습니다.",
-    "en": "The installer and the time limits are fixed. In an isolated Lab with a rule set of the same kind (53,624 rules) the whole flow passed for both providers."
+    "ko": "검증을 AI의 도구 호출과 분리했습니다. 설치본과 같은 조건(규칙 53,624개, FAC 하나에서 두 제공자 연속 실행, 이전 세션 있음)의 격리된 Lab에서 두 제공자의 전체 흐름이 통과했습니다.",
+    "en": "Validation is separated from the AI's tool call. In an isolated Lab under the conditions of the install (53,624 rules, both providers one after the other on one FAC, an older session present) the whole flow passed for both providers."
    }
   },
   {
@@ -1719,7 +1785,7 @@
  ],
  "schema": 1,
  "product": "HackNyang FAC",
- "version": "0.4.0.dev0",
+ "version": "0.4.0-local.1",
  "commit": "20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce",
  "commit_date": "2026-12-10T23:39:05+09:00",
  "assessed_at": "2026-12-10T23:44:15+09:00",

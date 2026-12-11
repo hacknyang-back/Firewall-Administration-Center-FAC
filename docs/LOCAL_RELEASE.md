@@ -25,7 +25,7 @@ AI 탑승을 포함한 FAC Aegis를 개인 연구와 교육 준비용으로 보�
 | ET Open 규칙을 넣은 격리된 Lab, 두 제공자 화면 흐름 | `a7c98ee` | 통과 |
 | AI 탑승·IPS 테스트 (격리된 실제 Lab) | `a7c98ee` + 테스트 수정 | 92개 통과 |
 
-설치본과 체크포인트에서 다른 제품 파일: `install.sh`, `backend/fac/agent/{mcp_server,providers,session}.py`, `backend/fac/engine/suricata.py`, `frontend/js/pages/boarding.js`. 나머지 차이는 문서, 테스트, 보안 검증 기록입니다.
+위 표는 `v0.4.0-checkpoint.1` 시점입니다. 그 뒤 설치본 점검에서 나온 문제와 보안 검토 지적 3건을 `b9c6d66`에서 고쳤고(버전 `0.4.0-local.1`), 설치본 확인이 남아 있습니다. 과정은 [VERIFICATION.md](../VERIFICATION.md)에 있습니다.
 
 ## 로컬 릴리스로 올리는 방법
 
