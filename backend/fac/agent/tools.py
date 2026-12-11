@@ -205,23 +205,33 @@ def config_hash(cfg: FacConfig | None) -> str | None:
     return hashlib.sha256(json.dumps(cfg.model_dump(), sort_keys=True).encode()).hexdigest()[:16] if cfg else None
 
 
+def change(a: _Proposal) -> dict:
+    return a.model_dump(exclude={"reason", "evidence", "expected_impact"}, exclude_none=True)
+
+
+def _blockable(c: Ctx, address: str) -> str:
+    """The address, if the rules of the automatic response (ids.decide_block) allow blocking it."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        raise ToolError("ip must be one address")
+    cfg = lab_config(c)
+    mon = ids.get_monitor(c.data_dir, LAB, cfg_provider=lambda: lab_config(c))
+    if ids._in(str(ip), [*cfg.ips.active_response.never_block, *mon._protected(cfg)]) \
+            or ip.is_loopback or ip.is_multicast or ip.is_unspecified or ip.is_link_local:
+        raise ToolError(f"{ip} is a protected address (firewall, gateway, administrator or never-block list) and cannot be blocked")
+    return str(ip)
+
+
 def review(c: Ctx, name: str, a: _Proposal) -> dict:
     """Check a proposal before the administrator sees it. Nothing is changed."""
     if c.store.running(LAB) is None:
         raise ToolError("the Lab has no confirmed configuration, so there is nothing to return to; observation only")
     if c.am.pending:
         raise ToolError("another change is waiting for confirmation; propose after it is confirmed or rolled back")
-    body = a.model_dump(exclude={"reason", "evidence", "expected_impact"}, exclude_none=True)
+    body = change(a)
     if isinstance(a, BlockAddress):
-        try:
-            ip = ipaddress.ip_address(a.ip)
-        except ValueError:
-            raise ToolError("ip must be one address")
-        cfg = lab_config(c)
-        mon = ids.get_monitor(c.data_dir, LAB, cfg_provider=lambda: lab_config(c))
-        if str(ip) in mon._protected(cfg) or ip.is_loopback or ip.is_multicast or ip.is_unspecified:
-            raise ToolError(f"{ip} is a protected address (firewall, gateway or administrator) and cannot be blocked")
-        return {"change": body | {"ip": str(ip)}, "rollback": "unblock", "validation": None}
+        return {"change": body | {"ip": _blockable(c, a.ip)}, "rollback": "unblock", "validation": None}
     cfg = _new_config(c, a)
     v = c.am.validate(cfg, LAB)
     if not v["ok"]:
@@ -230,15 +240,19 @@ def review(c: Ctx, name: str, a: _Proposal) -> dict:
                                                                         "warnings": v["warnings"][:5]}}
 
 
-def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: int) -> dict:
-    """Run an approved proposal on the Lab."""
+def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: int, base: str | None) -> dict:
+    """Run an approved proposal on the Lab. ``base``: hash of the configuration it was made for."""
     a = TOOLS[name].args.model_validate(args)
     if isinstance(a, BlockAddress):
+        _blockable(c, a.ip)  # again: the never-block list may have changed since the proposal
         r = ids.BlockManager(c.data_dir).add(LAB, a.ip, reason=message, source=ACTOR, timeout=a.minutes * 60, user=actor)
         if not r["ok"]:
             ids.BlockManager(c.data_dir).remove(LAB, a.ip, user=actor)
         return {"ok": r["ok"], "error": r["error"], "response": {"set": r["entry"]["set"], "expires_min": a.minutes}}
-    r = c.am.apply_config(_new_config(c, a), actor, message, LAB, timeout)
+    with c.am.lock:  # nobody else can apply between this comparison and our apply
+        if config_hash(lab_config(c)) != base:
+            return {"ok": False, "error": "the Lab configuration changed after the approval; nothing was applied", "response": None}
+        r = c.am.apply_config(_new_config(c, a), actor, message, LAB, timeout)
     return {"ok": r["ok"], "error": r.get("error"),
             "response": {"state": r.get("state"), "duration_ms": r.get("duration_ms"),
                          "engines": [{"engine": s["engine"], "ok": s.get("ok")} for s in r.get("steps", [])]}}

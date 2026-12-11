@@ -4,7 +4,7 @@
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.4.0.dev0-D7263D" alt="v0.4.0.dev0">
+    <img src="https://img.shields.io/badge/version-v0.4.0--local.1-D7263D" alt="v0.4.0-local.1">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">

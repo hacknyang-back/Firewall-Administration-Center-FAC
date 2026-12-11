@@ -16,7 +16,7 @@ registerStrings('ko', {
   'ab.userWatch': '사용자가 조작권을 가졌습니다. AI 세션은 관측만 할 수 있습니다.',
   'ab.provider': 'Provider', 'ab.connection': '연결', 'ab.activity': '활동', 'ab.time': '세션 시간', 'ab.calls': '도구 호출',
   'ab.conn.disconnected': '연결 안 됨', 'ab.conn.connecting': '연결 중', 'ab.conn.connected': '연결됨', 'ab.conn.error': '오류',
-  'ab.act.idle': '지시 대기', 'ab.act.observing': '관측 중', 'ab.act.proposing': '제안 작성 중', 'ab.act.awaiting_approval': '승인 대기', 'ab.act.executing': '실행 중', 'ab.act.verifying': '검증 중', 'ab.act.stopped': '중지됨',
+  'ab.act.idle': '지시 대기', 'ab.act.observing': '관측 중', 'ab.act.proposing': '제안 작성 중', 'ab.act.validating': '제안 검증 중', 'ab.act.awaiting_approval': '승인 대기', 'ab.act.executing': '실행 중', 'ab.act.verifying': '검증 중', 'ab.act.stopped': '중지됨',
   'ab.newTitle': '새 AI 세션', 'ab.check': '연결 확인', 'ab.notChecked': '아직 확인하지 않음',
   'ab.auth.subscription': '개인 구독 로그인', 'ab.auth.api_key': 'API 키 로그인', 'ab.auth.other': '로그인됨', 'ab.notReady': '사용할 수 없음',
   'ab.expName': '실험 이름', 'ab.objective': '목표', 'ab.objectiveHint': 'AI에게 맡길 일을 적습니다. 예: Lab의 이상 징후를 찾고 필요한 방어를 제안해.',
@@ -41,7 +41,7 @@ registerStrings('ko', {
   'ab.proposal': '제안', 'ab.proposals': '제안과 결정', 'ab.noProposal': '아직 제안이 없습니다.', 'ab.why': '판단 요약', 'ab.evidence': '관측 근거', 'ab.impact': '예상 영향', 'ab.change': '요청한 변경',
   'ab.approve': '승인하고 실행', 'ab.reject': '거부', 'ab.confirm': '변경 확정', 'ab.rollback': '되돌리기',
   'ab.pre': '사전 검사 통과, 규칙 {n}개', 'ab.autoBack': '확정하지 않으면 {n}초 뒤 자동으로 되돌립니다.', 'ab.until': '{t}에 자동 해제',
-  'ab.ps.pending': '승인 대기', 'ab.ps.executing': '실행 중', 'ab.ps.applied': '적용됨, 확정 대기', 'ab.ps.active': '차단 중', 'ab.ps.confirmed': '확정됨', 'ab.ps.rolled_back': '되돌림', 'ab.ps.rollback_failed': '되돌리기 실패', 'ab.ps.rejected': '거부됨', 'ab.ps.cancelled': '취소됨', 'ab.ps.failed': '실행 실패', 'ab.ps.expired': '만료됨', 'ab.ps.stale': '설정이 바뀌어 무효',
+  'ab.ps.validating': 'FAC가 검증 중', 'ab.ps.invalid': '검증 실패', 'ab.ps.pending': '승인 대기', 'ab.ps.executing': '실행 중', 'ab.ps.applied': '적용됨, 확정 대기', 'ab.ps.active': '차단 중', 'ab.ps.confirmed': '확정됨', 'ab.ps.rolled_back': '되돌림', 'ab.ps.rollback_failed': '되돌리기 실패', 'ab.ps.rejected': '거부됨', 'ab.ps.cancelled': '취소됨', 'ab.ps.failed': '실행 실패', 'ab.ps.expired': '만료됨', 'ab.ps.stale': '설정이 바뀌어 무효',
   'ab.k.propose_add_policy': '방화벽 정책 추가', 'ab.k.propose_update_policy': '기존 정책 변경', 'ab.k.propose_ids': 'IDS 전환', 'ab.k.propose_block_address': '주소 임시 차단',
   'ab.k.get_overview': 'Lab 전체 상태', 'ab.k.get_interfaces': '인터페이스와 경로', 'ab.k.get_policies': '방화벽 정책', 'ab.k.get_sessions': '세션', 'ab.k.get_ids_alerts': 'IDS 경보', 'ab.k.get_network_events': '네트워크 이벤트', 'ab.k.get_blocks': '차단 목록', 'ab.k.check_availability': '정상 서비스 측정',
   'ab.actor.agent': 'AI', 'ab.actor.human': '관리자', 'ab.actor.system': 'FAC',
@@ -62,7 +62,7 @@ registerStrings('ko', {
   'ab.err.agent_user_owns_product': 'AI 계정이 FAC 프로그램 파일을 수정할 수 있습니다. 설치 폴더의 소유자를 root로 바꾸세요.', 'ab.err.not_installed': 'CLI가 설치되어 있지 않습니다.', 'ab.err.auth': 'CLI 로그인이 필요하거나 만료되었습니다. 서버에서 다시 로그인하세요.',
   'ab.err.usage_limit': 'Provider 사용 한도에 도달했습니다. 한도가 풀린 뒤 다시 지시하세요.', 'ab.err.network': 'Provider에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 지시하세요.', 'ab.err.timeout': '제한 시간 안에 응답이 끝나지 않았습니다. 다시 지시할 수 있습니다.', 'ab.err.overloaded': 'Provider가 혼잡합니다. 잠시 뒤 다시 지시하세요.',
   'ab.err.provider_error': 'Provider CLI가 오류를 반환했습니다.', 'ab.err.mcp': 'AI 계정이 fac-mcp 어댑터를 시작하지 못했습니다. 설치 폴더를 읽을 수 있는지 확인하세요.', 'ab.err.lab_down': '먼저 실습 Lab을 만드세요. AI 세션은 Lab에서만 동작합니다.', 'ab.err.login_disabled': 'AI 모드는 FAC 로그인이 켜져 있어야 합니다(FAC_AUTH=on).', 'ab.err.experiment_open': '이전 실험을 먼저 중지하세요.', 'ab.err.session_exists': '이미 AI 세션이 실행 중입니다.', 'ab.err.ids_not_running': 'Lab의 침입 탐지가 꺼져 있습니다. IDS를 켜거나 AI에게 켜도록 제안하게 하세요.', 'ab.err.internal': 'FAC 내부 오류가 발생했습니다.', 'ab.err.round_open': '현재 라운드가 아직 끝나지 않았습니다.',
-  'ab.n.experiment_stopped': '실험을 중지하며 되돌림', 'ab.n.baseline_restored': '기준 상태로 복원하며 되돌림', 'ab.n.user_control': '사용자가 조작권을 되찾음', 'ab.n.regression': '정상 서비스가 끊겨 FAC가 자동으로 되돌림', 'ab.n.stale': '제안 뒤에 Lab 설정이 바뀜',
+  'ab.validating': '규칙이 많으면 몇 분 걸립니다. 검증이 끝나면 승인 버튼이 나타납니다.', 'ab.n.experiment_stopped': '실험을 중지하며 되돌림', 'ab.n.baseline_restored': '기준 상태로 복원하며 되돌림', 'ab.n.user_control': '사용자가 조작권을 되찾음', 'ab.n.regression': '정상 서비스가 끊겨 FAC가 자동으로 되돌림', 'ab.n.stale': '제안 뒤에 Lab 설정이 바뀜',
 });
 registerStrings('en', {
   'ab.desc': 'An AI observes the Practice Lab firewall and proposes defences. Changes run only after an administrator approves them, and the host firewall is out of its reach.',
@@ -71,7 +71,7 @@ registerStrings('en', {
   'ab.userWatch': 'You have control. The AI session can only observe.',
   'ab.provider': 'Provider', 'ab.connection': 'Connection', 'ab.activity': 'Activity', 'ab.time': 'Session time', 'ab.calls': 'Tool calls',
   'ab.conn.disconnected': 'Disconnected', 'ab.conn.connecting': 'Connecting', 'ab.conn.connected': 'Connected', 'ab.conn.error': 'Error',
-  'ab.act.idle': 'Waiting for you', 'ab.act.observing': 'Observing', 'ab.act.proposing': 'Proposing', 'ab.act.awaiting_approval': 'Awaiting approval', 'ab.act.executing': 'Executing', 'ab.act.verifying': 'Verifying', 'ab.act.stopped': 'Stopped',
+  'ab.act.idle': 'Waiting for you', 'ab.act.observing': 'Observing', 'ab.act.proposing': 'Proposing', 'ab.act.validating': 'Validating the proposal', 'ab.act.awaiting_approval': 'Awaiting approval', 'ab.act.executing': 'Executing', 'ab.act.verifying': 'Verifying', 'ab.act.stopped': 'Stopped',
   'ab.newTitle': 'New AI session', 'ab.check': 'Check connection', 'ab.notChecked': 'Not checked yet',
   'ab.auth.subscription': 'Personal subscription login', 'ab.auth.api_key': 'API key login', 'ab.auth.other': 'Logged in', 'ab.notReady': 'Not available',
   'ab.expName': 'Experiment name', 'ab.objective': 'Objective', 'ab.objectiveHint': 'What the AI should do, for example: look for anything unusual in the Lab and propose a defence if one is needed.',
@@ -96,7 +96,7 @@ registerStrings('en', {
   'ab.proposal': 'Proposal', 'ab.proposals': 'Proposals and decisions', 'ab.noProposal': 'No proposals yet.', 'ab.why': 'Decision summary', 'ab.evidence': 'Observed evidence', 'ab.impact': 'Expected impact', 'ab.change': 'Requested change',
   'ab.approve': 'Approve and run', 'ab.reject': 'Reject', 'ab.confirm': 'Confirm change', 'ab.rollback': 'Roll back',
   'ab.pre': 'Pre-check passed, {n} rules', 'ab.autoBack': 'Rolls back automatically in {n} s unless you confirm.', 'ab.until': 'Expires at {t}',
-  'ab.ps.pending': 'Awaiting approval', 'ab.ps.executing': 'Executing', 'ab.ps.applied': 'Applied, not confirmed', 'ab.ps.active': 'Blocking', 'ab.ps.confirmed': 'Confirmed', 'ab.ps.rolled_back': 'Rolled back', 'ab.ps.rollback_failed': 'Rollback failed', 'ab.ps.rejected': 'Rejected', 'ab.ps.cancelled': 'Cancelled', 'ab.ps.failed': 'Failed', 'ab.ps.expired': 'Expired', 'ab.ps.stale': 'Void: configuration changed',
+  'ab.ps.validating': 'FAC is validating', 'ab.ps.invalid': 'Validation failed', 'ab.ps.pending': 'Awaiting approval', 'ab.ps.executing': 'Executing', 'ab.ps.applied': 'Applied, not confirmed', 'ab.ps.active': 'Blocking', 'ab.ps.confirmed': 'Confirmed', 'ab.ps.rolled_back': 'Rolled back', 'ab.ps.rollback_failed': 'Rollback failed', 'ab.ps.rejected': 'Rejected', 'ab.ps.cancelled': 'Cancelled', 'ab.ps.failed': 'Failed', 'ab.ps.expired': 'Expired', 'ab.ps.stale': 'Void: configuration changed',
   'ab.k.propose_add_policy': 'Add a firewall policy', 'ab.k.propose_update_policy': 'Change an existing policy', 'ab.k.propose_ids': 'Switch IDS', 'ab.k.propose_block_address': 'Block an address temporarily',
   'ab.k.get_overview': 'Lab overview', 'ab.k.get_interfaces': 'Interfaces and routes', 'ab.k.get_policies': 'Firewall policies', 'ab.k.get_sessions': 'Sessions', 'ab.k.get_ids_alerts': 'IDS alerts', 'ab.k.get_network_events': 'Network events', 'ab.k.get_blocks': 'Blocks', 'ab.k.check_availability': 'Measure normal services',
   'ab.actor.agent': 'AI', 'ab.actor.human': 'Admin', 'ab.actor.system': 'FAC',
@@ -117,12 +117,12 @@ registerStrings('en', {
   'ab.err.agent_user_owns_product': 'The AI account can modify the FAC program files. Make root the owner of the installation folder.', 'ab.err.not_installed': 'The CLI is not installed.', 'ab.err.auth': 'The CLI is not logged in or its login has expired. Log in again on the server.',
   'ab.err.usage_limit': 'The provider usage limit is reached. Send the instruction again after it resets.', 'ab.err.network': 'The provider could not be reached. Check the network, then send the instruction again.', 'ab.err.timeout': 'The answer did not finish in time. You can send the instruction again.', 'ab.err.overloaded': 'The provider is busy. Try again shortly.',
   'ab.err.provider_error': 'The provider CLI returned an error.', 'ab.err.mcp': 'The AI account could not start the fac-mcp adapter. Check that it can read the installation folder.', 'ab.err.lab_down': 'Create the Practice Lab first. AI sessions only work on the Lab.', 'ab.err.login_disabled': 'AI mode needs FAC login to be on (FAC_AUTH=on).', 'ab.err.experiment_open': 'Stop the previous experiment first.', 'ab.err.session_exists': 'An AI session is already running.', 'ab.err.ids_not_running': 'Intrusion detection is off in the Lab. Turn it on, or ask the AI to propose it.', 'ab.err.internal': 'An internal FAC error occurred.', 'ab.err.round_open': 'The current round is not finished.',
-  'ab.n.experiment_stopped': 'Undone when the experiment was stopped', 'ab.n.baseline_restored': 'Undone when the baseline was restored', 'ab.n.user_control': 'You took control back', 'ab.n.regression': 'FAC rolled it back because a normal service stopped', 'ab.n.stale': 'The Lab configuration changed after the proposal',
+  'ab.validating': 'This takes a few minutes with many rules. The approve button appears when it is done.', 'ab.n.experiment_stopped': 'Undone when the experiment was stopped', 'ab.n.baseline_restored': 'Undone when the baseline was restored', 'ab.n.user_control': 'You took control back', 'ab.n.regression': 'FAC rolled it back because a normal service stopped', 'ab.n.stale': 'The Lab configuration changed after the proposal',
 });
 
 const CONN = { connected: 'ok', connecting: 'info', error: 'bad', disconnected: null };
-const ACT = { observing: 'info', proposing: 'info', awaiting_approval: 'warn', executing: 'warn', verifying: 'info' };
-const PSTATE = { pending: 'warn', executing: 'warn', applied: 'warn', active: 'ok', confirmed: 'ok', failed: 'bad', rollback_failed: 'bad' };
+const ACT = { observing: 'info', proposing: 'info', validating: 'info', awaiting_approval: 'warn', executing: 'warn', verifying: 'info' };
+const PSTATE = { validating: 'info', invalid: 'bad', pending: 'warn', executing: 'warn', applied: 'warn', active: 'ok', confirmed: 'ok', failed: 'bad', rollback_failed: 'bad' };
 
 const has = (k) => t(k) !== k;
 const errText = (e) => { const k = 'ab.err.' + (e?.code || ''); return has(k) ? t(k) : (e?.message || ''); };
@@ -206,6 +206,7 @@ function proposalCard(p, s, now, refresh) {
       h('dt', t('ab.why')), h('dd', p.reason),
       h('dt', t('ab.evidence')), h('dd', h('ul', p.evidence.map((x) => h('li', x)))),
       h('dt', t('ab.impact')), h('dd', p.expected_impact)),
+    p.state === 'validating' ? h('p.faint', t('ab.validating')) : null,
     p.validation ? h('p.faint', t('ab.pre', { n: p.validation.rules })) : null,
     p.availability ? h('p', svcChips(p.availability.services)) : null,
     p.response?.error ? h('p.ab-err', p.response.error) : null,

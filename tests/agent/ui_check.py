@@ -86,16 +86,25 @@ def provider_flow(pg, api, who):
     pg.locator(".ab-form textarea").fill("get_overview로 Lab 상태를 확인하고, 침입 탐지(IDS)가 꺼져 있으면 "
                                          "propose_ids로 ids 모드를 켜는 제안을 하나만 제출해. 자동 대응 설정은 지금 그대로 두면 돼.")
     pg.check("#ab-consent")
+    old = (sess() or {}).get("id")  # the last session stays visible, also one of the same name from an earlier check
     pg.click(".ab-start .btn.primary")
-    until(lambda: (sess() or {}).get("experiment") == f"화면 점검 {who}", 60, "session started")
+    until(lambda: (sess() or {}).get("id") != old, 60, "session started")
+    seen_validating = []
+
     def answered():
         s = sess()
         if s["error"]:  # waiting for a proposal would only hide the reason
             raise RuntimeError(f"FAC reports {s['error']['code']}: {s['error']['message']}")
-        return prop() or (s["metrics"]["agent_ms"] and s["activity"] == "idle")
+        if prop() and prop()["state"] == "validating" and not seen_validating:
+            seen_validating.append(1)
+            pg.wait_for_selector(".ab-prop.validating", timeout=15000)
+            check(f"{who}: long validation is shown, nothing to approve yet", pg.locator(".ab-prop.validating footer").count() == 0)
+            shot("0-validating")
+        return waiting() or (s["metrics"]["agent_ms"] and s["activity"] == "idle")
+    waiting = lambda: prop() and prop()["state"] == "pending"  # noqa: E731  (validated by FAC)
     until(answered, SLOW, "first answer")
-    if not prop():  # the AI may decline; an administrator would answer it
-        print(f"     {who} held back its proposal; asking once more")
+    if not waiting():  # the AI may decline; an administrator would answer it
+        print(f"     {who} ended its answer without a valid proposal ({sess()['metrics']}, {prop() and prop()['state']}); asking once more")
         say("설명은 확인했어. 승인 여부는 내가 판단할 테니 ids 모드를 켜는 제안을 제출해.")
         until(lambda: sess()["activity"] != "idle", 20, "turn started")
         until(answered, SLOW, "second answer")

@@ -385,27 +385,91 @@ def test_codex_adapter_failure_is_classified():
     assert providers.classify("Failed to create session: required MCP servers failed to initialize: fac: Permission denied (os error 13)") == "mcp"
 
 
-def test_second_proposal_is_refused_while_the_first_is_validated(app, monkeypatch):  # noqa: F811
-    """With a large rule set validation takes minutes: a repeated call must not start it twice."""
+def slow_review(monkeypatch, error=None):
+    """suricata -T with a large rule set: validation goes on long after the tool has answered."""
     import threading
     go, calls = threading.Event(), []
-    monkeypatch.setattr(tools, "review", lambda c, n, a: (calls.append(n), go.wait(10), {"change": {"ip": "203.0.113.80"}, "rollback": "unblock", "validation": None})[2])
+
+    def review(c, name, a):
+        calls.append(name)
+        go.wait(10)
+        if error:
+            raise tools.ToolError(error)
+        return {"change": {"ip": "203.0.113.80"}, "rollback": "unblock", "validation": None}
+    monkeypatch.setattr(tools, "review", review)
+    monkeypatch.setattr(session, "REVIEW_WAIT", 0.1)
+    return go, calls
+
+
+def test_long_validation_does_not_hold_the_tool_call(app, monkeypatch):  # noqa: F811
+    assert session.REVIEW_WAIT < 30  # Codex goes on without the result after 30 s
+    go, calls = slow_review(monkeypatch)
     m = start(app)
-    t = threading.Thread(target=m.call, args=(m.token, "propose_block_address", BLOCK))
-    t.start()
-    until(lambda: calls)
+    r = m.call(m.token, "propose_block_address", BLOCK)["observed_data"]
+    assert "still validating" in r["state"] and m.s["proposals"][0]["state"] == "validating"
+    with pytest.raises(AgentError):
+        m.decide("admin", "p1", True)  # nothing to approve yet
     with pytest.raises(tools.ToolError, match="still being validated"):
         m.call(m.token, "propose_block_address", BLOCK)
     go.set()
-    t.join(5)
-    assert len(calls) == 1 and [p["state"] for p in m.s["proposals"]] == ["pending"] and m.reviewing is None
+    until(lambda: m.s["proposals"][0]["state"] == "pending")
+    assert len(calls) == 1 and len(m.s["proposals"]) == 1 and m.reviewing is None and m.s["activity"] == "awaiting_approval"
 
 
-def test_adapter_waits_longer_than_the_validation():
-    """rule test limit < fac-mcp < Codex' tool limit < one turn"""
-    import inspect
-    from fac.engine import suricata
-    limit = inspect.signature(suricata.test_config).parameters["timeout"].default
-    mcp = int(re.search(r"^TOOL_SEC = (\d+)", session.ADAPTER.read_text(), re.M).group(1))
-    codex = int(re.search(r"tool_timeout_sec=(\d+)", " ".join(providers.Codex.SET)).group(1))
-    assert limit < mcp < codex < session.TURN_SEC
+def test_late_validation_failure_is_told_to_the_ai(app, monkeypatch):  # noqa: F811
+    go, _ = slow_review(monkeypatch, "validation failed: bad rule")
+    m = start(app)
+    turns = m.s["metrics"]["turns"]
+    m.call(m.token, "propose_block_address", BLOCK)
+    go.set()
+    until(lambda: m.s["metrics"]["turns"] > turns)
+    assert m.s["proposals"][0]["state"] == "invalid" and "bad rule" in m.s["proposals"][0]["response"]["error"]
+
+
+def test_stop_during_validation_leaves_nothing_to_approve(app, monkeypatch):  # noqa: F811
+    go, _ = slow_review(monkeypatch)
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    m.stop_ai("admin")
+    go.set()
+    until(lambda: m.reviewing is None)
+    assert m.s["proposals"][0]["state"] == "cancelled"
+
+
+# ------------------------------------------------------------------ review of the first backup push
+
+def test_root_does_not_enter_the_folder_of_the_agent_account(app, monkeypatch):  # noqa: F811
+    seen = []
+    real = session.subprocess.Popen
+    monkeypatch.setattr(session.subprocess, "Popen", lambda argv, **k: (seen.append((argv, k.get("cwd"))), real(argv, **k))[1])
+    m = start(app)
+    argv, cwd = next(x for x in seen if "/usr/bin/env" in x[0])
+    i = argv.index("/usr/bin/env")
+    assert cwd == "/" and argv[i + 1:i + 3] == ["-C", str(m.workdir / "cwd")] and argv.index("/usr/bin/setpriv") < i
+
+
+def test_change_is_not_applied_over_a_newer_configuration(app, monkeypatch):  # noqa: F811
+    c = app.state.agent.c
+    monkeypatch.setattr(c.am, "apply_config", lambda *a, **k: pytest.fail("applied"))
+    args = {"enabled": True, "mode": "ids", "reason": "switch detection on", "evidence": ["off"], "expected_impact": "alerts"}
+    base = tools.config_hash(tools.lab_config(c))
+    newer = c.store.candidate()
+    newer.policies[0].log = not newer.policies[0].log
+    c.store.set_running(newer, "lab")
+    r = tools.execute(c, "propose_ids", args, "ai:claude", "m", 60, base)
+    assert not r["ok"] and "nothing was applied" in r["error"]
+
+
+def test_never_block_list_is_respected_at_proposal_and_approval(app, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(tools, "review", REVIEW)
+    c = app.state.agent.c
+    monkeypatch.setattr(tools.ids.BlockManager, "add", lambda *a, **k: pytest.fail("blocked"))
+    cfg = c.store.candidate()
+    cfg.ips.active_response.never_block = ["203.0.113.0/24"]
+    c.store.set_running(cfg, "lab")
+    a = tools.TOOLS["propose_block_address"].args.model_validate(BLOCK)
+    for ip in (a.ip, "169.254.1.1", "fe80::1"):
+        with pytest.raises(tools.ToolError, match="protected address"):
+            tools.review(c, "propose_block_address", a.model_copy(update={"ip": ip}))
+    with pytest.raises(tools.ToolError, match="protected address"):
+        tools.execute(c, "propose_block_address", BLOCK, "ai:claude", "m", 60, None)

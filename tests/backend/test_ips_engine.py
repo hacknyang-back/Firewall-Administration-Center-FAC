@@ -333,3 +333,20 @@ def test_same_content_is_tested_once(tmp_path, monkeypatch):
     cfg.ips.custom_rules = ['alert tcp any any -> any any (msg:"x"; sid:9900001; rev:1;)']
     ok[0] = False
     assert not test("c") and not test("d") and len(runs) == 3  # changed rules are tested; a failure is not remembered
+
+
+def test_two_rule_tests_never_run_at_the_same_time(tmp_path, monkeypatch):
+    """Side by side on a small VM both would run into the time limit; the second one uses the first result."""
+    import threading
+    import time
+    from types import SimpleNamespace
+    runs = []
+    monkeypatch.setattr(suricata, "_TESTED", {})
+    monkeypatch.setattr(suricata, "installed", lambda: True)
+    monkeypatch.setattr(suricata, "version", lambda: "6.0.4")
+    monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: (runs.append(1), time.sleep(0.3)) and SimpleNamespace(ok=True, rc=0, stdout="", stderr="", argv=argv))
+    suricata.write_config(FacConfig.model_validate(DEFAULT_CONFIG), tmp_path, "lab", "ids")
+    ts = [threading.Thread(target=suricata.test_config, args=(tmp_path, "lab")) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert len(runs) == 1

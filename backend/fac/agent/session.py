@@ -33,7 +33,8 @@ from . import tools
 from .providers import ADAPTER, MCP_OK, PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args, spawn_argv
 
 CONFIRM_SEC = 180     # automatic rollback of an approved change unless an administrator confirms
-TURN_SEC = 360        # a proposal may take up to TOOL_SEC (suricata -T with a large rule set)
+TURN_SEC = 240
+REVIEW_WAIT = 15      # longer validation (suricata -T with ET Open: minutes) goes on after the answer; Codex stops waiting at 30 s
 MAX_RESULT = 16000    # characters of one tool result sent to the provider
 MAX_ARGS = 8000       # characters of one tool call; nothing larger is stored
 OPEN = ("applied",)   # proposal states that still wait for confirm / rollback
@@ -269,7 +270,7 @@ class Manager:
 
     def _rest(self) -> str:
         st = [p["state"] for p in self.s["proposals"]]
-        return "executing" if "executing" in st else "awaiting_approval" if "pending" in st else "verifying" if "applied" in st else "idle"
+        return "executing" if "executing" in st else "awaiting_approval" if "pending" in st else "validating" if "validating" in st else "verifying" if "applied" in st else "idle"
 
     def _fail(self, sid: str, code: str, message: str) -> None:
         with self.lock:
@@ -290,8 +291,9 @@ class Manager:
             with self.lock:
                 if not self.active or self.s["id"] != sid:
                     return
-                p = self.proc = subprocess.Popen(spawn_argv(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
-                                                 cwd=self.workdir / "cwd", start_new_session=True, **spawn_args(agent))
+                # env -C: the agent account owns this folder, so root itself must not follow it
+                p = self.proc = subprocess.Popen(spawn_argv(["/usr/bin/env", "-C", str(self.workdir / "cwd"), *argv]), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
+                                                 cwd="/", start_new_session=True, **spawn_args(agent))
             timed_out = threading.Event()
             timer = threading.Timer(TURN_SEC, lambda: (timed_out.set(), _kill(p)))
             timer.daemon = True
@@ -413,37 +415,64 @@ class Manager:
     def _propose(self, name: str, a) -> dict:
         if self.s["owner"] != "ai":
             raise tools.ToolError("the administrator has taken control; observe only")
-        def one_at_a_time():
+        with self.lock:
             if any(p["state"] in ("pending", "executing", "applied") for p in self.s["proposals"]):
                 raise tools.ToolError("a proposal is already waiting for a decision or confirmation; end your turn")
-        with self.lock:
-            one_at_a_time()
-            if self.reviewing == self.s["id"]:
+            sid = self.s["id"]
+            if self.reviewing == sid:
                 raise tools.ToolError("your previous proposal is still being validated (this can take minutes); end your turn")
-            sid = self.reviewing = self.s["id"]
-        try:
-            rv = tools.review(self.c, name, a)
-        finally:
-            with self.lock:
-                if self.reviewing == sid:
-                    self.reviewing = None
-        with self.lock:
-            if self.s["id"] != sid:
-                raise tools.ToolError("the session was stopped")
-            one_at_a_time()  # again: a parallel call may have passed the first check
-            if not self.active or self.s["owner"] != "ai":
-                raise tools.ToolError("the session was stopped")
-            p = {"id": f"p{len(self.s['proposals']) + 1}", "tool": name, "args": a.model_dump(), "change": rv["change"],
+            self.reviewing = sid
+            p = {"id": f"p{len(self.s['proposals']) + 1}", "tool": name, "args": a.model_dump(), "change": tools.change(a),
                  "reason": a.reason, "evidence": a.evidence, "expected_impact": a.expected_impact,
-                 "rollback": rv["rollback"], "validation": rv["validation"], "state": "pending", "created": time.time(),
+                 "rollback": None, "validation": None, "state": "validating", "created": time.time(),
                  "base": tools.config_hash(tools.lab_config(self.c)), "decided_by": None, "decided": None,
                  "response": None, "availability": None, "note": None}
-            self.s["proposals"].append(p)
-            self._save()
-            self.event("agent", "proposal", a.reason, {"proposal": p["id"], "tool": name, "change": rv["change"]})
-            self._audit(self._ai(), "agent-propose", f"{p['id']} {name} {json.dumps(rv['change'])}", request=name,
-                        proposal=p["id"], approval="pending")
+        t = threading.Thread(target=self._review, args=(sid, p, a), daemon=True)
+        t.start()
+        t.join(REVIEW_WAIT)
+        with self.lock:
+            if self.s["id"] != sid or not self.active or self.s["owner"] != "ai":
+                raise tools.ToolError("the session was stopped")
+            if p["state"] == "invalid":
+                raise tools.ToolError(p["response"]["error"])
+            if p["state"] == "validating":
+                self.s["proposals"].append(p)
+                self._save()
+                return {"proposal": p["id"], "state": "accepted; FAC is still validating it and then shows it to the administrator",
+                        "next": "end your turn now; FAC tells you the outcome"}
         return {"proposal": p["id"], "state": "waiting for the administrator", "next": "end your turn now"}
+
+    def _review(self, sid: str, p: dict, a) -> None:
+        """Validate a proposal, then offer it for approval. It is listed before that only if this takes long."""
+        rv, err = None, None
+        try:
+            rv = tools.review(self.c, p["tool"], a)
+        except (tools.ToolError, ValueError) as e:
+            err = str(e)
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}"
+        with self.lock:
+            if self.reviewing == sid:
+                self.reviewing = None
+            if self.s["id"] != sid or not self.active or self.s["owner"] != "ai" or p["state"] != "validating":
+                return  # stopped or taken over meanwhile
+            listed = any(x is p for x in self.s["proposals"])
+            if err:
+                p.update(state="invalid", response={"error": err[:800]})
+                if listed:
+                    self._save()
+                    self.event("system", "outcome", "invalid", {"proposal": p["id"]}, ok=False)
+                    self._prompt(f"Proposal {p['id']} did not pass validation and was not shown for approval: {err[:800]}")
+                return
+            p.update(change=rv["change"], rollback=rv["rollback"], validation=rv["validation"], state="pending")
+            if not listed:
+                self.s["proposals"].append(p)
+            self._save()
+            self.event("agent", "proposal", p["reason"], {"proposal": p["id"], "tool": p["tool"], "change": p["change"]})
+            self._audit(self._ai(), "agent-propose", f"{p['id']} {p['tool']} {json.dumps(p['change'])}", request=p["tool"],
+                        proposal=p["id"], approval="pending")
+            if self.turning != sid:
+                self._set(activity=self._rest())
 
     def _need_settled(self) -> None:
         """An approved change still being executed would land after a restore, or in the next experiment."""
@@ -488,7 +517,7 @@ class Manager:
     def _execute(self, sid: str, p: dict, user: str) -> None:
         msg = f"[{self.s['experiment_id']}/{p['id']}] {p['reason']}"[:200]
         try:
-            r = tools.execute(self.c, p["tool"], p["args"], self._ai(), msg, CONFIRM_SEC)
+            r = tools.execute(self.c, p["tool"], p["args"], self._ai(), msg, CONFIRM_SEC, p["base"])
         except Exception as e:
             r = {"ok": False, "error": f"{type(e).__name__}: {e}"[:300], "response": None}
         with self.lock:
@@ -578,7 +607,7 @@ class Manager:
     def _cancel_pending(self, why: str) -> int:
         n = 0
         for p in self.s["proposals"]:
-            if p["state"] == "pending":
+            if p["state"] in ("pending", "validating"):
                 p.update(state="cancelled", note=why)
                 n += 1
         return n

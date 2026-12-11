@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -497,6 +498,7 @@ def write_config(cfg: FacConfig, data_dir, target: str, mode: str | None = None,
 
 
 _TESTED: dict[str, dict] = {}  # digest of what passed -> result; ET Open takes minutes on a small VM
+_TEST_LOCK = threading.Lock()  # two tests at once would both run into the time limit
 
 
 def _content_digest(p: dict[str, Path]) -> str:
@@ -513,9 +515,19 @@ def test_config(data_dir, target: str, timeout: float = 180, base: Path | None =
     p = paths(data_dir, target, base)
     if not installed():
         return {"ok": False, "error": "suricata is not installed", "output": ""}
-    key = _content_digest(p)
-    if key in _TESTED:
+    with _TEST_LOCK:
+        key = _content_digest(p)
+        if key not in _TESTED:
+            res = _run_test(p, timeout)
+            if not res["ok"]:  # may be a timeout: try again next time
+                return res
+            while len(_TESTED) >= 4:
+                del _TESTED[next(iter(_TESTED))]
+            _TESTED[key] = res
         return _TESTED[key]
+
+
+def _run_test(p: dict[str, Path], timeout: float) -> dict:
     logf = p["log"] / "suricata.log"
     p["log"].mkdir(parents=True, exist_ok=True)
     start = logf.stat().st_size if logf.exists() else 0
@@ -546,12 +558,7 @@ def test_config(data_dir, target: str, timeout: float = 180, base: Path | None =
             warnings.append(f"{n} third-party rule(s) failed to load and will be skipped ({', '.join(sorted(bad_files))})")
         else:
             err = ("; ".join(errs[:3]) if errs else out.strip().splitlines()[-1] if out.strip() else f"rc={r.rc}")[:600]
-    res = {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": " ".join(r.argv)}
-    if ok:  # a failure may be a timeout: try again next time
-        while len(_TESTED) >= 4:
-            _TESTED.pop(next(iter(_TESTED)), None)
-        _TESTED[key] = res
-    return res
+    return {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": " ".join(r.argv)}
 
 
 # ------------------------------------------------------------------ process control

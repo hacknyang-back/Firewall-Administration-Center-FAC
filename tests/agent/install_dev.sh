@@ -54,12 +54,24 @@ state() {  # what must not change: host firewall, network, settings, data
   nft -s list ruleset > "$d/host-ruleset" 2>&1
   ip -br addr | sort > "$d/addresses"; ip route show table all > "$d/routes"
   sysctl -n net.ipv4.ip_forward > "$d/ip-forward"
+  for i in /proc/sys/net/ipv6/conf/*/forwarding; do echo "$(basename "$(dirname "$i")") $(cat "$i")"; done | sort > "$d/forwarding6"
   (cd /etc/fac && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > "$d/settings"
   (cd /var/lib/fac && sha256sum candidate.json running*.json users.json revisions/*.json 2>/dev/null) > "$d/data"
 }
+# The kernel lists "anycast <prefix>:: dev IF" only while IPv6 forwarding of IF is on. After the VM slept it can be off for
+# the management NIC; install.sh applies deploy/90-fac.conf again and the entry returns. Exactly that is accepted, nothing else.
+routes_explained() {  # $1 = label
+  local on; on="$(join "$P/before/forwarding6" "$P/$1/forwarding6" | awk '$2 == 0 && $3 == 1 {print $1}')"
+  diff <(sort "$P/before/routes") <(sort "$P/$1/routes") | grep '^[<>]' | awk -v on="$on" '
+    BEGIN {split(on, a, "\n"); for (i in a) ok[a[i]] = 1}
+    !($1 == ">" && $2 == "anycast" && $4 == "dev" && ($5 in ok)) {bad = 1} END {exit bad}'
+}
 compare() {  # $1 = label, rest = items
   local label="$1" f bad=""; shift
-  for f in "$@"; do cmp -s "$P/before/$f" "$P/$label/$f" || bad="$bad $f"; done
+  for f in "$@"; do cmp -s "$P/before/$f" "$P/$label/$f" && continue
+    say "     $f differs:"; [ "$f" = routes ] && diff "$P/before/$f" "$P/$label/$f" | grep '^[<>]' | head -5 | tee -a "$SUM"
+    if [ "$f" = routes ] && routes_explained "$label"; then say "     only the entry the kernel adds when IPv6 forwarding of that interface goes 0 -> 1 (deploy/90-fac.conf)"; else bad="$bad $f"; fi
+  done
   check "unchanged ($label): $*" "$([ -z "$bad" ]; echo $?)" "${bad:+DIFFERENT:$bad (sudo diff -r $P/before $P/$label)}"
 }
 

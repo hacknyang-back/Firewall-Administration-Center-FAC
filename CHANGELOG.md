@@ -2,7 +2,7 @@
 
 형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전: [SemVer](https://semver.org/lang/ko/)
 
-## [0.4.0.dev0] - 개발 버전 — AI Agent Boarding (`feature/ai-agent-boarding`)
+## [0.4.0-local.1] - 로컬 연구 빌드 (공개 배포 아님) — AI Agent Boarding (`feature/ai-agent-boarding`)
 
 - AI 탑승 센터: Claude Code 또는 Codex CLI가 실습 Lab을 관측하고 방어를 제안. 변경은 관리자 승인 → 기존 적용·자동 롤백 흐름으로만 실행 ([docs/AI_AGENT_BOARDING.md](docs/AI_AGENT_BOARDING.md))
 - fac-mcp 어댑터(공식 MCP Python SDK, 새 의존성 `mcp>=2.3,<3`)와 도구 12개, 세션 토큰, 시간·호출 한도
@@ -14,7 +14,9 @@
 - CLI를 `setpriv --no-new-privs`로 실행, 규칙의 설명·메모와 사용자 이름은 제공자에게 보내지 않음
 - Security & Trust: AI 보안 검증 표, `FIXED` 상태
 - `install.sh`: 원본 폴더의 권한(예: `700`)이 `/opt/fac`에 그대로 옮겨져 AI 계정이 fac-mcp를 실행하지 못하던 문제 수정. 연결 확인이 이 상태를 세션 시작 전에 알려 주고, 도구 없이 이어지는 응답은 중단
-- ET Open처럼 큰 규칙 집합에서 AI 제안이 시간 초과되던 문제 수정: 대기 시간 조정, 검증 중 중복 제안 거부, 통과한 같은 규칙은 다시 검증하지 않음 (SA-25)
+- ET Open처럼 큰 규칙 집합에서 AI 제안이 화면에 나타나지 않던 문제 수정 (SA-25): 15초가 넘는 검증은 AI의 호출과 분리해 "FAC가 검증 중" 카드로 표시하고, 끝나면 승인 대기로 바꾸거나 AI에 실패를 알림. 규칙 검증은 한 번에 하나만 실행하고 통과한 같은 규칙은 다시 검증하지 않음
+- FAC(root)가 AI 계정 소유 폴더로 이동하지 않음 (SA-26), 승인 뒤 바뀐 Lab 설정 위에 적용하지 않음 (SA-27), AI의 차단 제안이 "차단 제외" 목록을 지킴 (SA-28)
+- 점검 스크립트: 이전의 같은 이름 세션을 새 세션으로 착각하던 문제 수정, 설치 뒤 `routes` 차이를 인터페이스별 IPv6 포워딩 값으로 판정
 - `constraints.txt`(검증한 Python 패키지 버전), 복구 패키지 스크립트 `tests/release/make_package.sh`, `docs/LOCAL_RELEASE.md`, `docs/USER_FEEDBACK.md`
 - `tests/security/run_observe.sh`: 검사 뒤 서버와 strace가 남던 문제 수정
 
