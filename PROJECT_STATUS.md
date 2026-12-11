@@ -1,6 +1,6 @@
 # PROJECT STATUS — HackNyang FAC v0.3.0
 
-최종 갱신: 2026-12-11 (AI 개발 체크포인트. 공개 안정판은 v0.3.0). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
+최종 갱신: 2026-12-11 (로컬 AI 연구 빌드 v0.4.0-local.1. 공개 안정판은 v0.3.0). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
 
 > 2026-12-09 기능 전수 검증: `docs/verification/FUNCTIONAL_AUDIT.md`. 인벤토리 55개 중 54개를 실제 검증했고, 남은 1개는 dnsmasq nftset으로 OS 제한 때문에 BLOCKED입니다. 결함 13건(AUD-01~13)을 수정했으며 Critical·High는 없습니다. root 실행 2회와 재확인 1회의 결과는 `REGRESSION_REPORT.md`에 있습니다.
 
@@ -14,10 +14,10 @@
 | 04 | Deep Functional Audit & Remediation | Completed |
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed (2026-12-10, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0)) |
-| 07 | AI Agent Boarding | 개발 브랜치에서 구현 완료. 설치본에서는 제안까지 확인, 승인 뒤의 흐름은 고친 코드 설치 후 확인 필요 |
-| 09-A | Standalone AI Security & Regression | 완료 (2026-12-10). 설치본 AI 세션(A3)만 재확인 대기 |
-| 10-A | Local AI Research Release | 개발 체크포인트 `v0.4.0-checkpoint.1` (2026-12-11, `docs/LOCAL_RELEASE.md`) |
-| 10-B | Private GitHub Backup | 비공개 저장소에 브랜치, 태그, 복구 패키지 보관 (2026-12-11) |
+| 07 | AI Agent Boarding | Completed. 설치본에서 두 제공자의 전체 흐름 확인 (2026-12-11) |
+| 09-A | Standalone AI Security & Regression | Completed (2026-12-11, A3 포함) |
+| 10-A | Local AI Research Release | Completed: 로컬 릴리스 `v0.4.0-local.1` (2026-12-11, `docs/LOCAL_RELEASE.md`) |
+| 10-B | Private GitHub Backup | Completed: 비공개 저장소에 브랜치, 태그, 복구 패키지 보관 (2026-12-11) |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -152,7 +152,7 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 3. 리비전 간 구조적 비교, 정책 사용 현황(미사용/신규) 배지
 4. 위협 인텔 목록(Spamhaus DROP 등) 자동 갱신과 라이선스 표기
 5. 강사 모드(학생 진행 현황, IP 마스킹)
-6. AI 탑승: `sudo tests/agent/install_dev.sh`로 고친 코드를 설치하고 A3 확인 → `v0.4.0-local.1`. Python 3.10 보안 업데이트는 별도 진행. Scout와의 연동(08단계)은 두 제품을 약 한 달 직접 사용한 뒤 진행
+6. AI 탑승: `v0.4.0-local.1`을 직접 사용하며 `docs/USER_FEEDBACK.md`에 기록. Python 3.10 보안 업데이트는 별도 진행. Scout와의 연동(08단계)은 두 제품을 약 한 달 직접 사용한 뒤 진행
 
 ## 8. VMware 검증 기록
 

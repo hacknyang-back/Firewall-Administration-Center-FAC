@@ -10,10 +10,10 @@
 | 04 | Deep Functional Audit & Remediation | 2026-12-09 | `50d9a19`, `2b42d35`, `08ab081`, `114fe70` | Completed |
 | 05 | Security Assurance & Trust Center | 2026-12-10 | `b1427b6`, `60f6432`, `a96266f`(검증 대상), `fc55ec4` | Completed |
 | 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174`, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0) | Completed |
-| 07 | AI Agent Boarding | 2026-12-10 ~ | `feature/ai-agent-boarding`: `66fed5b`부터 | 구현 완료. 설치본에서 승인 뒤의 흐름 확인 대기 |
-| 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | 완료. A3만 재확인 대기 (SA-24 `7019040`, SA-25~28 `b9c6d66` 수정) |
-| 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-checkpoint.1` | 개발 체크포인트로 보존 ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
-| 10-B | Private GitHub Backup | 2026-12-11 | 비공개 저장소 `firewall-administration-center-ai` | 체크포인트 백업 |
+| 07 | AI Agent Boarding | 2026-12-10 ~ 12-11 | `feature/ai-agent-boarding`: `66fed5b`부터 | Completed |
+| 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | Completed (SA-24 `7019040`, SA-25~28 `b9c6d66` 수정) |
+| 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-local.1` (이전: `v0.4.0-checkpoint.1`) | Completed ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
+| 10-B | Private GitHub Backup | 2026-12-11 | 비공개 저장소 `firewall-administration-center-ai` | Completed |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
@@ -33,7 +33,7 @@
 - 커밋별 보안 리뷰 지적을 반영했습니다: 작업 폴더 소유권 이전 순서, 공유 초안(candidate) 노출, 프로그램 파일 쓰기 권한 검사 범위(화면 파일 포함), 업그레이드 설치의 소유자·권한.
 
 - 소유자가 root 임시 인스턴스에서 두 제공자를 검증했습니다(각 8/8). `/opt/fac`에 배포한 것은 아닙니다.
-- 개발 빌드의 버전은 `0.4.0.dev0`입니다. 설치본이 v0.3.0으로 보이지 않게 하고, 보안 검증 화면이 "검증한 버전과 다름"을 표시하게 하기 위해서입니다.
+- 개발 중의 버전은 `0.4.0.dev0`이었고 로컬 릴리스부터 `0.4.0-local.1`입니다. 설치본이 v0.3.0으로 보이지 않게 하고, 보안 검증 화면이 "검증한 버전과 다름"을 표시하게 하기 위해서입니다.
 - 설치본 반영은 `tests/agent/install_dev.sh`가 백업, 설치, 비교, 실패 시 복귀까지 처리합니다.
 
 ## 09-A Standalone AI Security & Regression (FAC Aegis)
@@ -47,7 +47,7 @@
 
 ## 10-A · 10-B 로컬 보존과 비공개 백업
 
-- 설치본 재확인이 끝나지 않아 `v0.4.0-local.1` 대신 `v0.4.0-checkpoint.1`로 보존했습니다. `local.1`은 A3을 통과한 빌드에 씁니다.
+- 설치본 재확인이 끝나지 않은 동안 `v0.4.0-checkpoint.1`로 먼저 보존했고, A3을 통과한 뒤 `v0.4.0-local.1`을 만들었습니다.
 - 비공개 저장소는 `private-backup` 원격으로만 등록했습니다. `origin`(공개 저장소), `master`, `v0.3.0`은 그대로입니다.
 - 복구 패키지는 `tests/release/make_package.sh`로 만듭니다.
 

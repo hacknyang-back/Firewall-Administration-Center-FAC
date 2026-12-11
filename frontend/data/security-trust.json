@@ -5,8 +5,8 @@
   "en": "The subject is HackNyang FAC source commit 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce (version 0.4.0-local.1) on the development branch. It includes AI Agent Boarding, added after release v0.3.0, and what changed with it. Static, dependency, secret and malware checks cover the whole commit; DAST (OWASP ZAP) and network/behaviour observation were run again on a FAC server in an isolated namespace with loopback only. The AI checks used the real Practice Lab (nftables, Suricata) in an unprivileged namespace with the real Claude Code 2.1.340 and Codex CLI 0.174.0. The real host firewall, the management network and other systems were neither tested nor changed. Entries dated 2026-12-09 are results of an earlier stage and were not run again."
  },
  "deployment": {
-  "ko": "설치된 서비스는 커밋 b24628e입니다. 2026-12-11 점검에서 AI 탑승의 승인 카드가 시간 안에 나타나지 않았습니다(SA-25). 커밋 b9c6d66이 이 문제와 백업 뒤 자동 검토의 지적 3건(SA-26~SA-28)을 고쳤습니다. 검증 커밋 이후 바뀐 제품 파일은 backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh이며, 해당 테스트와 격리된 Lab의 실제 제공자 실행으로 확인했습니다. 전체 스캔은 다시 하지 않았습니다.",
-  "en": "The installed service is commit b24628e. In the check of 2026-12-11 the approval card of AI Boarding did not appear in time (SA-25). Commit b9c6d66 fixes this and the three findings of the review after the backup (SA-26 to SA-28). Product files changed since the verified commit: backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh. They were checked with their own tests and real provider runs in an isolated Lab. The full scans were not repeated."
+  "ko": "2026-12-11에 커밋 ce04fc6(0.4.0-local.1)을 설치하고 파일 503개 일치, AI 탑승의 전체 흐름, 호스트와 데이터 보존을 확인했습니다. 릴리스 태그는 여기에 이 기록과 문서만 더했습니다. 검증 커밋 이후 바뀐 제품 파일은 backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh이며, 해당 테스트와 실제 제공자 실행으로 확인했습니다. 전체 스캔은 다시 하지 않았습니다.",
+  "en": "Commit ce04fc6 (0.4.0-local.1) was installed on 2026-12-11; 503 equal files, the whole AI Boarding flow, and an unchanged host and data were confirmed. The release tag adds only this record and documents. Product files changed since the verified commit: backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh. They were checked with their own tests and real provider runs. The full scans were not repeated."
  },
  "checks": [
   {
@@ -1031,8 +1031,8 @@
     "en": "4 new tests and real runs of both providers with such a rule set pass. For Codex the slow validation was also checked on its own."
    },
    "residual": {
-    "ko": "설치본에서의 재확인 대기(A3). 규칙 검증의 제한 시간은 180초라 더 느린 장비에서는 부족할 수 있습니다.",
-    "en": "Retest on the install pending (A3). The rule test is limited to 180 s, which may be short on a slower machine."
+    "ko": "설치본에서 확인했습니다. 규칙 검증의 제한 시간은 180초라 더 느린 장비에서는 부족할 수 있습니다.",
+    "en": "Confirmed on the install. The rule test is limited to 180 s, which may be short on a slower machine."
    },
    "fixed_in": "b9c6d66"
   },
@@ -1277,10 +1277,6 @@
    "en": "This record is not a promise of safety; it is what the tools above found within the scope above."
   },
   {
-   "ko": "고친 코드로 설치한 서비스에서 AI 세션의 재확인이 남아 있습니다(A3). 이 빌드는 완료된 릴리스가 아니라 개발 체크포인트입니다.",
-   "en": "The retest of an AI session on the service installed from the corrected code is still open (A3). This build is a development checkpoint, not a finished release."
-  },
-  {
    "ko": "구독 로그인으로 다른 사람에게 배포하거나 함께 쓰는 것은 검증·승인된 사용 방식이 아닙니다(A12, SA-23).",
    "en": "Distribution to others or shared use on a subscription login is not a verified or cleared way of use (A12, SA-23)."
   },
@@ -1378,13 +1374,18 @@
   },
   {
    "id": "A3",
-   "status": "RETEST REQUIRED",
-   "date": "2026-12-10",
+   "status": "PASS",
+   "date": "2026-12-11",
    "name": {
     "ko": "root 서비스와 AI 프로세스 분리",
     "en": "Root service and AI process kept apart"
    },
    "tools": [
+    {
+     "name": "install_dev.sh",
+     "version": "",
+     "url": ""
+    },
     {
      "name": "verify_root.sh",
      "version": "",
@@ -1401,12 +1402,12 @@
     "en": "Whether FAC running as root starts the AI CLI as an ordinary account that cannot change FAC's files."
    },
    "result": {
-    "ko": "커밋 e6ffc56에서 저장소 소유자가 임시 root 인스턴스로 두 제공자를 각 8/8 통과시켰습니다. 이후 실행 방식에 권한 상승 금지(no_new_privs)를 더했고, 이 설정은 이번 실제 실행에서 확인했습니다.",
-    "en": "At commit e6ffc56 the repository owner passed 8/8 for both providers on a temporary root instance. Since then no_new_privs was added to the way the CLI starts, which was confirmed in this round's real runs."
+    "ko": "설치된 root 서비스에서 Claude Code와 Codex가 제안 → 승인 → 적용 → 확정 → AI 중지 → 실험 중지 → 기준 복원을 모두 통과했습니다. AI 프로세스는 모두 일반 계정(uid 1000)으로 실행됐고 호스트 방화벽, 네트워크, 설정, 기존 데이터는 그대로였습니다.",
+    "en": "On the installed root service Claude Code and Codex passed propose → approve → apply → confirm → stop AI → stop experiment → restore the baseline. All AI processes ran as an ordinary account (uid 1000), and the host firewall, network, settings and existing data stayed the same."
    },
    "gap": {
-    "ko": "고친 코드가 설치된 서비스에서는 승인 뒤의 적용, 확정, 중지, 복원을 확인하지 않았습니다. 관리자 권한이 필요해 소유자가 tests/agent/install_dev.sh로 확인해야 합니다.",
-    "en": "Apply, confirm, stop and restore were not checked on a service installed from the corrected code. It needs administrator rights: the owner runs tests/agent/install_dev.sh."
+    "ko": "설치본에서는 Claude만 오래 걸리는 규칙 검증을 만났습니다. Codex의 같은 경우는 격리된 Lab에서 확인했습니다.",
+    "en": "On the install only Claude met the slow rule validation. The same case for Codex was checked in an isolated Lab."
    },
    "evidence": [
     {
@@ -1669,8 +1670,8 @@
     "en": "Nothing changed on the host side. The policy that cut services was measured and rolled back by FAC, and the configuration matched after the restore."
    },
    "gap": {
-    "ko": "비특권 네임스페이스 안의 호스트 쪽을 비교했습니다. 설치된 서비스에서의 비교는 A3과 함께 소유자가 실행합니다.",
-    "en": "The comparison was made inside the unprivileged namespace. On the installed service the owner runs it together with A3."
+    "ko": "모든 종류의 제안은 비특권 네임스페이스에서 비교했습니다. 설치된 서비스에서는 IDS 제안의 전체 흐름 전후를 비교했고 변화가 없었습니다(2026-12-11).",
+    "en": "Every kind of proposal was compared inside the unprivileged namespace. On the installed service the whole flow of an IDS proposal was compared, with no change (2026-12-11)."
    }
   },
   {
