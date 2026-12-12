@@ -12,7 +12,7 @@
 | 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174`, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0) | Completed |
 | 07 | AI Agent Boarding | 2026-12-10 ~ 12-11 | `feature/ai-agent-boarding`: `66fed5b`부터 | Completed |
 | 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | Completed (SA-24 `7019040`, SA-25~28 `b9c6d66` 수정) |
-| 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-local.1` (이전: `v0.4.0-checkpoint.1`) | Completed ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
+| 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (이전: `v0.4.0-checkpoint.1`) | Completed ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
 | 10-B | Private GitHub Backup | 2026-12-11 | 비공개 저장소 `firewall-administration-center-ai` | Completed |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
@@ -57,3 +57,9 @@
 - **브랜치 계획**: `master`는 v0.3.0 기준선과 그 문서·수정만 받습니다. AI 개발은 `v0.3.0`에서 `feature/ai-agent-boarding` 브랜치를 새로 만들어 진행하고, 검증을 마친 뒤에만 병합합니다. 독립형 제품으로 돌아가려면 `git checkout v0.3.0` 후 `sudo ./install.sh`를 실행합니다.
 - **설치 환경 (2026-12-10)**: `/opt/fac` = v0.3.0(릴리스 SHA-256 목록과 468개 파일 일치), `fac.service` active/enabled, 데이터 `/var/lib/fac`·설정 `/etc/fac` 유지, 설치 전 백업 `/var/backups/fac-pre-0.3.0-20261210-040209.tgz`. 호스트에는 nftables 룰셋이 적재되어 있지 않으며(확정된 호스트 구성 없음) 설치 전후 같음. OS 패키지는 바꾸지 않았음(python3.10 보안 업데이트 대기).
 - **원칙**: AI 에이전트는 기존 FAC API와 검증 → 적용 → 자동 롤백 흐름을 도구로 사용합니다. 방화벽 엔진을 대체하지 않으며, 중요한 정책 변경은 사용자 승인 후 적용하고 모든 행동을 감사 로그에 남깁니다.
+
+## 브랜드 수정판 v0.4.0-local.2 (2026-12-12)
+
+- 공식 기준 이미지(`docs/brand/FAC_Prompt_Official_Reference.png`)에 맞춰 마스코트를 하나로 통일하고 제품명을 `HackNyang FAC Aegis (이지스)`로 정리했습니다. 기능, 레이아웃, 백엔드, AI 탑승, 보안 로직은 그대로입니다.
+- 마스코트가 네 군데에 따로 있었습니다(정적 SVG, 교육 영역의 인라인 SVG, README의 빨간 Aegis, 토폴로지의 귀 장식). 이제 `test_brand.py`가 정적 SVG와 인라인 SVG의 일치를 지킵니다.
+- 백엔드와 설치 스크립트의 문자열(보고서 파일의 머리말, `--doctor` 제목, 생성된 설정의 주석, 서비스 설명)은 "백엔드 변경 금지"에 따라 `HackNyang FAC` 그대로입니다.

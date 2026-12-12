@@ -7,17 +7,18 @@ HackNyang FAC v0.1.0 · Product Design: HackNyang
 | 요소 | 값 |
 |---|---|
 | 대표 색 | **Firewall Orange `#E87532`** (`--fac-orange`) · hover `#D0611F` · press `#A94B14` · soft `#FDEBDD` |
-| 캐릭터 | HackNyang 고양이: 주황 얼굴, 갈색 귀 안쪽(`#7A4A2E`), 짙은 바이저(`#0F1720`) 안의 흰색 `>_` 프롬프트 |
+| 캐릭터 | **공식 기준 이미지** `docs/brand/FAC_Prompt_Official_Reference.png`: 은색 로봇 고양이 머리(`#D5DADF`→`#8E979F`), 붉은 귀 안쪽(`#F5503F`), 어두운 바이저(`#060D15`) 안의 붉은 눈(`#F0585C`), 흰 십자가 있는 붉은 방패(`#FF4F54`→`#E02A36`) |
+| 로고 문구 | `HackNyang`(흰색) `FAC`(붉은색 `--brand-red` `#EE4B54`) `Aegis`. 부제 `Firewall Administration Center`. 붉은색은 로고 문구에만 쓰고 화면의 강조색은 Firewall Orange 그대로 |
 | 로고 파일 | `frontend/img/hacknyang-cat.svg` (공식 기준 이미지 `docs/brand/FAC_Prompt_Official_Reference.png`를 벡터로 재구성) |
-| 표기 | “HackNyang FAC” / “Firewall Administration Center”. 기존 제품의 이름·아이콘·화면 구성은 사용하지 않음 |
+| 표기 | 제품명 “HackNyang FAC Aegis (이지스)”, 부제 “Firewall Administration Center”, 줄임말 “FAC”. 기존 제품의 이름·아이콘·화면 구성은 사용하지 않음 |
 
 ### 고양이 사용 규칙
 - 사이드바 브랜드, 로그인 화면, 빈 상태/오류 상태, Easy Center 안내자에 사용.
-- 교육 영역에서는 표정 변화(성공 시 환호, 실패 시 시무룩)와 `>_` 커서 깜빡임으로 피드백. `prefers-reduced-motion`이면 애니메이션 정지.
+- 교육 영역에서는 표정 변화(성공 시 초록 `^ ^` 눈과 흔들기, 실패 시 `X` 눈과 기울기)와 눈 깜빡임으로 피드백. 방패는 머리와 따로 움직이지 않는다. `prefers-reduced-motion`이면 애니메이션 정지.
 - 관리 화면의 데이터 영역에는 넣지 않는다(전문성 유지).
 
 ## 2. 시그니처 요소: “Visor”
-고양이 바이저에서 가져온 짙은 둥근 패널.
+마스코트의 어두운 바이저에서 가져온 짙은 둥근 패널.
 - 상단바의 **커밋 표시기**: `>_ 실행 중 = 후보 구성` / 미적용 변경 시 주황 점 + 검증·적용 버튼 / 확인 대기 시 카운트다운.
 - 교육 영역의 미션 브리핑, 실제 CLI 출력 패널.
 

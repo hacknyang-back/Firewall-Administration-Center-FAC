@@ -77,7 +77,7 @@ sudo systemctl start fac && sudo /opt/fac/run.sh --doctor
 ```bash
 sudo apt-get update && sudo apt-get install -y gh
 gh auth login                                   # 저장소 소유자 계정
-TAG=v0.4.0-local.1
+TAG=v0.4.0-local.2
 gh release download "$TAG" -R hacknyang-back/firewall-administration-center-ai
 sha256sum -c "fac-aegis-$TAG.tar.gz.sha256"
 tar xzf "fac-aegis-$TAG.tar.gz" && cd "fac-aegis-$TAG"

@@ -19,7 +19,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 | 핵심 가치 | 재미 · 편의성 · 발견 · 체험 · 학습성 · 시각화 · 전문성 |
 | 운영 환경 | VMware 기반 Linux VM (Ubuntu 24.04 LTS 권장, 22.04 LTS 실검증(v0.2.1), Debian 12 호환), vNIC 3개(WAN/LAN/DMZ) 권장 |
 | 비의존성 | 상용 구독·유료 API 없음. 오프라인에서 핵심 기능과 실습 동작 |
-| 브랜드 | Firewall Orange `#E87532`, HackNyang 고양이(바이저 `>_`) 캐릭터, 한국어/영어, Light/Dark |
+| 브랜드 | 제품명 HackNyang FAC Aegis, 공식 마스코트(`docs/brand/FAC_Prompt_Official_Reference.png`), 강조색 Firewall Orange `#E87532`, 한국어/영어, Light/Dark |
 | 비목표 | 기존 상용 제품의 화면·명칭·상표 복제, TLS 가로채기, 하드웨어 오프로드 의존 기능 |
 
 ## 2. 사용자와 사용 시나리오

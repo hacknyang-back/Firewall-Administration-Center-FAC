@@ -3,7 +3,7 @@
 Guidance for Claude Code working in this repository. Reply to the owner in **Korean**.
 
 ## What this is
-HackNyang **FAC (Firewall Administration Center)**: an independent Linux NGFW manager (nftables, conntrack, iproute2, tc, tcpdump; optional Suricata/dnsmasq/WireGuard) **and** a hands-on network-security education app (Easy Center labs, Learning Center lessons). Target runtime: Ubuntu 24.04 VMware VM. Brand: Firewall Orange `#E87532`, HackNyang cat (`frontend/img/hacknyang-cat.svg`). Never copy names/looks of FortiGate, Sophos, pfSense, OPNsense, Arista/Untangle, ntopng — concepts only.
+HackNyang **FAC (Firewall Administration Center)**: an independent Linux NGFW manager (nftables, conntrack, iproute2, tc, tcpdump; optional Suricata/dnsmasq/WireGuard) **and** a hands-on network-security education app (Easy Center labs, Learning Center lessons). Target runtime: Ubuntu 24.04 VMware VM. Product name: **HackNyang FAC Aegis (이지스)**. Brand: official mascot drawn after `docs/brand/FAC_Prompt_Official_Reference.png` (`frontend/img/hacknyang-cat.svg`, one copy inline in `frontend/js/edu/dom.js`), UI accent Firewall Orange `#E87532`. Never copy names/looks of FortiGate, Sophos, pfSense, OPNsense, Arista/Untangle, ntopng — concepts only.
 
 Read first: `PROJECT_STATUS.md` (what works / what's missing / VMware checklist), `docs/REQUIREMENTS.md` (IDs like NET-08, SEC-04), `docs/ARCHITECTURE.md`.
 

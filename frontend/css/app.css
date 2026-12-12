@@ -741,7 +741,7 @@ a.kpi:hover .kpi-lbl span:last-child { color: var(--accent-ink); }
 .topo2 .tp-p.out { fill: #fff; }
 .topo2 .tp-portlbl { fill: var(--scope-text-2); font-size: 10.5px; font-family: var(--font-mono); }
 .topo2 .tp-fwbody { stroke: #2C3B4D; stroke-width: 1.2; }
-.topo2 .tp-ear { fill: #0F1720; stroke: var(--fac-orange); stroke-width: 2; stroke-linejoin: round; }
+.topo2 .tp-ear { fill: #B1BAC2; stroke: #7B848C; stroke-width: 2; stroke-linejoin: round; }  /* same silver as the mascot head */
 .topo2 .tp-fw[role="button"] { cursor: pointer; }
 .topo2 .tp-prompt { fill: #fff; font-family: var(--font-mono); font-size: 22px; font-weight: 700; letter-spacing: -.04em; }
 .topo2 .tp-fwname { fill: #fff; font-size: 14px; font-weight: 700; }

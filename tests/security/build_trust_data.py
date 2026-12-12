@@ -236,7 +236,7 @@ def markdown(d: dict) -> str:
         n[c["status"]] = n.get(c["status"], 0) + 1
     ran = sum(1 for c in d["checks"] if c["status"] not in ("NOT TESTED", "N/A", "BLOCKED", "DEFERRED"))
     open_hi = [f["id"] for f in d["findings"] if f["state"] == "open" and f["severity"] in ("Critical", "High")]
-    L = ["# HackNyang FAC 보안 검증 현황 (Security & Trust)", "",
+    L = ["# HackNyang FAC Aegis 보안 검증 현황 (Security & Trust)", "",
          "> 이 문서는 `tests/security/build_trust_data.py`가 실제 검사 결과에서 만든 `frontend/data/security-trust.json`을 옮긴 것입니다. "
          "콘솔 **시스템 › 보안 검증** 화면과 로그인 전 `/trust.html`이 같은 데이터를 보여 줍니다. 직접 고치지 말고 검사를 다시 실행해 만드세요.", "",
          "이 기록은 안전을 보장하는 인증이 아닙니다. 무엇을 어떤 도구로 검사했고, 무엇을 고쳤으며, 무엇을 검사하지 못했는지 적은 것입니다.", "",
@@ -329,7 +329,7 @@ def main() -> None:
         gate("fac_session=" not in t and "PRIVATE KEY" not in t and HOME not in t, f"sensitive text in {p.name}")
     base = f"data/evidence/{day}/"
     out = fill({k: v for k, v in a.items() if k not in ("triage", "_doc")}, f)
-    out.update(schema=1, product="HackNyang FAC", version=f["version"], commit=f["commit"], commit_date=f["commit_date"],
+    out.update(schema=1, product="HackNyang FAC Aegis", version=f["version"], commit=f["commit"], commit_date=f["commit_date"],
                assessed_at=f["assessed_at"], evidence_base=base)
     for c in out["checks"] + out["ai_checks"] + out["product_checks"]:
         for e in c.get("evidence", []):

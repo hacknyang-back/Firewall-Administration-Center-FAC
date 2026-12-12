@@ -1,4 +1,4 @@
-# HackNyang FAC 보안 검증 현황 (Security & Trust)
+# HackNyang FAC Aegis 보안 검증 현황 (Security & Trust)
 
 > 이 문서는 `tests/security/build_trust_data.py`가 실제 검사 결과에서 만든 `frontend/data/security-trust.json`을 옮긴 것입니다. 콘솔 **시스템 › 보안 검증** 화면과 로그인 전 `/trust.html`이 같은 데이터를 보여 줍니다. 직접 고치지 말고 검사를 다시 실행해 만드세요.
 
@@ -8,10 +8,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 제품 | HackNyang FAC 0.4.0-local.1 |
+| 제품 | HackNyang FAC Aegis 0.4.0-local.2 |
 | 검증한 커밋 | `20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce` (2026-12-10) |
 | 최종 검사 | 2026-12-10T23:44:15+09:00 |
-| 배포 빌드 | 2026-12-11에 커밋 ce04fc6(0.4.0-local.1)을 설치하고 파일 503개 일치, AI 탑승의 전체 흐름, 호스트와 데이터 보존을 확인했습니다. 릴리스 태그는 여기에 이 기록과 문서만 더했습니다. 검증 커밋 이후 바뀐 제품 파일은 backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/js/pages/boarding.js, install.sh이며, 해당 테스트와 실제 제공자 실행으로 확인했습니다. 전체 스캔은 다시 하지 않았습니다. |
+| 배포 빌드 | 설치된 서비스는 0.4.0-local.1(커밋 ce04fc6)이며 2026-12-11에 파일 503개 일치와 AI 탑승의 전체 흐름을 확인했습니다. 0.4.0-local.2는 그 위에 브랜드(마스코트 이미지, 제품명 표기, 로고 문구 색)만 바꾼 빌드이며 아직 설치하지 않았습니다. 검증 커밋 이후 바뀐 제품 파일은 backend/fac/__init__.py, backend/fac/agent/providers.py, backend/fac/agent/session.py, backend/fac/agent/tools.py, backend/fac/engine/suricata.py, frontend/css/app.css, frontend/css/edu.css, frontend/css/tokens.css, frontend/edu-dev.html, frontend/img/hacknyang-cat.svg, frontend/img/hacknyang-logo-reference.jpg, frontend/index.html, frontend/js/app.js, frontend/js/edu/dom.js, frontend/js/pages/boarding.js, frontend/js/pages/reports.js, frontend/js/pages/system.js, frontend/js/strings.js, frontend/js/trust-public.js, frontend/trust.html, install.sh입니다. 브랜드 파일은 화면 표시만 바꾸며(입력 경로와 서버 코드 변경 없음) 전용 테스트와 화면 확인을 했습니다. 전체 스캔은 다시 하지 않았습니다. |
 | 공통 검사 실제 실행 | 10개 중 10개 |
 | 상태별 개수 | PASS 7, ACCEPTED RISK 1, FIXED 2 |
 | 미해결 중대(Critical/High) 위험 | 없음 |
@@ -19,7 +19,7 @@
 
 ## 검증 범위
 
-검증 대상은 개발 브랜치의 HackNyang FAC 소스 커밋 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce(버전 0.4.0-local.1)입니다. v0.3.0 릴리스 이후 추가된 AI 탑승(AI Agent Boarding)과 그로 인해 바뀐 부분을 포함합니다. 정적·의존성·비밀정보·악성코드 검사는 이 커밋 전체를, 동적 검사(OWASP ZAP)와 네트워크·행위 관찰은 루프백만 있는 격리 네임스페이스의 FAC 서버를 대상으로 새로 실행했습니다. AI 검사는 비특권 네임스페이스 안의 실제 Practice Lab(nftables, Suricata)에서 실제 Claude Code 2.1.340, Codex CLI 0.174.0로 했습니다. 실제 호스트 방화벽, 관리망, 다른 시스템은 검사하거나 변경하지 않았습니다. 날짜가 2026-12-09인 항목은 이전 단계의 결과이며 이번에 다시 실행하지 않았습니다.
+검증 대상은 개발 브랜치의 HackNyang FAC Aegis 소스 커밋 20d61907ac9e21af304d13ededb55abc8a5fb842c02ed0599ca7b0681d89f5ce(버전 0.4.0-local.2)입니다. v0.3.0 릴리스 이후 추가된 AI 탑승(AI Agent Boarding)과 그로 인해 바뀐 부분을 포함합니다. 정적·의존성·비밀정보·악성코드 검사는 이 커밋 전체를, 동적 검사(OWASP ZAP)와 네트워크·행위 관찰은 루프백만 있는 격리 네임스페이스의 FAC 서버를 대상으로 새로 실행했습니다. AI 검사는 비특권 네임스페이스 안의 실제 Practice Lab(nftables, Suricata)에서 실제 Claude Code 2.1.340, Codex CLI 0.174.0로 했습니다. 실제 호스트 방화벽, 관리망, 다른 시스템은 검사하거나 변경하지 않았습니다. 날짜가 2026-12-09인 항목은 이전 단계의 결과이며 이번에 다시 실행하지 않았습니다.
 
 ## 공통 보안 검사 10개 분야
 

@@ -168,3 +168,16 @@ def test_edu_mascot_moods(open_app, browser):
     _shot(pg, "edu-moods")
     assert not errors, errors
     ctx.close()
+
+
+def test_topology_firewall_ears_match_the_mascot(open_app, browser):
+    """The ears above the firewall node of the topology use the mascot's silver, not the old orange outline."""
+    ctx, pg, errors = _page(browser, "ko", "dark")
+    pg.goto(open_app + "/#/dashboard")
+    pg.wait_for_selector(".tp-fw .tp-ear", timeout=15000)
+    fill, stroke = pg.eval_on_selector(".tp-fw .tp-ear", "e => { const c = getComputedStyle(e); return [c.fill, c.stroke]; }")
+    assert fill == "rgb(177, 186, 194)" and stroke == "rgb(123, 132, 140)", (fill, stroke)
+    pg.locator(".tp-fw").first.scroll_into_view_if_needed()
+    _shot(pg, "topology-ko-dark")
+    assert not errors, errors
+    ctx.close()

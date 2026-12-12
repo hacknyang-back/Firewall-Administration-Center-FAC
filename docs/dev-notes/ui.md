@@ -6,9 +6,10 @@ There is no build step, no npm, no CDN and no web fonts. Pages are built with `h
 
 ## Visual system
 
-- **Identity.** Firewall Orange `--fac-orange` (#E87532) is the primary action colour, and the cat
-  with the dark visor `>_` is the logo (`img/hacknyang-cat.svg`). The visor is also the design
-  motif: a **scope** is a dark instrument panel, `.scope` from `scope(title, body, opts)` in
+- **Identity.** Firewall Orange `--fac-orange` (#E87532) is the primary action colour, and the silver robot cat with a dark visor and a red shield is the
+  logo (`img/hacknyang-cat.svg`, drawn after `docs/brand/FAC_Prompt_Official_Reference.png`; the
+  inline Easy Center copy in `edu/dom.js` must stay equal, `test_brand.py` checks it). Only the FAC letters of the
+  logo text use `--brand-red`. The visor is also the design motif: a **scope** is a dark instrument panel, `.scope` from `scope(title, body, opts)` in
   `components/ui.js`. It always renders dark, in both themes, and holds the live visuals:
   topology, threat stream, translation map and pipeline. Its title starts with the `>_` prompt.
   Plain data such as tables and forms lives on ordinary `.panel` surfaces.

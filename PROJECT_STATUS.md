@@ -1,6 +1,6 @@
 # PROJECT STATUS — HackNyang FAC v0.3.0
 
-최종 갱신: 2026-12-11 (로컬 AI 연구 빌드 v0.4.0-local.1. 공개 안정판은 v0.3.0). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
+최종 갱신: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음. 공개 안정판은 v0.3.0). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
 
 > 2026-12-09 기능 전수 검증: `docs/verification/FUNCTIONAL_AUDIT.md`. 인벤토리 55개 중 54개를 실제 검증했고, 남은 1개는 dnsmasq nftset으로 OS 제한 때문에 BLOCKED입니다. 결함 13건(AUD-01~13)을 수정했으며 Critical·High는 없습니다. root 실행 2회와 재확인 1회의 결과는 `REGRESSION_REPORT.md`에 있습니다.
 
@@ -16,7 +16,7 @@
 | 06 | Stable Baseline Release (v0.3.0) | Completed (2026-12-10, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0)) |
 | 07 | AI Agent Boarding | Completed. 설치본에서 두 제공자의 전체 흐름 확인 (2026-12-11) |
 | 09-A | Standalone AI Security & Regression | Completed (2026-12-11, A3 포함) |
-| 10-A | Local AI Research Release | Completed: 로컬 릴리스 `v0.4.0-local.1` (2026-12-11, `docs/LOCAL_RELEASE.md`) |
+| 10-A | Local AI Research Release | Completed: 로컬 릴리스 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (2026-12-12, `docs/LOCAL_RELEASE.md`) |
 | 10-B | Private GitHub Backup | Completed: 비공개 저장소에 브랜치, 태그, 복구 패키지 보관 (2026-12-11) |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
