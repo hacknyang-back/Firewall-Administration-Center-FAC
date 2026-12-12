@@ -1,7 +1,7 @@
 """Brand check (docs/brand/FAC_Prompt_Official_Reference.png): mascot images load, one product name, no layout shift.
 
 Only the screens that show the mascot or the product name. Set FAC_BRAND_SHOTS=<dir> to keep screenshots.
-Run: pytest -q tests/e2e/test_brand.py
+Run: pytest -q tests/e2e/test_brand_ui.py
 """
 from __future__ import annotations
 

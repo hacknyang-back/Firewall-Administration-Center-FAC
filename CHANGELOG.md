@@ -8,7 +8,7 @@
 - 제품명을 `HackNyang FAC Aegis (이지스)`로 통일하고 부제는 `Firewall Administration Center`. 화면 제목, 로그인, About, 보고서 화면 제목, 공개 보안 검증 페이지에 반영
 - 로고 문구의 `FAC`만 공식 이미지의 붉은색(`--brand-red`). 화면의 강조색(Firewall Orange)과 레이아웃, 기능, 백엔드, 보안 로직은 그대로
 - 교육 영역 마스코트의 `>_` 커서 깜빡임을 눈 깜빡임으로 대체
-- 이전 로고 기준 이미지는 `docs/brand/previous-logo-v0.3.jpg`로 이동. 테스트 추가: `tests/backend/test_brand.py`, `tests/e2e/test_brand.py`
+- 이전 로고 기준 이미지는 `docs/brand/previous-logo-v0.3.jpg`로 이동. 테스트 추가: `tests/backend/test_brand.py`, `tests/e2e/test_brand_ui.py`
 
 ## [0.4.0-local.1] - 로컬 연구 빌드 (공개 배포 아님) — AI Agent Boarding (`feature/ai-agent-boarding`)
 
