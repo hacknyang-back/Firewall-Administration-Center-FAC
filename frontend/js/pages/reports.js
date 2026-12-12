@@ -13,7 +13,7 @@ import { zoneModel, aggregatePairs, appOf, groupBy } from '../components/netmode
 
 registerStrings('ko', {
   'rep.desc': '분석 엔진이 모은 기간별 트래픽·보안 보고서와 지금 이 순간의 스냅샷입니다. 인쇄용 HTML·CSV로 내보낼 수 있습니다.',
-  'rep.title': 'HackNyang FAC 상태 보고서', 'rep.generated': '{time} 생성 · 대상 {target}', 'rep.print': '인쇄 / PDF', 'rep.json': 'JSON 저장', 'rep.regen': '다시 만들기',
+  'rep.title': 'HackNyang FAC Aegis 상태 보고서', 'rep.generated': '{time} 생성 · 대상 {target}', 'rep.print': '인쇄 / PDF', 'rep.json': 'JSON 저장', 'rep.regen': '다시 만들기',
   'rep.summary': '요약', 'rep.traffic': '인터페이스별 누적 트래픽', 'rep.policies': '정책 적중', 'rep.pairs': '존 간 세션', 'rep.apps': '서비스별 세션', 'rep.events': '보안 이벤트',
   'rep.config': '구성 상태', 'rep.server': '기간 보고서 (분석 엔진)', 'rep.serverNone': '분석 엔진 보고서가 아직 없습니다. 지금 보이는 보고서는 실시간 스냅샷입니다.',
   'rep.ruleset': '룰셋', 'rep.rx': '수신', 'rep.tx': '송신', 'rep.kTraffic': '누적 트래픽', 'rep.kSessions': '활성 세션', 'rep.kEvents': '보안 이벤트', 'rep.kPolicies': '정책', 'rep.kUptime': '가동 시간',
@@ -26,7 +26,7 @@ registerStrings('ko', {
 });
 registerStrings('en', {
   'rep.desc': 'Traffic and security reports for a period, built by the analytics engine, plus a snapshot of right now. Export as printable HTML or CSV.',
-  'rep.title': 'HackNyang FAC status report', 'rep.generated': 'generated {time} · target {target}', 'rep.print': 'Print / PDF', 'rep.json': 'Save JSON', 'rep.regen': 'Regenerate',
+  'rep.title': 'HackNyang FAC Aegis status report', 'rep.generated': 'generated {time} · target {target}', 'rep.print': 'Print / PDF', 'rep.json': 'Save JSON', 'rep.regen': 'Regenerate',
   'rep.summary': 'Summary', 'rep.traffic': 'Cumulative traffic per interface', 'rep.policies': 'Policy hits', 'rep.pairs': 'Sessions by zone pair', 'rep.apps': 'Sessions by service', 'rep.events': 'Security events',
   'rep.config': 'Configuration', 'rep.server': 'Period reports (analytics engine)', 'rep.serverNone': 'No analytics-engine report yet. The report shown is a live snapshot.',
   'rep.ruleset': 'Ruleset', 'rep.rx': 'RX', 'rep.tx': 'TX', 'rep.kTraffic': 'Traffic (cumulative)', 'rep.kSessions': 'Active sessions', 'rep.kEvents': 'Security events', 'rep.kPolicies': 'Policies', 'rep.kUptime': 'Uptime',

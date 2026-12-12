@@ -79,7 +79,7 @@ function sidebar() {
   return h('aside.sidebar', { 'aria-label': t('app.full') },
     h('a.brand', { href: '#/dashboard', 'aria-label': t('app.name') },
       h('img', { src: CAT, alt: '' }),
-      h('div', h('div.brand-name', 'HackNyang ', h('b', 'FAC')), h('div.brand-sub', t('app.full')))),
+      h('div', h('div.brand-name', 'HackNyang ', h('b', 'FAC'), h('span.brand-aegis', ' Aegis')), h('div.brand-sub', t('app.full')))),
     h('nav.nav', { 'aria-label': 'main' },
       h('div.edu-entries', { role: 'group', 'aria-label': t('nav.edu') },
         h('a.edu-entry', { href: '#/easy', dataset: { path: 'easy' }, title: t('page.easy') }, icon('easy'), h('b', t('page.easy')), h('span', t('edu.easySub'))),
@@ -200,7 +200,7 @@ async function route() {
   });
   const groupLabel = r ? t('nav.' + r.group) : '';
   refs.crumb.replaceChildren(...(groupLabel ? [h('span.crumb-group', groupLabel), h('span.crumb-sep', { 'aria-hidden': 'true' }, '/')] : []), h('strong', r ? t('page.' + page) : '404'));
-  document.title = (r ? t('page.' + page) + ' · ' : '') + 'HackNyang FAC';
+  document.title = (r ? t('page.' + page) + ' · ' : '') + 'HackNyang FAC Aegis';
   const el = h('div.page', { dataset: { page } });
   refs.content.replaceChildren(el);
   refs.content.scrollTop = 0;
@@ -299,10 +299,10 @@ function renderLogin() {
   });
   root.replaceChildren(h('div.login-wrap',
     h('div.login-art',
-      h('div', h('img.big-cat', { src: CAT, alt: 'HackNyang' }),
+      h('div', h('img.big-cat', { src: CAT, alt: 'HackNyang FAC Aegis' }),
         h('h1', t('login.headline')), h('p', t('login.lead'))),
       h('div.term', h('div', h('b', 'fac@fw'), ':~$ nft list table inet fac'), h('div', h('b', 'fac@fw'), ':~$ conntrack -L -o extended'),
-        h('div', 'HackNyang FAC · Firewall Administration Center'))),
+        h('div', 'HackNyang FAC Aegis · Firewall Administration Center'))),
     h('div.login-form', form)));
   setTimeout(() => pass.focus(), 50);
   showingLogin = true;

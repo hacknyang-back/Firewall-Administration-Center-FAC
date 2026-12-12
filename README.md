@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="docs/screenshots/readme/aegis.svg" width="120" alt="HackNyang FAC의 빨간색 마스코트 Aegis. 방패 문장과 터미널 바이저를 단 고양이 얼굴">
+  <img src="docs/screenshots/readme/aegis.svg" width="120" alt="HackNyang FAC Aegis 마스코트. 은색 로봇 고양이 머리와 붉은 방패">
   <h1>HackNyang FAC Aegis</h1>
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.4.0--local.1-D7263D" alt="v0.4.0-local.1">
+    <img src="https://img.shields.io/badge/version-v0.4.0--local.2-D7263D" alt="v0.4.0-local.2">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
@@ -174,7 +174,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 09-A | Standalone AI Security & Regression | Completed |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
-| 10-A | Local AI Research Release | 로컬 릴리스 `v0.4.0-local.1`, 공개 배포 아님 ([기록](docs/LOCAL_RELEASE.md)) |
+| 10-A | Local AI Research Release | 로컬 릴리스 `v0.4.0-local.2`, 공개 배포 아님 ([기록](docs/LOCAL_RELEASE.md)) |
 | 10-B | Private GitHub Backup | Completed |
 | 10 | AI-Integrated Product Release | Planned |
 

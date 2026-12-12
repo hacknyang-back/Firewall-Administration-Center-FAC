@@ -8,7 +8,7 @@ HackNyang FAC v0.1.0 · Product Design: HackNyang
 |---|---|
 | 대표 색 | **Firewall Orange `#E87532`** (`--fac-orange`) · hover `#D0611F` · press `#A94B14` · soft `#FDEBDD` |
 | 캐릭터 | HackNyang 고양이: 주황 얼굴, 갈색 귀 안쪽(`#7A4A2E`), 짙은 바이저(`#0F1720`) 안의 흰색 `>_` 프롬프트 |
-| 로고 파일 | `frontend/img/hacknyang-cat.svg` (원본 참고 이미지 `hacknyang-logo-reference.jpg`를 벡터로 재구성) |
+| 로고 파일 | `frontend/img/hacknyang-cat.svg` (공식 기준 이미지 `docs/brand/FAC_Prompt_Official_Reference.png`를 벡터로 재구성) |
 | 표기 | “HackNyang FAC” / “Firewall Administration Center”. 기존 제품의 이름·아이콘·화면 구성은 사용하지 않음 |
 
 ### 고양이 사용 규칙

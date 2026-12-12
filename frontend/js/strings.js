@@ -2,7 +2,7 @@
 import { registerStrings } from './core.js';
 
 registerStrings('ko', {
-  'app.name': 'HackNyang FAC',
+  'app.name': 'HackNyang FAC Aegis',
   'app.full': 'Firewall Administration Center',
   'nav.menu': '메뉴', 'nav.overview': '개요', 'nav.network': '네트워크', 'nav.policy': '정책 및 객체', 'nav.monitor': '모니터', 'nav.security': '보안',
   'nav.services': 'VPN 및 QoS', 'nav.tools': '도구', 'nav.system': '시스템', 'nav.edu': '교육', 'nav.rail': '사이드바 접기/펼치기',
@@ -56,7 +56,7 @@ registerStrings('ko', {
 });
 
 registerStrings('en', {
-  'app.name': 'HackNyang FAC',
+  'app.name': 'HackNyang FAC Aegis',
   'app.full': 'Firewall Administration Center',
   'nav.menu': 'Menu', 'nav.overview': 'Overview', 'nav.network': 'Network', 'nav.policy': 'Policy & Objects', 'nav.monitor': 'Monitor', 'nav.security': 'Security',
   'nav.services': 'VPN & QoS', 'nav.tools': 'Tools', 'nav.system': 'System', 'nav.edu': 'Education', 'nav.rail': 'Collapse or expand sidebar',

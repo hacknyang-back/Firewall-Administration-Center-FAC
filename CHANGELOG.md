@@ -2,6 +2,14 @@
 
 형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전: [SemVer](https://semver.org/lang/ko/)
 
+## [0.4.0-local.2] - 브랜드 수정판 (공개 배포 아님)
+
+- 공식 브랜드 기준 이미지(`docs/brand/FAC_Prompt_Official_Reference.png`)에 맞춰 마스코트를 교체: 은색 로봇 고양이 머리, 붉은 귀 안쪽, 붉은 눈의 어두운 바이저, 흰 십자가 있는 붉은 방패. 사이드바, 로그인, About, 대시보드 이지 센터 카드, 공개 보안 검증 페이지, 파비콘, 이지 센터의 표정 있는 마스코트(기본·성공·실패), README
+- 제품명을 `HackNyang FAC Aegis (이지스)`로 통일하고 부제는 `Firewall Administration Center`. 화면 제목, 로그인, About, 보고서 화면 제목, 공개 보안 검증 페이지에 반영
+- 로고 문구의 `FAC`만 공식 이미지의 붉은색(`--brand-red`). 화면의 강조색(Firewall Orange)과 레이아웃, 기능, 백엔드, 보안 로직은 그대로
+- 교육 영역 마스코트의 `>_` 커서 깜빡임을 눈 깜빡임으로 대체
+- 이전 로고 기준 이미지는 `docs/brand/previous-logo-v0.3.jpg`로 이동. 테스트 추가: `tests/backend/test_brand.py`, `tests/e2e/test_brand.py`
+
 ## [0.4.0-local.1] - 로컬 연구 빌드 (공개 배포 아님) — AI Agent Boarding (`feature/ai-agent-boarding`)
 
 - AI 탑승 센터: Claude Code 또는 Codex CLI가 실습 Lab을 관측하고 방어를 제안. 변경은 관리자 승인 → 기존 적용·자동 롤백 흐름으로만 실행 ([docs/AI_AGENT_BOARDING.md](docs/AI_AGENT_BOARDING.md))
