@@ -286,6 +286,22 @@ def test_monitor_rotates_a_large_event_log_without_losing_lines(tmp_path, monkey
     assert m.old_path.read_text() == line * 5  # the new file did not replace the part still being read
 
 
+def test_monitor_goes_on_after_an_unfinished_line_in_the_rotated_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(suricata, "sc", lambda *a, **kw: {"ok": True})
+    m = ids.EveMonitor(tmp_path, "lab")
+    m.path.parent.mkdir(parents=True)
+    line = json.dumps({"event_type": "dns", "timestamp": ALERT["timestamp"], "dns": {"type": "query", "rrname": "a.example"}}) + "\n"
+    m.path.write_text(line)
+    m.ROTATE_BYTES = 10
+    assert m.poll()["lines"] == 1
+    with open(m.old_path, "a") as f:
+        f.write(line[:20])
+    assert m.poll()["lines"] == 0  # no new file yet: the line may still be completed
+    m.path.write_text(line * 3)
+    m.ROTATE_BYTES = 10 ** 6
+    assert sum(m.poll()["lines"] for _ in range(3)) == 3
+
+
 def test_block_manager_add_remove_resync_and_expiry(tmp_path, monkeypatch):
     fake = FakeRun()
     monkeypatch.setattr(ids.runner, "run", fake)

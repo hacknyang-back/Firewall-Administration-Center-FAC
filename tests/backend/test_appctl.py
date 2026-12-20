@@ -93,7 +93,10 @@ def test_suricata_app_rules_are_valid_and_unique():
     assert all(r["classtype"] == "fac-app" for r in rules)
 
 
-def test_fragment_rules_and_verdicts():
+def test_fragment_rules_and_verdicts(monkeypatch):
+    from fac.compiler.fragments import appctl as frag
+    schedule = frag._schedule
+    monkeypatch.setattr(frag, "_schedule", lambda r: schedule(r, 0))  # the result depends on the machine's time zone
     c = cfg({"enabled": True, "block_quic": True, "rules": [
         {"app": "youtube", "action": "allow", "src": ["LAN_NET"]},
         {"app": "streamcat", "action": "block"},
@@ -110,7 +113,7 @@ def test_fragment_rules_and_verdicts():
     assert 'ip saddr 192.168.10.0/24 ip daddr @app_youtube_4 counter return comment "fac:app:youtube"' in body
     assert 'ip daddr @app_streamcat_s4 counter reject with icmpx admin-prohibited comment "fac:app:streamcat"' in body
     assert 'iifname "ens34" ip daddr @app_meowtalk_s4 counter comment "fac:app:meowtalk"' in body
-    assert 'meta day { "Saturday", "Sunday" } meta hour "09:00"-"18:00" tcp dport 6881-6889 counter reject' in body
+    assert 'meta day { "Saturday", "Sunday" } meta hour "09:00:00"-"17:59:59" tcp dport 6881-6889 counter reject' in body
     assert any("ghost" in w for w in r.warnings)
     assert "app_control" not in compile_config(cfg({"enabled": False, "rules": [{"app": "streamcat"}]})).script
 
@@ -133,31 +136,42 @@ def test_fragment_passes_kernel_dry_run(tmp_path):
         subprocess.run(["ip", "netns", "del", ns])
 
 
-def _when(days, start, end):
+def _when(days, start, end, offset_min=0):
     from fac.compiler.fragments.appctl import _schedule
     c = cfg({"enabled": True, "rules": [{"app": "streamcat", "action": "block", "schedule": {"days": days, "start": start, "end": end}}]})
-    return [x.strip() for x in _schedule(c.app_control.rules[0])]
+    return [x.strip() for x in _schedule(c.app_control.rules[0], offset_min)]
 
 
-def test_overnight_schedule_continues_on_the_next_day():
-    assert _when(["fri"], "22:00", "06:00") == ['meta day "Friday" meta hour "22:00"-"23:59:59"', 'meta day "Saturday" meta hour "00:00"-"06:00"']
-    assert _when(["sun", "mon"], "23:00", "01:00")[1] == 'meta day { "Monday", "Tuesday" } meta hour "00:00"-"01:00"'
-    assert _when([], "22:00", "00:00") == ['meta hour "22:00"-"23:59:59"']
-    assert _when(["mon"], "00:00", "23:59") == ['meta day "Monday"']
+def test_schedule_names_the_utc_day_of_each_part():
+    assert _when(["fri"], "22:00", "06:00") == ['meta day "Friday" meta hour "22:00:00"-"23:59:59"', 'meta day "Saturday" meta hour "00:00:00"-"05:59:59"']
+    assert _when(["sun", "mon"], "23:00", "01:00")[1] == 'meta day { "Monday", "Tuesday" } meta hour "00:00:00"-"00:59:59"'
+    assert _when([], "22:00", "00:00") == ['meta hour "22:00:00"-"23:59:59"']
+    assert _when([], "00:00", "23:59") == [""]
+    # Seoul: Monday starts while it is still Sunday in UTC; New York: Friday evening is already Saturday in UTC
+    assert _when(["mon"], "00:00", "23:59", 540) == ['meta day "Sunday" meta hour "00:00:00"-"08:59:59"', 'meta day "Monday" meta hour "09:00:00"-"23:59:59"']
+    assert _when(["fri"], "22:00", "06:00", 540) == ['meta day "Friday" meta hour "22:00:00"-"05:59:59"']
+    assert _when(["fri"], "18:00", "23:00", -300) == ['meta day "Friday" meta hour "18:00:00"-"18:59:59"', 'meta day "Saturday" meta hour "19:00:00"-"22:59:59"']
 
 
 @pytest.mark.skipif(not NETNS, reason="needs root + nft")
-@pytest.mark.parametrize("tz", ["Asia/Seoul", "UTC", "America/New_York"])
+@pytest.mark.parametrize("tz", ["Asia/Seoul", "UTC", "America/New_York", "Asia/Kolkata", "Pacific/Kiritimati"])
 def test_schedule_matches_local_time_in_the_kernel(tz):
-    """nft stores hours in UTC: an overnight window must not cover the local day in zones far from UTC."""
+    """The kernel agrees with the local wall clock and weekday, also in zones far from UTC."""
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
     now = datetime.now(ZoneInfo(tz))
+    off = int(now.utcoffset().total_seconds() // 60)
     at = lambda m: (now + timedelta(minutes=m)).strftime("%H:%M")  # noqa: E731
-    rules = [(name, w) for name, (a, b) in {"in": (-600, 10), "out": (10, -10), "day_in": (-10, 10), "day_out": (120, 240)}.items()
-             for w in _when([], at(a), at(b))]
+    names = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    on = lambda m: [names[(now + timedelta(minutes=m)).weekday()]]  # noqa: E731
+    other = lambda m: [d for d in names if d not in on(m)]  # noqa: E731
+    # name: days, window; "y_" must match now, "n_" must not. A window belongs to the day on which it starts.
+    cases = {"y_long": ([], at(-600), at(10)), "n_rest": ([], at(10), at(-10)), "y_now": ([], at(-10), at(10)), "n_later": ([], at(120), at(240)),
+             "y_day": (on(-10), at(-10), at(10)), "n_otherday": (other(-10), at(-10), at(10)),
+             "y_daylong": (on(-600), at(-600), at(10)), "n_daylong": (other(-600), at(-600), at(10)),
+             "y_allday": (on(0), "00:00", "23:59"), "n_allday": (other(0), "00:00", "23:59")}
     script = "table inet t {\n chain o {\n type filter hook output priority 0;\n" + "".join(
-        f'{w} counter comment "{n}"\n' for n, w in rules) + "}\n}\n"
+        f'{w} counter comment "{n}"\n' for n, c in cases.items() for w in _when(*c, off)) + "}\n}\n"
     ns = "fac-sched"
     subprocess.run(["ip", "netns", "add", ns], check=True)
     try:
@@ -166,11 +180,12 @@ def test_schedule_matches_local_time_in_the_kernel(tz):
         run("ip", "link", "set", "lo", "up")
         run("nft", "-f", "-", input=script)
         run("ping", "-c1", "127.0.0.1")
-        hits = {"in": 0, "out": 0, "day_in": 0, "day_out": 0}
+        hits = dict.fromkeys(cases, 0)
         for x in json.loads(run("nft", "-j", "list", "table", "inet", "t"))["nftables"]:
             if "rule" in x:
                 hits[x["rule"]["comment"]] += next(e["counter"]["packets"] for e in x["rule"]["expr"] if "counter" in e)
-        assert hits["in"] and hits["day_in"] and not hits["out"] and not hits["day_out"], (tz, at(0), hits)
+        wrong = [n for n, v in hits.items() if bool(v) != n.startswith("y_")]
+        assert not wrong, (tz, now.isoformat(), wrong, script)
     finally:
         subprocess.run(["ip", "netns", "del", ns])
 

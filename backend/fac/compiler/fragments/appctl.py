@@ -12,6 +12,8 @@ Schedules use ``meta day`` / ``meta hour`` (firewall local time).
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from ...models import FacConfig
 
 BLOCK = "reject with icmpx admin-prohibited"
@@ -26,24 +28,33 @@ def _join(items: list[str]) -> str:
     return items[0] if len(items) == 1 else "{ " + ", ".join(items) + " }"
 
 
-def _schedule(rule) -> list[str]:
+def _schedule(rule, offset_min: int | None = None) -> list[str]:
+    """nft conditions for the rule's local time window; ``offset_min`` = minutes east of UTC (default: this machine now)."""
     sc = rule.schedule
-    if not sc:
+    if not sc or (not sc.days and sc.start == "00:00" and sc.end == "23:59"):
         return [""]
     from ...engine.appctl import DAYS
     names = list(DAYS)
+    if offset_min is None:
+        offset_min = int(datetime.now().astimezone().utcoffset().total_seconds() // 60)
+    start, end = (int(x[:2]) * 60 + int(x[3:]) for x in (sc.start, sc.end))
+    if sc.end == "23:59":
+        end = 1440
+    if end <= start:
+        end += 1440  # overnight: the window belongs to the day it starts on
 
-    def day(shift: int = 0) -> str:
-        return f"meta day {_join([_q(DAYS[names[(names.index(d) + shift) % 7]]) for d in sc.days])} " if sc.days else ""
-    end = "23:59:59" if sc.end == "23:59" else sc.end
-    if sc.start == "00:00" and end == "23:59:59":
-        return [day()]
-    # Always a range with both ends: nft compares in UTC, so an open ">= 22:00" in UTC+9 also matches 00:00-09:00.
-    if sc.start < sc.end:
-        return [f'{day()}meta hour {_q(sc.start)}-{_q(end)} ']
-    # overnight, e.g. Friday 22:00-06:00: Friday evening and Saturday morning
-    return [f'{day()}meta hour {_q(sc.start)}-"23:59:59" ',
-            *([f'{day(1)}meta hour "00:00"-{_q(sc.end)} '] if sc.end != "00:00" else [])]
+    def clock(sec: int) -> str:
+        return _q(f"{sec // 3600 % 24:02d}:{sec // 60 % 60:02d}:{sec % 60:02d}")
+    # nft turns "meta hour" from local time into UTC, but the kernel reads "meta day" as the UTC weekday:
+    # cut the window at UTC midnight and name the UTC day of each part.
+    # shortcut: UTC offset of the moment of apply, kernel clock in UTC; re-apply on a DST change (or read sys_tz) when such hosts matter
+    out, a, b = [], start - offset_min, end - offset_min
+    while a < b:
+        day, cut = a // 1440, min(b, (a // 1440 + 1) * 1440)
+        days = f"meta day {_join([_q(DAYS[names[(names.index(d) + day) % 7]]) for d in sc.days])} " if sc.days else ""
+        out.append(f"{days}meta hour {clock((a + offset_min) * 60)}-{clock((cut + offset_min) * 60 - 1)} ")
+        a = cut
+    return out
 
 
 def fragment(cfg: FacConfig) -> dict:

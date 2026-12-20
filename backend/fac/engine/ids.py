@@ -565,11 +565,15 @@ class EveMonitor:
                 self.last_poll = time.time()
                 self._rotate()
                 return res
+            closed = path == self.old_path and self.path.exists()  # checked before reading: nothing is added after this
             with open(path, "rb") as f:
                 f.seek(self.offset)
                 chunk = f.read(max_bytes)
             end = chunk.rfind(b"\n")
             if end < 0:
+                if closed:  # this line never gets finished: go on with the new file
+                    self.offset += len(chunk)
+                    self._save_offset()
                 return res
             self.offset += end + 1
             cfg = self.cfg_provider() if self.cfg_provider else None
