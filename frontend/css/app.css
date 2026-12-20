@@ -132,7 +132,11 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 .topbar .spacer { flex: 1; }
 .tb-ops, .tb-prefs { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb-label { font-size: 12px; color: var(--text-3); white-space: nowrap; }
-.tb-prefs { padding-left: 12px; border-left: 1px solid var(--border); }
+.tb-prefs { padding-left: 12px; border-left: 1px solid var(--border); flex: none; }
+/* when the row gets short the state text gives way (full text in the tooltip), never a button */
+.tb-ops .seg, .visor > * { flex: none; }
+.visor { min-width: 0; }
+.visor .vlabel { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* narrow screens: sidebar becomes a drawer opened from the top bar */
 .icon-btn.nav-toggle { display: none; }
@@ -147,20 +151,19 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
   .topbar .cmdk-btn, .topbar .tb-label, .crumb .crumb-group, .crumb .crumb-sep, .rail-toggle { display: none; }
   .tb-prefs { padding-left: 0; border-left: 0; }
 }
-/* phones: two rows - page + preferences, then target + commit state across the full width */
-@media (max-width: 640px) {
+/* phones, and wherever one row is too short for all buttons: two rows - page + preferences, then target + commit state */
+@media (max-width: 1100px) {
   .topbar { flex-wrap: wrap; row-gap: 8px; padding: 8px 12px; }
   .topbar .spacer { display: none; }
   .crumb { flex: 1; }
   .tb-ops { order: 3; flex: 1 0 100%; justify-content: space-between; }
-  .tb-ops .visor { min-width: 0; }
-  .tb-ops .visor .vlabel { display: inline; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tb-ops .visor .vlabel { display: inline; }
   .tb-prefs .seg button { padding: 4px 8px; }
 }
 @media (max-width: 420px) {
   .tb-ops .seg button { padding: 4px 8px; }
   .tb-ops .visor { gap: 6px; padding-left: 9px; }
-  .tb-ops .visor .vlabel, .tb-ops .visor .vtgt { display: none; }  /* the target switch is right beside it */
+  .tb-ops .visor .vlabel { display: none; }
 }
 
 /* segmented control */
@@ -1094,6 +1097,7 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .report-sheet section { min-width: 0; }
 /* narrow desktops: keep the top bar on one line */
 .topbar > * { white-space: nowrap; }
+@media (max-width: 1400px) { .visor .vtgt { display: none; } }  /* the target switch is right beside it */
 @media (max-width: 1280px) {
   .cmdk-btn { min-width: 0; }
   .cmdk-btn > span:not(.kbd) { display: none; }

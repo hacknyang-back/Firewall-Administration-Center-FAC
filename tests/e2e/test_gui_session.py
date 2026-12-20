@@ -220,3 +220,18 @@ def test_old_values_are_not_shown_as_live(pg, base):
     pg.reload()
     pg.get_by_text("No new values for: sessions").wait_for()
     assert "unknown" in pg.locator(".mini-eng [data-eng=dns]").inner_text()
+
+
+def test_no_top_bar_button_is_covered_at_any_width(pg, base):
+    pg.evaluate("localStorage.setItem('fac.target', 'lab')")
+    pg.reload()
+    pg.wait_for_selector(".visor .vbtn.primary")
+    bad = []
+    for w in (360, 390, 600, 660, 700, 768, 820, 901, 960, 1024, 1101, 1180, 1281, 1366, 1401, 1440, 1920):
+        pg.set_viewport_size({"width": w, "height": 900})
+        pg.wait_for_timeout(250)  # the side bar slides away below 900 px
+        bad += [(w, x) for x in pg.evaluate("""() => [...document.querySelectorAll('.topbar button')].filter((b) => b.offsetParent).filter((b) => {
+          const r = b.getBoundingClientRect();
+          return [r.left + 3, r.right - 3].some((x) => !b.contains(document.elementFromPoint(x, (r.top + r.bottom) / 2)));
+        }).map((b) => b.ariaLabel || b.innerText)""")]
+    assert not bad
