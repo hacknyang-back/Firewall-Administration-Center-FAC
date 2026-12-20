@@ -40,6 +40,7 @@ Claude Code나 Codex CLI를 FAC에 "탑승"시켜 **실습 Lab의 방화벽**을
 
 ### 설치된 서비스 (root로 실행)
 
+0. 어댑터는 선택 설치입니다: `sudo ./install.sh --with-agent` (개발 환경은 `requirements-dev.txt`에 포함).
 1. 프로그램 파일의 소유자가 root여야 합니다. v0.3.0 이하의 `install.sh`로 설치했다면 파일을 푼 사용자의 소유일 수 있습니다.
    ```bash
    sudo chown -R root:root /opt/fac && sudo chmod -R go-w,a+rX /opt/fac

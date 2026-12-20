@@ -134,7 +134,7 @@ def client(data_dir, monkeypatch):
     monkeypatch.setattr("fac.app.AUTH_DISABLED", True)
     from fac.app import create_app
     app = create_app(data_dir)
-    return TestClient(app), data_dir
+    return TestClient(app, headers={"X-FAC-Request": "1"}), data_dir
 
 
 def test_analytics_api(client):

@@ -49,7 +49,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 |---|---|---|---|---|
 | NET-01 | 실제 인터페이스 목록(상태, MAC, MTU, 주소, 종류, VLAN, 통계)을 `ip -j -d addr`로 표시 | P0 | ✅ | `engine/system.py:get_links` |
 | NET-02 | 존(WAN/LAN/DMZ/Guest/Mgmt/VPN/Custom) 정의, 인터페이스는 한 존에만 소속 | P0 | ✅ | `models.Zone`, 교차검증 |
-| NET-03 | 관리 인터페이스 설정(주소, MTU, up/down, VLAN 802.1Q 생성) → iproute2 명령 계획 생성·적용 | P0 | ✅🔵 | `engine/network.py` (계획/적용 구현, 자동 롤백 미적용) |
+| NET-03 | 관리 인터페이스 설정(주소, MTU, up/down, VLAN 802.1Q 생성) → iproute2 명령 계획 생성·적용 | P0 | ✅🔵 | `engine/network.py` (자동 롤백은 NET-08) |
 | NET-04 | 정적 라우트 CRUD, FAC 라우트는 `proto 250`으로 태그해 다른 라우트와 분리 | P0 | ✅🔵 | `engine/network.py` |
 | NET-05 | 라우팅 테이블 실시간 조회, `ip route get` 기반 경로 질의 | P0 | ✅ | `system.get_routes/route_get` |
 | NET-06 | 네트워크 토폴로지 시각화(존→인터페이스, Lab 토폴로지) | P0 | 🟢 | `frontend/js/pages/network.js` |
@@ -61,7 +61,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 
 | ID | 요구사항 | 우선 | 상태 | 구현 위치 |
 |---|---|---|---|---|
-| POL-01 | 주소 객체: host / network / range / group(중첩, 순환 방지), IPv4·IPv6 | P0 | ✅ | `models.AddressObject`, `compiler/nft.AddressResolver` |
+| POL-01 | 주소 객체: host / network / range / group(중첩, 순환 방지), IPv4·IPv6 | P0 | ✅ | `models.AddressObject`, `compiler/nft.AddressResolver`. IPv6는 컴파일과 커널 사전검증까지 확인했고 실제 IPv6 트래픽은 미검증(Lab은 IPv4만 보냄) |
 | POL-02 | 서비스 객체: tcp/udp(포트·범위), icmp, icmpv6, any | P0 | ✅ | `models.ServiceObject` |
 | POL-03 | 존 기반 forward 정책, 첫 일치, 순서 변경(이동), 활성/비활성 | P0 | ✅ | `compile_policy`, `/api/policies/move` |
 | POL-04 | 동작 accept / drop / reject(`icmpx admin-prohibited`) | P0 | ✅ | `_verdict` |
@@ -100,6 +100,9 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 | CFG-08 | 비상 해제(FAC 테이블 제거) | P0 | ✅ | `/api/disable` |
 | CFG-09 | 리비전 간 구조적 diff(추가/삭제/변경), 생성된 nft diff | P1 | 🟡 | 룰셋 화면에서 live vs candidate 텍스트 diff만 |
 | CFG-10 | 확인 시간 연장(+60초) | P1 | ✅ | |
+| CFG-12 | 확정 구성을 복원하지 못하면 통과 통신을 막고 관리 존의 관리 접속만 유지, 화면에 표시하고 다시 시도. 부팅 때 차단 룰셋을 먼저 올림 | P0 | 🟡🔵 | `compiler/nft.py:compile_lockdown`, `deploy/fac-lockdown.service`. 네임스페이스 검증, 실제 재부팅 미검증 |
+| CFG-13 | 확인은 새 연결에서 온 요청만 인정, 확인·롤백 요청에 적용 번호 | P0 | ✅🔵 | `app.py`, `engine/apply.py` |
+| CFG-14 | 실습은 별도 실습 초안에서 진행(관리자 후보 구성과 분리, 호스트 적용 불가) | P0 | ✅ | `store.py:DRAFT` |
 | CFG-11 | 구성 내보내기/가져오기(JSON) | P1 | 🟡 | `GET/PUT /api/config` API만 |
 
 ### 4.5 모니터링·분석 (MON)
@@ -107,10 +110,10 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 | ID | 요구사항 | 우선 | 상태 | 구현 위치 |
 |---|---|---|---|---|
 | MON-01 | 대시보드: 시스템, 룰셋 상태, 정책 적중, 세션 통계, 기본 차단 수, 처리량, 엔진/IDS 상태 | P0 | ✅🟢 | `/api/dashboard` |
-| MON-02 | 실시간 세션(conntrack, IPv4+IPv6, orig/reply 튜플, NAT 배지, 패킷/바이트) 및 세션 종료 | P0 | ✅ | `get_sessions`, `kill_session` |
+| MON-02 | 실시간 세션(conntrack, IPv4+IPv6, orig/reply 튜플, NAT 배지, 패킷/바이트) 및 세션 종료 | P0 | ✅ | `get_sessions`, `kill_session`. IPv6 세션은 파서 테스트까지, 실제 트래픽 미검증 |
 | MON-03 | 인터페이스 처리량(bps/pps) 실시간 그래프 | P0 | ✅ | `get_throughput` (다중 뷰어 시 측정 창이 짧아짐: 알려진 제한) |
 | MON-04 | 방화벽 로그(커널 로그 `FAC:` 접두사 파싱, journalctl → dmesg 대체) | P0 | ✅🔵 | `get_fw_log` |
-| MON-05 | ulogd2/NFLOG 기반 JSON 로그, 보존·검색 | P1 | ✅ | ENGINE_RESEARCH 권장 |
+| MON-05 | ulogd2/NFLOG 기반 JSON 로그, 보존·검색 | P1 | ⬜ | 구현 없음. 방화벽 로그는 커널 로그(MON-04), 위협 이벤트 보존은 SQLite(`engine/analytics.py`) |
 | MON-06 | 보고서(일/주간 상위 정책·호스트·차단) | P1 | ✅ | |
 | MON-07 | 애플리케이션 가시성(nDPI/ntopng 연동) | P2 | ✅🔵 | nDPI 라이선스 검토 필요 |
 
@@ -163,13 +166,14 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 
 | ID | 요구사항 | 우선 | 상태 | 구현 위치 |
 |---|---|---|---|---|
-| SYS-01 | 로컬 관리자 로그인(scrypt), HttpOnly+SameSite=Strict 세션, CSRF 헤더 | P0 | ✅ | `auth.py`, `app.py:user` |
+| SYS-01 | 로컬 관리자 로그인(scrypt), 헤더로 보내는 세션(`X-FAC-Session`, 탭마다 로그인, 최대 24시간), CSRF 헤더 | P0 | ✅ | `auth.py`, `app.py:user` |
 | SYS-02 | HTTPS(자체 서명 인증서) | P0 | ✅ | `install.sh`, `run.sh --prod` |
 | SYS-03 | 엔진 설치 상태·버전 | P0 | ✅ | `/api/engines` |
-| SYS-04 | 비밀번호 변경 | P0 | ✅ | `/api/password` |
+| SYS-04 | 비밀번호 변경(현재 비밀번호 확인, 다른 세션 종료) | P0 | ✅ | `/api/password` |
 | SYS-05 | 다중 사용자/역할(읽기 전용, 학습자) | P1 | ⬜ | |
 | SYS-06 | 백업/복원, 펌웨어식 업그레이드 | P1 | ⬜ | |
-| SYS-07 | 로그인 시도 제한 | P1 | ⬜ | |
+| SYS-07 | 로그인 시도 제한 | P1 | ✅ | `auth.py` |
+| SYS-08 | 커지는 파일의 상한·회전: EVE 로그, 감사 로그(압축 보관), 캡처, 리비전 | P1 | ✅ | `engine/ids.py`, `store.py`, `engine/capture.py` |
 
 ### 4.11 AI 탑승 (AIB, 개발 브랜치)
 
@@ -228,4 +232,4 @@ v0.2.0의 목표는 v0.1에서 "설정 생성·미리보기"에 머물던 엔진
 | EDU | Easy Center 30개 실습(엔진 실습 9개 포함), Learning Center 23개 레슨, 용어집 80개, 샌드박스 엔진 토글 | `frontend/js/edu/` | ✅ 실제 Lab e2e |
 | SYS | `run.sh --doctor` 자가 진단(ko/en/json), `install.sh --with-all / --uninstall [--purge]` | `backend/fac/doctor.py`, `install.sh` | ✅ (systemd 🔵) |
 
-남은 P1/P2: 다중 사용자/역할(SYS-05), 로그인 시도 제한(SYS-07), 백업/복원(SYS-06), 리비전 구조적 diff(CFG-09 일부), 스케줄 정책(POL-11), 위협 인텔 목록 자동 갱신(POL-13), IPv6 NAT(NAT-06), TShark 해석(TOOL-05), 강사 모드(EDU-08).
+남은 P1/P2: 다중 사용자/역할(SYS-05), 백업/복원(SYS-06), 리비전 구조적 diff(CFG-09 일부), 스케줄 정책(POL-11), 위협 인텔 목록 자동 갱신(POL-13), IPv6 NAT(NAT-06), TShark 해석(TOOL-05), 강사 모드(EDU-08).

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -37,7 +38,7 @@ TURN_SEC = 240
 REVIEW_WAIT = 15      # longer validation (suricata -T with ET Open: minutes) goes on after the answer; Codex stops waiting at 30 s
 MAX_RESULT = 16000    # characters of one tool result sent to the provider
 MAX_ARGS = 8000       # characters of one tool call; nothing larger is stored
-OPEN = ("applied",)   # proposal states that still wait for confirm / rollback
+OPEN = ("applied", "active", "executing", "rollback_failed")   # executed changes that may still be in effect
 
 SYSTEM = """You are the AI operator on board HackNyang FAC (Aegis), a firewall administration center. You defend an isolated \
 Practice Lab during an exercise started by an administrator.
@@ -67,7 +68,11 @@ class Manager:
         self.reviewing: str | None = None    # id of the session whose proposal is being validated
         self.pending_apply: dict[str, object] = {}   # proposal id -> PendingApply
         self.stopping = threading.Event()
-        self._recover()
+        try:
+            self._recover()
+        except Exception:  # the firewall must start whatever the last AI record looks like; its files stay as they are
+            logging.getLogger("fac").exception("the last AI session could not be read")
+            self.s, self.events = None, []
 
     # ------------------------------------------------------------------ records
 
@@ -97,7 +102,7 @@ class Manager:
         if d.name.startswith("fac-agent-") and d.parent == Path(tempfile.gettempdir()):
             _kill_leftover(str(d))
             shutil.rmtree(d, ignore_errors=True)
-        active = {b["ip"]: b for b in ids.BlockManager(self.c.data_dir).list(tools.LAB, 0)["active"]}
+        active = {b["ip"]: b for b in ids.BlockManager(self.c.data_dir).list(tools.LAB, 0)["active"] if b["source"] == tools.ACTOR}
         for p in self.s["proposals"]:
             if p["state"] == "executing" and p["rollback"] == "unblock":
                 b = active.get(p["change"]["ip"])
@@ -379,7 +384,7 @@ class Manager:
                 self.stop_ai("system", "budget_tool_calls")
                 raise AgentError("budget", "tool call budget is used up; the session has ended")
             m["tool_calls"] += 1
-            verifying = any(p["state"] in OPEN for p in self.s["proposals"])
+            verifying = any(p["state"] == "applied" for p in self.s["proposals"])
             self._set(activity="proposing" if t and t.kind == "propose" else "verifying" if verifying or (t and t.kind == "verify")
                       else "observing")
             big = len(json.dumps(args, ensure_ascii=False)) > MAX_ARGS
@@ -416,8 +421,8 @@ class Manager:
         if self.s["owner"] != "ai":
             raise tools.ToolError("the administrator has taken control; observe only")
         with self.lock:
-            if any(p["state"] in ("pending", "executing", "applied") for p in self.s["proposals"]):
-                raise tools.ToolError("a proposal is already waiting for a decision or confirmation; end your turn")
+            if any(p["state"] in ("pending", "executing", "applied", "rollback_failed") for p in self.s["proposals"]):
+                raise tools.ToolError("a proposal is already waiting for a decision, a confirmation or a failed rollback; end your turn")
             sid = self.s["id"]
             if self.reviewing == sid:
                 raise tools.ToolError("your previous proposal is still being validated (this can take minutes); end your turn")
@@ -425,7 +430,7 @@ class Manager:
             p = {"id": f"p{len(self.s['proposals']) + 1}", "tool": name, "args": a.model_dump(), "change": tools.change(a),
                  "reason": a.reason, "evidence": a.evidence, "expected_impact": a.expected_impact,
                  "rollback": None, "validation": None, "state": "validating", "created": time.time(),
-                 "base": tools.config_hash(tools.lab_config(self.c)), "decided_by": None, "decided": None,
+                 "before": None, "base": tools.config_hash(tools.lab_config(self.c)), "decided_by": None, "decided": None,
                  "response": None, "availability": None, "note": None}
         t = threading.Thread(target=self._review, args=(sid, p, a), daemon=True)
         t.start()
@@ -464,7 +469,7 @@ class Manager:
                     self.event("system", "outcome", "invalid", {"proposal": p["id"]}, ok=False)
                     self._prompt(f"Proposal {p['id']} did not pass validation and was not shown for approval: {err[:800]}")
                 return
-            p.update(change=rv["change"], rollback=rv["rollback"], validation=rv["validation"], state="pending")
+            p.update(change=rv["change"], before=rv["before"], rollback=rv["rollback"], validation=rv["validation"], state="pending")
             if not listed:
                 self.s["proposals"].append(p)
             self._save()
@@ -564,8 +569,10 @@ class Manager:
                     self._sync()
                     return p["state"] == "rolled_back"
                 r = self.c.am.rollback(user, f"AI proposal {p['id']}: {why}")
-            elif p["state"] == "active":
-                r = ids.BlockManager(self.c.data_dir).remove(tools.LAB, p["change"]["ip"], user=user)
+            elif p["state"] == "active" or (p["state"] == "rollback_failed" and p["rollback"] == "unblock"):
+                r = ids.BlockManager(self.c.data_dir).remove(tools.LAB, p["change"]["ip"], user=user, source=tools.ACTOR)
+            elif p["state"] == "rollback_failed":  # try again
+                r = self.c.am.restore_confirmed(user, tools.LAB, f"AI proposal {p['id']}: {why}")
             else:
                 return False
             p["state"] = "rolled_back" if r["ok"] else "rollback_failed"
@@ -646,7 +653,7 @@ class Manager:
                 raise AgentError("no_experiment", "no experiment is running")
             self._set(experiment_status="stopped")
         self._sync()
-        undone = [p["id"] for p in self.s["proposals"] if p["state"] in ("applied", "active") and self._undo(p, user, "experiment_stopped")]
+        undone = [p["id"] for p in self.s["proposals"] if p["state"] in OPEN and self._undo(p, user, "experiment_stopped")]
         with self.lock:
             if self.s["rounds"] and not self.s["rounds"][-1]["closed"]:
                 self.s["rounds"][-1].update(closed=True, phase="done", result="stopped", ended=time.time())
@@ -669,12 +676,16 @@ class Manager:
             self._need_settled()
             self._cancel_pending("baseline_restored")
             for p in self.s["proposals"]:
-                if p["state"] in ("applied", "active"):
+                if p["state"] in OPEN:
                     self._undo(p, user, "baseline_restored")
             cfg = FacConfig.model_validate(base["config"])
-            r = {"ok": True}
-            if tools.config_hash(tools.lab_config(self.c)) != self.s["baseline"]["hash"]:
-                r = self.c.am.apply_config(cfg, user, f"baseline of {self.s['experiment_id']}", tools.LAB, 0)
+            # always load it: equal saved configurations do not prove that the kernel holds the same rules
+            changed = tools.config_hash(tools.lab_config(self.c)) != self.s["baseline"]["hash"]
+            r = self.c.am.apply_config(cfg, user, f"baseline of {self.s['experiment_id']}", tools.LAB, 0, record_revision=changed)
+            if r["ok"]:
+                for p in self.s["proposals"]:
+                    if p["state"] == "rollback_failed" and p["rollback"] == "configuration":
+                        p["state"] = "rolled_back"
         now = tools.config_hash(tools.lab_config(self.c))
         av = tools.availability()
         bad = tools.regressions(self.s["availability"], av) if self.s["availability"] else []
@@ -799,7 +810,7 @@ class Manager:
             self._sync()
             live = tools.config_hash(tools.lab_config(self.c))
             rec = {"baseline_available": s["baseline"]["available"], "configuration_changed": s["baseline"]["available"] and live != s["baseline"]["hash"],
-                   "open_changes": [p["id"] for p in s["proposals"] if p["state"] in ("applied", "active", "executing")]}
+                   "open_changes": [p["id"] for p in s["proposals"] if p["state"] in OPEN]}
             return {"mode": "ai" if self.active and s["owner"] == "ai" else "user", "now": time.time(),
                     "session": {k: v for k, v in s.items() if not k.startswith("_") and k != "thread"}
                     | {"proposals": [p | {"deadline": getattr(self.pending_apply.get(p["id"]), "deadline", None)} for p in s["proposals"]]},

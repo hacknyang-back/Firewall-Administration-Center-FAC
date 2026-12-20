@@ -265,6 +265,27 @@ def test_monitor_ingests_incrementally_and_blocks(tmp_path, monkeypatch):
     assert m2.offset == m.offset and m2.poll()["lines"] == 0
 
 
+def test_monitor_rotates_a_large_event_log_without_losing_lines(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(suricata, "sc", lambda d, t, cmd, **kw: asked.append(cmd) or {"ok": True})
+    m = ids.EveMonitor(tmp_path, "lab")
+    m.ROTATE_BYTES = 300
+    m.path.parent.mkdir(parents=True)
+    line = json.dumps({"event_type": "dns", "timestamp": ALERT["timestamp"], "dns": {"type": "query", "rrname": "a.example"}}) + "\n"
+    m.path.write_text(line * 3)
+    assert m.poll()["lines"] == 3 and asked == ["reopen-log-files"]
+    assert m.old_path.exists() and not m.path.exists()
+    with open(m.old_path, "a") as f:  # Suricata still writes to the renamed file until it reopens
+        f.write(line)
+    assert ids.EveMonitor(tmp_path, "lab").offset == m.offset
+    assert m.poll()["lines"] == 1 and asked == ["reopen-log-files"] * 2
+    with open(m.old_path, "a") as f:
+        f.write(line)
+    m.path.write_text(line)
+    assert [m.poll()["lines"] for _ in range(3)] == [1, 1, 0]
+    assert m.old_path.read_text() == line * 5  # the new file did not replace the part still being read
+
+
 def test_block_manager_add_remove_resync_and_expiry(tmp_path, monkeypatch):
     fake = FakeRun()
     monkeypatch.setattr(ids.runner, "run", fake)

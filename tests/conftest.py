@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 # Tests log in with a known password; production has no default (random first password).
 os.environ.setdefault("FAC_ADMIN_PASSWORD", "hacknyang")
+# Tests create and destroy a Lab of their own. "fac" is the Lab of a FAC that may be running here (a class).
+if os.environ.get("FAC_LAB_PREFIX", "fac") == "fac":
+    os.environ["FAC_LAB_PREFIX"] = "fact"
 
 
 def _can_netns() -> bool:

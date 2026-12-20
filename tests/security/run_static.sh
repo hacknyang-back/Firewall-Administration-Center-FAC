@@ -38,7 +38,7 @@ step pip-audit
 "$T/venv/bin/pip-audit" --version > "$OUT/pip-audit.version"
 .venv/bin/python -m pip freeze --exclude-editable > "$OUT/freeze-dev.txt"
 # the runtime set an install gets (requirements.txt resolved in a clean venv)
-V=$(mktemp -d); python3 -m venv "$V" && "$V/bin/pip" install -q -r requirements.txt && "$V/bin/pip" freeze > "$OUT/freeze-runtime.txt"; rm -rf "$V"
+V=$(mktemp -d); python3 -m venv "$V" && "$V/bin/pip" install -q -r requirements.txt -r requirements-agent.txt && "$V/bin/pip" freeze > "$OUT/freeze-runtime.txt"; rm -rf "$V"
 for n in runtime dev; do
   "$T/venv/bin/pip-audit" -r "$OUT/freeze-$n.txt" --format json -o "$OUT/pip-audit-$n.json" --progress-spinner off > "$OUT/pip-audit-$n.log" 2>&1; rc pip-audit-$n $?
 done

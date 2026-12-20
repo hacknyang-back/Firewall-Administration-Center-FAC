@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -41,7 +42,15 @@ LABS = [
     "first-ping", "default-deny", "policy-order", "masquerade", "port-forward",
     "dns-policy", "http-vhost", "ip-vs-name", "tls-sni", "egress-c2",
     "dmz-least-priv", "shadow-hunt", "udp-state", "bulk-baseline", "find-the-rule", "broken-office",
+    "first-policy", "zone-isolation", "drop-vs-reject", "stateful", "sim-vs-real",
 ]
+
+
+def test_no_lab_is_left_out():
+    """Every lab of the Easy Center runs here or in test_edu_seclabs.py."""
+    from test_edu_seclabs import SEC_LABS
+    ids = {m for f in (ROOT / "frontend/js/edu/content").glob("labs*.js") for m in re.findall(r"^    id: '([a-z0-9-]+)'", f.read_text(), re.M)}
+    assert ids == set(LABS) | set(SEC_LABS)
 
 
 def _free_port() -> int:
@@ -105,6 +114,7 @@ def _special(lab, i, st, pg):
 
 @pytest.mark.parametrize("lab", LABS)
 def test_lab_end_to_end(server, browser, lab):
+    before = _get(server, "/config")
     ctx = browser.new_context(viewport={"width": 1360, "height": 900})
     ctx.add_init_script("localStorage.setItem('fac.lang','en');")
     pg = ctx.new_page()
@@ -129,8 +139,58 @@ def test_lab_end_to_end(server, browser, lab):
     # auto-restore: no snapshot left and no lab leftovers in the candidate config
     pg.wait_for_function("() => !Object.keys(localStorage).some((k) => k.startsWith('fac.edu.snap.'))", timeout=30000)
     cfg = _get(server, "/config")
+    assert cfg == before, "the lab changed the administrator's configuration"
+    assert not _get(server, "/config/draft")["active"]
     left = [p["id"] for p in cfg["policies"] if p.get("comment") == "edu lab"]
     left += [n["id"] for n in cfg["nat"] if n.get("comment") == "edu lab"]
     assert not left, f"leftovers after {lab}: {left}"
     assert not errors, errors
+    ctx.close()
+
+
+def _press(pg, i):
+    st = pg.locator(".edu-step").nth(i)
+    if st.locator(".edu-guess button").count():
+        st.locator(".edu-guess button").first.click()
+    st.locator(".edu-step-actions button").first.click()
+    st.locator(".edu-verdict:not([hidden]), .edu-error").first.wait_for(timeout=90000)
+    return st
+
+
+def _open(server, browser, lab):
+    ctx = browser.new_context(viewport={"width": 1360, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.lang','en');")
+    pg = ctx.new_page()
+    pg.goto(f"{server}/edu-dev.html?lang=en#/easy/{lab}")
+    pg.wait_for_selector(".edu-step")
+    return ctx, pg
+
+
+def test_a_dead_server_is_not_a_block(server, browser):
+    """The connection fails without the firewall: the "blocked" step must not pass."""
+    prefix = os.environ["FAC_LAB_PREFIX"]
+    ctx, pg = _open(server, browser, "first-policy")
+    assert _press(pg, 0).locator(".edu-verdict.is-ok").count() == 1
+    cut = ["ip", "netns", "exec", f"{prefix}-lan", "ip", "route"]
+    subprocess.run([*cut, "add", "blackhole", "203.0.113.50/32"], check=True)  # the packet never reaches the firewall
+    try:
+        st = _press(pg, 1)
+        assert st.locator(".edu-verdict.is-ok").count() == 0 and "no firewall rule" in st.inner_text()
+    finally:
+        subprocess.run([*cut, "del", "blackhole", "203.0.113.50/32"], check=True)
+    ctx.close()
+
+
+def test_the_log_step_fails_without_logging(server, browser):
+    ctx, pg = _open(server, browser, "find-the-rule")
+    assert _press(pg, 0).locator(".edu-verdict.is-ok").count() == 1
+    # logging of denied traffic off, inside the practice draft
+    pg.evaluate("""async () => {
+      const api = (await import('/js/api.js')).eduApi;
+      const cfg = await api.get('/config'); cfg.settings.log_denied = false; await api.put('/config', cfg);
+      const r = await api.post('/apply', { target: 'lab', confirm_timeout: 0, message: 'no log' });
+      if (!r.ok) throw new Error(JSON.stringify(r));
+    }""")
+    assert _press(pg, 1).locator(".edu-verdict.is-ok").count() == 1
+    assert _press(pg, 2).locator(".edu-verdict.is-ok").count() == 0
     ctx.close()

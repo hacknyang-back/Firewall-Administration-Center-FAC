@@ -38,7 +38,7 @@ registerStrings('ko', {
   'ab.restored': '기준 상태로 복원하고 정상 서비스를 확인했습니다', 'ab.restoreFail': '복원을 확인하지 못했습니다',
   'ab.stopped': 'AI를 중지했습니다', 'ab.expStopped': '실험을 중지했습니다. 되돌린 변경 {u}건, 남은 변경 {k}건',
   'ab.recover': '복구 필요', 'ab.recoverChanged': 'Lab 설정이 세션 시작 시점과 다릅니다.', 'ab.recoverClean': 'Lab 설정이 세션 시작 시점과 같습니다.', 'ab.noBaseline': '세션 시작 시 확정된 Lab 설정이 없어 복원할 기준이 없습니다. 관측만 할 수 있습니다.',
-  'ab.proposal': '제안', 'ab.proposals': '제안과 결정', 'ab.noProposal': '아직 제안이 없습니다.', 'ab.why': '판단 요약', 'ab.evidence': '관측 근거', 'ab.impact': '예상 영향', 'ab.change': '요청한 변경',
+  'ab.proposal': '제안', 'ab.policy': '정책', 'ab.above': '새 정책. 정책 {p} 바로 위에 들어갑니다', 'ab.only': '새 정책. 첫 정책이 됩니다', 'ab.proposals': '제안과 결정', 'ab.noProposal': '아직 제안이 없습니다.', 'ab.why': '판단 요약', 'ab.evidence': '관측 근거', 'ab.impact': '예상 영향', 'ab.change': '요청한 변경',
   'ab.approve': '승인하고 실행', 'ab.reject': '거부', 'ab.confirm': '변경 확정', 'ab.rollback': '되돌리기',
   'ab.pre': '사전 검사 통과, 규칙 {n}개', 'ab.autoBack': '확정하지 않으면 {n}초 뒤 자동으로 되돌립니다.', 'ab.until': '{t}에 자동 해제',
   'ab.ps.validating': 'FAC가 검증 중', 'ab.ps.invalid': '검증 실패', 'ab.ps.pending': '승인 대기', 'ab.ps.executing': '실행 중', 'ab.ps.applied': '적용됨, 확정 대기', 'ab.ps.active': '차단 중', 'ab.ps.confirmed': '확정됨', 'ab.ps.rolled_back': '되돌림', 'ab.ps.rollback_failed': '되돌리기 실패', 'ab.ps.rejected': '거부됨', 'ab.ps.cancelled': '취소됨', 'ab.ps.failed': '실행 실패', 'ab.ps.expired': '만료됨', 'ab.ps.stale': '설정이 바뀌어 무효',
@@ -93,7 +93,7 @@ registerStrings('en', {
   'ab.restored': 'Baseline restored and normal services verified', 'ab.restoreFail': 'The restore could not be verified',
   'ab.stopped': 'AI stopped', 'ab.expStopped': 'Experiment stopped. {u} changes undone, {k} kept',
   'ab.recover': 'Recovery needed', 'ab.recoverChanged': 'The Lab configuration differs from session start.', 'ab.recoverClean': 'The Lab configuration is the same as at session start.', 'ab.noBaseline': 'The Lab had no confirmed configuration at session start, so there is nothing to restore. Observation only.',
-  'ab.proposal': 'Proposal', 'ab.proposals': 'Proposals and decisions', 'ab.noProposal': 'No proposals yet.', 'ab.why': 'Decision summary', 'ab.evidence': 'Observed evidence', 'ab.impact': 'Expected impact', 'ab.change': 'Requested change',
+  'ab.proposal': 'Proposal', 'ab.policy': 'Policy', 'ab.above': 'New policy, placed right above policy {p}', 'ab.only': 'New policy, the first one', 'ab.proposals': 'Proposals and decisions', 'ab.noProposal': 'No proposals yet.', 'ab.why': 'Decision summary', 'ab.evidence': 'Observed evidence', 'ab.impact': 'Expected impact', 'ab.change': 'Requested change',
   'ab.approve': 'Approve and run', 'ab.reject': 'Reject', 'ab.confirm': 'Confirm change', 'ab.rollback': 'Roll back',
   'ab.pre': 'Pre-check passed, {n} rules', 'ab.autoBack': 'Rolls back automatically in {n} s unless you confirm.', 'ab.until': 'Expires at {t}',
   'ab.ps.validating': 'FAC is validating', 'ab.ps.invalid': 'Validation failed', 'ab.ps.pending': 'Awaiting approval', 'ab.ps.executing': 'Executing', 'ab.ps.applied': 'Applied, not confirmed', 'ab.ps.active': 'Blocking', 'ab.ps.confirmed': 'Confirmed', 'ab.ps.rolled_back': 'Rolled back', 'ab.ps.rollback_failed': 'Rollback failed', 'ab.ps.rejected': 'Rejected', 'ab.ps.cancelled': 'Cancelled', 'ab.ps.failed': 'Failed', 'ab.ps.expired': 'Expired', 'ab.ps.stale': 'Void: configuration changed',
@@ -138,7 +138,13 @@ const reasonText = (r) => { const [k, v] = r.split(':'); return t('ab.reason.' +
 /** Reason codes: note of a proposal, or why a session ended. */
 const noteText = (n) => { const [k, v] = (n || '').split(':'); const key = ['ab.n.', 'ab.end.'].map((x) => x + k).find(has); return (key ? t(key) : n) + (v ? ': ' + v.split(',').map((x) => t('ab.svc.' + x)).join(', ') : ''); };
 const json = (v) => h('pre.ab-json', typeof v === 'string' ? v : JSON.stringify(v, null, 1));
-const changeText = (c) => Object.entries(c || {}).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`);
+const val = (v) => (Array.isArray(v) ? v.join(', ') : String(v));
+/** One line per field; `before` (what is loaded now) turns it into "old → new". */
+const changeText = (c, before) => [
+  ...(before?.policy ? [`${t('ab.policy')}: ${c.policy_id} ${before.policy}`] : []),
+  ...('above' in (before || {}) ? [before.above ? t('ab.above', { p: before.above }) : t('ab.only')] : []),
+  ...Object.entries(c || {}).filter(([k]) => !(before?.policy && k === 'policy_id') && k !== 'before_id')
+    .map(([k, v]) => `${k}: ${before && k in before ? val(before[k]) + ' → ' : ''}${val(v)}`)];
 
 /* ------------------------------------------------------------------ activity log */
 function eventRow(e) {
@@ -202,7 +208,7 @@ function proposalCard(p, s, now, refresh) {
   return h('article.ab-prop', { class: p.state, dataset: { proposal: p.id } },
     h('header', h('b', `${p.id} · ${t('ab.k.' + p.tool)}`), chip(t('ab.ps.' + p.state), PSTATE[p.state])),
     h('dl',
-      h('dt', t('ab.change')), h('dd', h('ul.ab-change', changeText(p.change).map((x) => h('li', x)))),
+      h('dt', t('ab.change')), h('dd', h('ul.ab-change', changeText(p.change, p.before).map((x) => h('li', x)))),
       h('dt', t('ab.why')), h('dd', p.reason),
       h('dt', t('ab.evidence')), h('dd', h('ul', p.evidence.map((x) => h('li', x)))),
       h('dt', t('ab.impact')), h('dd', p.expected_impact)),

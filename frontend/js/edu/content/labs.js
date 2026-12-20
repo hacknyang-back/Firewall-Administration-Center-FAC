@@ -5,7 +5,7 @@
  *          guess:{q, options[]}, verify(k, ev) -> {ok, msg, hint}, explain }
  * All strings are {ko, en}. */
 
-import { ok, no, has, prepStep, cleanupStep, probeStep } from '../steps.js';
+import { ok, no, has, blocked, prepStep, cleanupStep, probeStep } from '../steps.js';
 import { APP_LABS } from './labs-app.js';
 import { OPS_LABS } from './labs-ops.js';
 import { SEC_LABS } from './labs-sec.js';
@@ -362,7 +362,7 @@ const CORE_LABS = [
         title: { ko: '역방향 "새" 연결은?', en: 'A NEW connection the other way?' },
         body: { ko: '인터넷→DMZ 웹은 DNAT로 허용됩니다. 그럼 DMZ 서버가 먼저 인터넷에 새 연결을 열 수 있을까요? 상태는 연결마다, 방향마다 따로입니다.', en: 'Internet → DMZ web is allowed via DNAT. Can the DMZ server open a NEW connection to the Internet? State is per connection and per direction.' },
         src: 'fac-dmz', proto: 'tcp', dst: '203.0.113.50', port: 443,
-        verify: (p) => !p.ok ? ok({ ko: '차단. 응답은 허용돼도, 반대 방향의 새 연결은 별개입니다.', en: 'Blocked. Replies are allowed, but a new connection in the reverse direction is a different story.' }) : no({ ko: '통과했습니다.', en: 'It passed.' }),
+        verify: (p) => blocked(p) ? ok({ ko: '차단. 응답은 허용돼도, 반대 방향의 새 연결은 별개입니다.', en: 'Blocked. Replies are allowed, but a new connection in the reverse direction is a different story.' }) : no({ ko: '통과했습니다.', en: 'It passed.' }),
       }),
       {
         title: { ko: '상태표 들여다보기', en: 'Peek into the state table' },
@@ -423,7 +423,7 @@ const CORE_LABS = [
     steps: [
       prepStep,
       probeStep({ title: { ko: 'drop: 기다림', en: 'drop: the wait' }, body: { ko: 'SSH는 기본 차단(drop)됩니다. 걸린 시간(ms)을 보세요.', en: 'SSH hits the default drop. Note the time (ms).' }, src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 22,
-        verify: (p, k) => { k.vars.dropMs = p.ms; return !p.ok && /timeout/.test(p.error || '') ? ok({ ko: `타임아웃까지 ${p.ms} ms`, en: `Timed out after ${p.ms} ms` }) : no({ ko: '타임아웃이 아닙니다.', en: 'Not a timeout.' }); } }),
+        verify: (p, k) => { k.vars.dropMs = p.ms; return blocked(p) && /timeout/.test(p.error || '') ? ok({ ko: `타임아웃까지 ${p.ms} ms`, en: `Timed out after ${p.ms} ms` }) : no({ ko: '기본 차단 규칙에 의한 타임아웃이 아닙니다.', en: 'Not a timeout caused by the default drop.' }); } }),
       {
         title: { ko: 'reject 정책 16 추가', en: 'Add reject policy 16' },
         body: { ko: 'LAN → WAN SSH를 reject하는 정책을 맨 위에 넣고 적용합니다. nft에서는 `reject with icmpx admin-prohibited`로 컴파일됩니다.', en: 'Insert a policy at the top that rejects LAN → WAN SSH, and apply. It compiles to `reject with icmpx admin-prohibited`.' },

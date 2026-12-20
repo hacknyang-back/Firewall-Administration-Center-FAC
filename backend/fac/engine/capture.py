@@ -8,6 +8,7 @@ from pathlib import Path
 from . import runner
 
 BPF_SAFE = re.compile(r"^[A-Za-z0-9 .:/()\[\]!=<>&|-]*\Z")
+KEEP_FILES, KEEP_BYTES = 50, 500 * 1024 * 1024  # saved captures: the newest ones within both limits
 IF_SAFE = re.compile(r"^[A-Za-z0-9_.\-@]{1,15}\Z")
 
 
@@ -23,6 +24,14 @@ def parse_tcpdump_line(line: str) -> dict:
             "flags": flags.group(1) if flags else None, "info": (m.group(9) or "")[:200], "raw": line}
 
 
+def prune(folder: Path) -> None:
+    total = 0
+    for i, p in enumerate(sorted(folder.glob("*.pcap"), key=lambda p: p.stat().st_mtime, reverse=True)):
+        total += p.stat().st_size
+        if i and (i >= KEEP_FILES or total > KEEP_BYTES):  # the newest always stays: it was just asked for
+            p.unlink(missing_ok=True)
+
+
 def capture(data_dir: Path, iface: str = "any", bpf: str = "", count: int = 50, seconds: int = 10,
             ns: str | None = None) -> dict:
     if not IF_SAFE.match(iface):
@@ -34,12 +43,13 @@ def capture(data_dir: Path, iface: str = "any", bpf: str = "", count: int = 50, 
     seconds = max(1, min(int(seconds), 60))
     if not runner.which("tcpdump"):
         return {"ok": False, "error": "tcpdump not installed"}
-    pcap = Path(data_dir) / "captures" / f"cap-{int(time.time())}.pcap"
+    pcap = Path(data_dir) / "captures" / f"cap-{time.time_ns() // 1_000_000}.pcap"
     argv = ["timeout", str(seconds), "tcpdump", "-i", iface, "-nn", "-c", str(count), "-w", str(pcap)]
     if bpf.strip():
         argv += ["--", *bpf.split()]
     r = runner.run(argv, ns=ns, timeout=seconds + 5)
     rd = runner.run(["tcpdump", "-nn", "-tt", "-r", str(pcap)], ns=ns, record=False)
+    prune(pcap.parent)
     pkts = [parse_tcpdump_line(l) for l in rd.stdout.splitlines() if l.strip()]
     return {"ok": pcap.exists(), "command": " ".join(r.argv), "pcap": pcap.name, "packets": pkts,
             "stderr": r.stderr.strip()[-500:]}

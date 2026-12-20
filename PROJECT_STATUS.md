@@ -1,6 +1,8 @@
-# PROJECT STATUS — HackNyang FAC v0.3.0
+# PROJECT STATUS — HackNyang FAC Aegis v0.4.0-local.2 + 종합 개선 (작업 브랜치)
 
-최종 갱신: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음. 공개 안정판은 v0.3.0). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
+최종 갱신: 2026-12-20. 작업 브랜치 `improve/fac-aegis-hardening`(로컬 전용, 버전 번호는 올리지 않음)의 내용은 `CHANGELOG.md`의 [Unreleased]에 있습니다. 이 브랜치의 호스트 적용·재부팅·실제 NIC 동작은 **미검증**이며 폐기용 VM에서 `tests/vmware/verify_host_rollback.py`로 확인해야 합니다. 공개 안정판은 v0.3.0입니다.
+
+이전 기록: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
 
 > 2026-12-09 기능 전수 검증: `docs/verification/FUNCTIONAL_AUDIT.md`. 인벤토리 55개 중 54개를 실제 검증했고, 남은 1개는 dnsmasq nftset으로 OS 제한 때문에 BLOCKED입니다. 결함 13건(AUD-01~13)을 수정했으며 Critical·High는 없습니다. root 실행 2회와 재확인 1회의 결과는 `REGRESSION_REPORT.md`에 있습니다.
 
@@ -18,6 +20,7 @@
 | 09-A | Standalone AI Security & Regression | Completed (2026-12-11, A3 포함) |
 | 10-A | Local AI Research Release | Completed: 로컬 릴리스 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (2026-12-12, `docs/LOCAL_RELEASE.md`) |
 | 10-B | Private GitHub Backup | Completed: 비공개 저장소에 브랜치, 태그, 복구 패키지 보관 (2026-12-11) |
+| 10-C | Aegis Hardening (안정성·정직한 화면·실습 분리) | 개발 완료, Lab·자동 테스트 검증 (2026-12-20). 호스트·재부팅 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -175,7 +178,7 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 | V20 | 커널 WireGuard | 🟡 | 커널 모듈 1.0.0, Lab 원격 사용자 실제 터널. 휴대폰 클라이언트 ☐ |
 | V21 | QoS fq_codel/flower + iperf3 | ✅ | leaf fq_codel, 분류기 flower, iperf3 9.5 Mbit/s (ceil 10) — Lab 경로 |
 | V22 | VLAN + 자동 롤백 | 🟡 | `ens34.100` 802.1Q id 100 생성 → 미확인 시 롤백으로 제거 (Lab veth, 실제 트렁크 ☐) |
-| V23 | 재부팅 복원 | ☐ | 재부팅 필요 (사용자 작업) |
+| V23 | 재부팅 복원 | ☐ | 재부팅 필요 (사용자 작업). 부팅 차단 룰셋(`fac-lockdown.service`)과 복원 뒤 상태: `verify_host_rollback.py state` |
 | V24 | 세션 1만 개 | ✅ | conntrack 10,001개: `/api/dashboard` p50 304 ms, `/api/sessions` p50 362 ms (692 KB) |
 
 검증 스크립트: `tests/vmware/verify_vm.py` (V20~V22, V24), `tests/vmware/verify_host_rollback.py` (V3/V4).

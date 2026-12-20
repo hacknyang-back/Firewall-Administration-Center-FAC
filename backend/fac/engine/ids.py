@@ -357,27 +357,35 @@ class BlockManager:
                                                                  "timeout": timeout, "applied": r.ok}})
         return {"ok": r.ok, "entry": entry, "command": " ".join(r.argv), "error": entry["error"]}
 
-    def remove(self, target: str, ip: str, set_name: str | None = None, user: str = "admin") -> dict:
+    def remove(self, target: str, ip: str, set_name: str | None = None, user: str = "admin", source: str | None = None) -> dict:
+        """``source``: take only blocks of this origin back (an AI undo leaves the block of a person alone)."""
         ip = str(ipaddress.ip_address(ip))
         ns = _ns(target)
-        removed = []
+        removed, errors = [], []
+
+        def drop(name: str) -> bool:
+            r = runner.run(["nft", "delete", "element", "inet", "fac", name, "{ " + ip + " }"], ns=ns)
+            if not r.ok and "No such file" not in r.stderr:  # not in the kernel (expired, no table) is fine
+                errors.append(r.stderr.strip()[:200] or "nft failed")
+            return r.ok
+
         with self.lock:
             st = self._load(target)
-            for k, e in list(st["active"].items()):
-                if e["ip"] == ip and (set_name is None or e["set"] == set_name):
-                    runner.run(["nft", "delete", "element", "inet", "fac", e["set"], "{ " + ip + " }"], ns=ns)
-                    del st["active"][k]
-                    removed.append(e)
-                    st["history"].append({**e, "event": "unblock", "time": time.time(), "user": user})
-            if not removed and set_name:  # not ours but present in the kernel: still remove
-                r = runner.run(["nft", "delete", "element", "inet", "fac", set_name, "{ " + ip + " }"], ns=ns)
-                if r.ok:
-                    removed.append({"ip": ip, "set": set_name})
+            mine = [(k, e) for k, e in st["active"].items() if e["ip"] == ip and set_name in (None, e["set"]) and source in (None, e["source"])]
+            for k, e in mine:
+                drop(e["set"])
+                if errors:
+                    continue  # still blocked: keep the record
+                del st["active"][k]
+                removed.append(e)
+                st["history"].append({**e, "event": "unblock", "time": time.time(), "user": user})
+            if not mine and set_name and drop(set_name):  # not ours but present in the kernel: still remove
+                removed.append({"ip": ip, "set": set_name})
             self._save(target, st)
         for e in removed:
             _db_event(self.dir.parent, target, {"kind": "unblock", "ts": time.time(), "src": ip, "action": e["set"],
                                                 "signature": "unblock", "data": {"user": user}})
-        return {"ok": bool(removed), "removed": removed}
+        return {"ok": not errors and bool(removed or source), "removed": removed, "error": errors[0] if errors else None}
 
     def prune(self, target: str) -> None:
         now = time.time()
@@ -477,15 +485,17 @@ def _db_event(data_dir, target: str, ev: dict) -> int | None:
 # ------------------------------------------------------------------ EVE monitor
 
 class EveMonitor:
-    """Incremental EVE reader for one target."""
+    """Incremental EVE reader for one target. A large eve.json becomes eve.json.1 (one old part is kept)."""
 
     RECENT = 3000
+    ROTATE_BYTES = 100 * 1024 * 1024
 
     def __init__(self, data_dir, target: str, cfg_provider=None):
         from . import suricata
         self.data_dir = Path(data_dir)
         self.target = target
         self.path = suricata.paths(data_dir, target)["eve"]
+        self.old_path = self.path.with_name("eve.json.1")
         self.state_path = suricata.paths(data_dir, target)["base"] / "eve.offset"
         self.cfg_provider = cfg_provider
         self.lock = threading.RLock()
@@ -545,16 +555,16 @@ class EveMonitor:
         """Read new EVE lines; returns {"lines", "alerts", "blocks"}."""
         with self.lock:
             res = {"lines": 0, "alerts": 0, "blocks": []}
-            try:
-                stt = os.stat(self.path)
-            except OSError:
+            path, stt = self._source()
+            if stt is None:
                 return res
             if self.inode != stt.st_ino or stt.st_size < self.offset:  # rotated or truncated
                 self.inode, self.offset = stt.st_ino, 0
             if stt.st_size == self.offset:
                 self.last_poll = time.time()
+                self._rotate()
                 return res
-            with open(self.path, "rb") as f:
+            with open(path, "rb") as f:
                 f.seek(self.offset)
                 chunk = f.read(max_bytes)
             end = chunk.rfind(b"\n")
@@ -573,9 +583,35 @@ class EveMonitor:
                 res["lines"] += 1
                 self.counts[ev["type"]] += 1
                 self._handle(ev, cfg, res)
+            self._rotate()
             self._save_offset()
             self.last_poll = time.time()
             return res
+
+    def _source(self) -> tuple[Path, os.stat_result | None]:
+        """The file to read now: the rotated part until its last line is read, then eve.json."""
+        cur = None
+        for p in (self.old_path, self.path):
+            try:
+                cur = os.stat(p)
+            except OSError:
+                continue
+            if p == self.path or (cur.st_ino == self.inode and (cur.st_size > self.offset or not self.path.exists())):
+                return p, cur
+        return self.path, None
+
+    def _rotate(self) -> None:
+        """Suricata opens a new eve.json at its next event; until then it still writes to the renamed file."""
+        if self.offset < self.ROTATE_BYTES:
+            return
+        from . import suricata
+        try:
+            if os.stat(self.path).st_ino != self.inode:
+                return  # already renamed and reopened; the end of the old part is still being read
+            os.replace(self.path, self.old_path)
+        except OSError:
+            pass  # renamed before, but Suricata has not opened the new file yet: ask again
+        suricata.sc(self.data_dir, self.target, "reopen-log-files")
 
     def _handle(self, ev: dict, cfg, res: dict) -> None:
         t = ev["type"]

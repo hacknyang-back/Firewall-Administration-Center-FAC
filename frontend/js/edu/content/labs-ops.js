@@ -2,7 +2,7 @@
  * stateful/sessions (UDP state, throughput baseline) and troubleshooting
  * (find the blocking rule in the log, fix a broken config). REAL API only. */
 import { h } from '../dom.js';
-import { ok, no, has, prepStep, cleanupStep, toolStep, probeStep, configStep, compareStep, simStep, showStep, watchStep } from '../steps.js';
+import { ok, no, has, blocked, prepStep, cleanupStep, toolStep, probeStep, configStep, compareStep, simStep, showStep, watchStep } from '../steps.js';
 import { fmtBytes } from '../kit.js';
 
 const LAN = 'fac-lan';
@@ -314,7 +314,7 @@ export const OPS_LABS = [
         title: { ko: '증상 재현', en: 'Reproduce the symptom' },
         body: { ko: 'fac-lan → 203.0.113.65:8080. 시각을 기억해 두었다가 로그를 그 이후로만 거릅니다.', en: 'fac-lan → 203.0.113.65:8080. The time is remembered so the log can be filtered to entries after it.' },
         src: LAN, proto: 'tcp', dst: '203.0.113.65', port: 8080,
-        verify: (p, k) => { k.vars.t0 = k.vars.t0 || Date.now() - 4000; return !p.ok ? ok({ ko: `재현됨: ${p.error}. 판정 규칙: ${p.rule}`, en: `Reproduced: ${p.error}. Deciding rule: ${p.rule}` }) : no({ ko: '접속이 됩니다. 증상이 재현되지 않았습니다.', en: 'It connects; symptom not reproduced.' }); },
+        verify: (p, k) => { k.vars.t0 = k.vars.t0 || Date.now() - 4000; k.vars.hitDef = has(p.hits, 'fac:sys:fwd-default'); return blocked(p) ? ok({ ko: `재현됨: ${p.error}. 판정 규칙: ${p.rule}`, en: `Reproduced: ${p.error}. Deciding rule: ${p.rule}` }) : no({ ko: '기본 차단 규칙이 막은 기록이 없습니다. 증상이 재현되지 않았습니다.', en: 'The default drop counted nothing; symptom not reproduced.' }); },
       }),
       showStep({
         title: { ko: '커널 로그 읽기', en: 'Read the kernel log' },
@@ -324,11 +324,11 @@ export const OPS_LABS = [
         async show(k) {
           const all = await k.fwlog(300);
           const mine = sinceLog(all.filter((e) => e.dst === '203.0.113.65' && String(e.dpt) === '8080'), k.vars.t0 || 0).slice(0, 6);
-          return { view: h('div.edu-stack', k.view.logs(mine), mine[0] ? h('pre.edu-code', mine[0].raw) : null), data: { mine, readable: all.length > 0 } };
+          return { view: h('div.edu-stack', k.view.logs(mine), mine[0] ? h('pre.edu-code', mine[0].raw) : null), data: { mine, ruled: !all.length && k.vars.hitDef && !!(await k.counters())['fac:log:fwd-default'] } };
         },
         verify: (d) => d.mine.some((e) => e.rule === 'FWD') ? ok({ ko: '`FAC:FWD:D`: forward 체인의 기본 차단이 버렸습니다. 어떤 정책에도 맞지 않았다는 뜻입니다.', en: '`FAC:FWD:D`: the forward-chain default dropped it, meaning no policy matched.' })
-          : !d.readable ? ok({ ko: '이 환경에서는 커널 로그를 읽을 수 없습니다. 2단계의 판정 규칙(fac:sys:fwd-default)이 같은 증거입니다.', en: 'Kernel log not readable here; step 2’s deciding rule (fac:sys:fwd-default) is the same evidence.' })
-            : no({ ko: '해당 로그 줄을 찾지 못했습니다.', en: 'No matching log line.' }, { ko: '2단계를 다시 실행한 뒤 읽어 보세요.', en: 'Re-run step 2, then read again.' }),
+          : d.ruled ? ok({ ko: '이 환경에서는 커널 로그를 읽을 수 없습니다. 로그 규칙 fac:log:fwd-default가 올라가 있고, 바로 다음 기본 차단 규칙이 2단계의 패킷을 센 것이 같은 증거입니다.', en: 'Kernel log not readable here; the log rule fac:log:fwd-default is loaded and the default drop right after it counted the packets of step 2, which is the same evidence.' })
+            : no({ ko: '해당 로그 줄을 찾지 못했습니다.', en: 'No matching log line.' }, { ko: '2단계를 다시 실행한 뒤 읽어 보세요. 설정에서 차단 로그(log_denied)가 꺼져 있지 않은지도 확인하세요.', en: 'Re-run step 2, then read again. Also check that logging of denied traffic (log_denied) is on in Settings.' }),
       }),
       simStep({
         title: { ko: '왜 아무 정책도 안 맞았나', en: 'Why did no policy match?' },
@@ -348,7 +348,7 @@ export const OPS_LABS = [
         title: { ko: '해결 확인', en: 'Confirm the fix' },
         body: { ko: '같은 접속을 다시 시도합니다.', en: 'Try the same connection again.' },
         src: LAN, proto: 'tcp', dst: '203.0.113.65', port: 8080,
-        verify: (p, k) => { k.vars.t1 = Date.now() - 4000; return p.ok && has(p.hits, 'fac:pol:12') ? ok({ ko: '해결! fac:pol:12가 허용했습니다.', en: 'Fixed! fac:pol:12 allowed it.' }) : no({ ko: '아직 실패합니다.', en: 'Still failing.' }); },
+        verify: (p, k) => { k.vars.t1 = Date.now() - 4000; k.vars.hit12 = has(p.hits, 'fac:pol:12'); return p.ok && has(p.hits, 'fac:pol:12') ? ok({ ko: '해결! fac:pol:12가 허용했습니다.', en: 'Fixed! fac:pol:12 allowed it.' }) : no({ ko: '아직 실패합니다.', en: 'Still failing.' }); },
       }),
       showStep({
         title: { ko: '허용 로그 확인', en: 'Check the allow log' },
@@ -357,9 +357,9 @@ export const OPS_LABS = [
         async show(k) {
           const all = await k.fwlog(300);
           const mine = sinceLog(all.filter((e) => e.rule === 'P12'), k.vars.t1 || 0).slice(0, 6);
-          return { view: k.view.logs(mine), data: { mine, readable: all.length > 0 } };
+          return { view: k.view.logs(mine), data: { mine, ruled: !all.length && k.vars.hit12 && !!(await k.counters())['fac:log:12'] } };
         },
-        verify: (d) => d.mine.length ? ok({ ko: `FAC:P12:A ${d.mine.length}줄 확인`, en: `${d.mine.length} FAC:P12:A lines found` }) : !d.readable ? ok({ ko: '커널 로그를 읽을 수 없는 환경입니다(VMware에서 확인).', en: 'Kernel log not readable here (check on VMware).' }) : no({ ko: 'P12 로그가 없습니다.', en: 'No P12 log lines.' }),
+        verify: (d) => d.mine.length ? ok({ ko: `FAC:P12:A ${d.mine.length}줄 확인`, en: `${d.mine.length} FAC:P12:A lines found` }) : d.ruled ? ok({ ko: '커널 로그를 읽을 수 없는 환경입니다. 로그 규칙 fac:log:12가 올라가 있고, 같은 조건의 정책 12가 이 패킷을 센 것이 증거입니다.', en: 'Kernel log not readable here; the evidence is that the log rule fac:log:12 is loaded and policy 12, with the same match, counted this packet.' }) : no({ ko: 'P12 로그가 없습니다.', en: 'No P12 log lines.' }),
       }),
       cleanupStep,
     ],
@@ -471,7 +471,7 @@ export const OPS_LABS = [
               { id: 'dns', ok: d.ok, label: { ko: 'DNS 해석', en: 'DNS resolution' }, why: d.rule },
               { id: 'tls', ok: s.tls.connected, label: { ko: 'HTTPS(TLS) 연결', en: 'HTTPS (TLS) connect' }, why: s.rule },
               { id: 'http', ok: w.ok, label: { ko: 'HTTP', en: 'HTTP' }, why: w.rule },
-              { id: 'ssh', ok: !x.ok, label: { ko: 'SSH 여전히 차단', en: 'SSH still blocked' }, why: x.rule },
+              { id: 'ssh', ok: !x.ok && (blocked(x) || cfg.policies.some((p) => x.rule === 'fac:pol:' + p.id && p.action !== 'accept')), label: { ko: 'SSH 여전히 차단', en: 'SSH still blocked' }, why: x.rule },
               { id: 'deny', ok: cfg.settings.default_forward_policy === 'drop' && !cfg.policies.some((p) => p.src_zone === 'LAN' && p.dst_zone === 'WAN' && p.service.includes('any') && p.dst.includes('any') && p.action === 'accept'), label: { ko: '기본 차단 유지 + any/any 허용 없음', en: 'Default deny kept + no any/any allow' } },
             ];
             k.vars.grade = checks;

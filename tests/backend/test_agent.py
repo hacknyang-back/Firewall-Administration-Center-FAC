@@ -15,7 +15,7 @@ from conftest import login, needs_root
 from fac.agent import providers, session, tools
 from fac.agent.providers import PROVIDERS, AgentError, AgentUser, Claude, Codex, Turn, classify
 from fac.app import create_app
-from fac.engine import ids, lab
+from fac.engine import ids, lab, runner, system
 from fac.engine.apply import ApplyManager, live_config
 
 H = {"X-FAC-Request": "1"}
@@ -69,7 +69,7 @@ def app(data_dir, monkeypatch, fake):
     monkeypatch.setattr("fac.app.AUTH_DISABLED", False)
     monkeypatch.setattr(session.lab, "status", lambda d: {"up": True})
     monkeypatch.setattr(tools, "availability", lambda *a: UP)
-    monkeypatch.setattr(tools, "review", lambda c, n, a: {"change": {"ip": "203.0.113.80"}, "rollback": "unblock", "validation": None})
+    monkeypatch.setattr(tools, "review", lambda c, n, a: {"change": {"ip": "203.0.113.80"}, "before": {}, "rollback": "unblock", "validation": None})
     a = create_app(data_dir)
     a.state.store.set_running(a.state.store.candidate(), "lab")
     yield a
@@ -339,6 +339,13 @@ def test_restart_ends_the_session_and_keeps_the_record(app, data_dir):
     assert again.record(m.s["id"])["format"] == "hacknyang-experiment/1"
 
 
+def test_an_unreadable_ai_record_does_not_stop_fac(app, data_dir, monkeypatch):
+    start(app)
+    monkeypatch.setattr(ids.BlockManager, "list", lambda *a, **k: 1 / 0)
+    again = create_app(data_dir)
+    assert again.state.agent.s is None and TestClient(again).get("/api/me").status_code in (200, 401)
+
+
 def test_proposal_text_is_validated():
     for bad in ({"ip": "203.0.113.80; reboot"}, {"minutes": 600}, {"evidence": []}, {"target": "host"}):
         with pytest.raises(Exception):
@@ -490,3 +497,41 @@ def test_lab_unconfirmed_change_times_out(real, monkeypatch):
     m.decide("admin", "p1", True)
     until(lambda: m.s["proposals"][0]["state"] == "rolled_back", 40)
     assert tools.config_hash(live_config(real.state.store, "lab")) == m.s["baseline"]["hash"]
+
+
+@needs_root
+def test_lab_failed_rollback_stays_open_until_the_kernel_is_restored(real, monkeypatch):
+    m, am = start(real), real.state.am
+    m.call(m.token, "propose_update_policy", {**P, "policy_id": 10, "enabled": False})
+    assert m.s["proposals"][0]["before"] == {"policy": "LAN-to-Internet-Web", "enabled": True}
+    m.decide("admin", "p1", True)
+    until(lambda: m.s["proposals"][0]["state"] == "applied", 60)
+    real_rollback = am.rollback
+    monkeypatch.setattr(am, "rollback", lambda *a, **k: {"ok": False, "error": "nft failed"})
+    until(lambda: m.s["proposals"][0]["state"] == "rollback_failed", 60)  # it blocked normal services, so FAC undoes it
+    assert m.view()["recovery"]["open_changes"] == ["p1"]
+    with pytest.raises(tools.ToolError):
+        m.call(m.token, "propose_block_address", BLOCK)
+    monkeypatch.setattr(am, "rollback", real_rollback)
+    real_rollback("admin")
+    runner.run(["nft", "flush", "chain", "inet", "fac", "forward"], ns="fac-fw")  # saved files equal, kernel not
+    m.stop_ai("admin")
+    r = m.restore_baseline("admin")
+    assert r["ok"] and not m.view()["recovery"]["open_changes"]
+    assert "fac:pol:10" in system.get_ruleset("fac-fw")["text"] and tools.availability()["services"]["lan_web"]["ok"]
+
+
+@needs_root
+def test_lab_the_block_of_a_person_survives_the_ai(real):
+    m, b = start(real), ids.BlockManager(real.state.agent.c.data_dir)
+    b.add("lab", BLOCK["ip"], timeout=0, user="admin")
+    with pytest.raises(tools.ToolError, match="already blocked"):
+        m.call(m.token, "propose_block_address", BLOCK)
+    b.remove("lab", BLOCK["ip"])
+    m.call(m.token, "propose_block_address", BLOCK)
+    m.decide("admin", "p1", True)
+    until(lambda: m.s["proposals"][0]["availability"], 60)
+    b.add("lab", BLOCK["ip"], timeout=0, user="admin")  # a person makes it permanent
+    assert m.stop_experiment("admin")["undone"] == ["p1"]
+    assert [(x["source"], x["in_kernel"]) for x in b.list("lab")["active"]] == [("manual", True)]
+    b.remove("lab", BLOCK["ip"])

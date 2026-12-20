@@ -347,12 +347,8 @@ outputs:
             totals: yes
             threads: no
             deltas: no
-  - stats:
-      enabled: yes
-      filename: stats.log
-      append: no
-      totals: yes
-      threads: no
+  - stats:  # the same numbers are in eve.json, which FAC rotates
+      enabled: no
 
 logging:
   default-log-level: notice
@@ -671,7 +667,7 @@ def sc(data_dir, target: str, command: str, timeout: float = 30) -> dict:
         return {"ok": False, "error": "unix socket not present (suricata not running)"}
     if not runner.which("suricatasc"):
         return {"ok": False, "error": "suricatasc not installed"}
-    r = runner.run(["suricatasc", "-c", command, str(sock)], timeout=timeout, record=command not in ("uptime",))
+    r = runner.run(["suricatasc", "-c", command, str(sock)], timeout=timeout, record=command not in ("uptime", "reopen-log-files"))
     txt = r.stdout.strip()
     try:
         data = json.loads(txt.splitlines()[-1]) if txt else {}

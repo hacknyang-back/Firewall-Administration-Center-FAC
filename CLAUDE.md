@@ -16,7 +16,7 @@ sudo python3 -m pytest tests/backend/test_lab_integration.py -q   # real kernel
 python3 -m pytest tests/e2e -q                   # Playwright GUI/edu (needs chrome/chromium)
 FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_smoke.py -q   # + an edu lab against the real Lab
 FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_labs.py tests/e2e/test_edu_seclabs.py -q  # all Easy labs incl. engine labs (~5 min)
-FAC_LAB_PREFIX=t1 sudo python3 -m pytest ...     # isolate Lab namespaces (fac-fw -> t1-fw) when several runs share a machine
+FAC_LAB_PREFIX=t1 sudo python3 -m pytest ...     # own Lab namespaces (fac-fw -> t1-fw) when several test runs share a machine
 tests/agent/run_rootless.sh tests/backend/test_agent.py tests/backend/test_agent_security.py -q   # real Lab without sudo (unprivileged namespace)
 .venv/bin/python tests/agent/live_check.py <out.json>            # real Claude Code + Codex: attack, failure, recovery (uses the logged-in accounts)
 sudo ./run.sh --doctor [--json] [--lang en]     # environment/engine capability check
@@ -28,6 +28,7 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - Emergency: `sudo nft delete table inet fac`.
 - FAC owns only `table inet fac`. Do not add `flush ruleset` or touch other tables.
 - All external commands go through `backend/fac/engine/runner.py:run` with argv lists (no shell). Validate every user string that reaches a command (see regexes in `models.py`, `capture.py`).
+- Tests always use their own Lab prefix (`fact` unless `FAC_LAB_PREFIX` is set; `tests/conftest.py`).
 - Lab namespaces are machine-global: only one FAC server should manage the Lab at a time. Tests create and destroy their own Lab.
 
 ## Code map
@@ -40,6 +41,9 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - `backend/fac/agent/` – AI Agent Boarding (Lab only): `session.py` (Manager: session, proposals, stops, Mission 01), `tools.py` (the 12 tools), `providers.py` (Claude Code / Codex CLI, account switch `FAC_AGENT_USER`), `mcp_server.py` (fac-mcp stdio adapter); routes in `api/agent.py`. Read `docs/AI_AGENT_BOARDING.md` first. Never give a tool a target argument or expose the candidate config.
 - `backend/fac/doctor.py` – `run.sh --doctor`.
 - `docs/dev-notes/{security-engines,network-engines,ui,edu,qa}.md` – detailed design/verification notes per area (read before changing that area).
+- `backend/fac/store.py` – candidate/running/revisions/audit, all bounded. `DRAFT`: requests with `X-FAC-Draft: edu` read and write the practice draft (`candidate-edu.json`), never the admin candidate; the Lab labs use `eduApi` (`frontend/js/api.js`).
+- Failed restore = lockdown (`compiler/nft.py:compile_lockdown`, marker rule `fac:sys:lockdown`, `deploy/fac-lockdown.service` at boot). `ApplyManager.alerts` feed the banner; `restore_confirmed` is the retry.
+- Session: header `X-FAC-Session` from the login answer (no cookie); tests use `conftest.login`. Downloads go through `api.download`/`api.blob`.
 - `backend/fac/engine/system.py` – live readers; parsers are pure `parse_*` functions with unit tests.
 - `backend/fac/engine/simulator.py` – must stay consistent with the compiler; `test_simulator_agrees_with_kernel` guards this.
 - `backend/fac/engine/lab.py`, `lab_agent.py` – Practice Lab (fw ifaces deliberately named ens33/34/35; internet sites 203.0.113.60–66, lab DNS 203.0.113.50, VPN road user `fac-road`). Use `runner.labns(name)` for namespace names (honors `FAC_LAB_PREFIX`).
@@ -54,7 +58,7 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - Keep architecture flat: no DB/daemon/queue unless clearly needed.
 
 ## Next priorities (from PROJECT_STATUS)
-1. v0.3.0 (tag, stable baseline before AI Agent Boarding; see DEV_LOG.md) builds on v0.2.1 verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply (`tests/vmware/verify_host_rollback.py`), V5–V8, V18, V19, V20 real client, V23.
+1. v0.3.0 (tag, stable baseline before AI Agent Boarding; see DEV_LOG.md) builds on v0.2.1 verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply (`tests/vmware/verify_host_rollback.py`, disposable VM only), V5–V8, V18, V19, V20 real client, V23.
 2. The VM has only `ens32` (management, 192.168.111.100): never apply to target host from automation.
 3. Role separation (SYS-05 admin/learner), HA/config sync remain out of scope so far.
 4. Packaging: .deb / OVA for classroom distribution.

@@ -153,7 +153,7 @@ def test_topology_renders_and_animates_with_lab(browser, lab):
     assert pg.locator(".topo2 .tp-host").count() >= 3, "lab hosts drawn inside the zones"
     assert pg.locator(".topo2 .tp-site").count() == 7, "Internet sites 203.0.113.60-66"
     # live rates arrive and particles move along the busy link
-    pg.wait_for_function("document.querySelectorAll('.topo2 .tp-p').length > 0", timeout=20000)
+    pg.wait_for_function("() => document.querySelectorAll('.topo2 .tp-p').length > 0", timeout=20000)
     p1 = pg.eval_on_selector(".topo2 .tp-p", "c => c.getAttribute('cx') + ',' + c.getAttribute('cy')")
     pg.wait_for_timeout(400)
     p2 = pg.eval_on_selector(".topo2 .tp-p", "c => c.getAttribute('cx') + ',' + c.getAttribute('cy')")
@@ -197,7 +197,7 @@ def test_session_drawer_and_url_filters(browser, lab):
     assert pg.locator(".sx-bar .seg [data-group='state'][aria-pressed='true']").count() == 1
     assert pg.locator(".switch input:checked").count() >= 1
     pg.locator(".sx-group").first.click()
-    pg.wait_for_function("location.hash.includes('state=')", timeout=5000)
+    pg.wait_for_function("() => location.hash.includes('state=')", timeout=5000)
     pg.locator(".tbl tbody tr.clickable").first.click()
     drawer = pg.locator(".drawer")
     drawer.wait_for()

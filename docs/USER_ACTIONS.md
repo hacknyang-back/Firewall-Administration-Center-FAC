@@ -92,8 +92,8 @@ sudo systemctl restart suricata
 
 | 항목 | 명령 | 확인 |
 |---|---|---|
-| V3/V4 호스트 적용·자동 롤백 | `cd ~/firewall-admin-center && sudo PYTHONPATH=backend .venv/bin/python tests/vmware/verify_host_rollback.py` | `apply_ok`, `ping_gw_during`, `gui_during=200`, `last_event=rolled_back`, `restored=true` |
-| V23 재부팅 복원 | GUI에서 대상=호스트 적용 → **확인** → `sudo reboot` | `systemctl status fac`, `sudo nft list table inet fac`, `/opt/fac/run.sh --doctor` |
+| V3/V4 호스트 적용·자동 롤백 | 폐기용 VM의 콘솔에서 `cd /opt/fac && sudo .venv/bin/python tests/vmware/verify_host_rollback.py rollback --this-is-a-disposable-vm` | `apply_ok`, `ping_gw_during`, `gui_during`, `last_event=rolled_back`, `restored=true` |
+| V23 재부팅 복원 | GUI에서 대상=호스트 적용 → **확인** → `sudo reboot` | `sudo .venv/bin/python tests/vmware/verify_host_rollback.py state`(바꾸는 것 없음), `systemctl status fac fac-lockdown`, `/opt/fac/run.sh --doctor` |
 | V5~V8, V18, V19 | ens33(NAT)·ens34(LAN segment) vNIC 추가 + LAN 클라이언트 VM | §4 표의 기대 결과 |
 | V20 실제 클라이언트 | 휴대폰/노트북 WireGuard 앱으로 QR 연결 (UDP 51820이 VM에 도달해야 함) | `wg show` 핸드셰이크 |
 

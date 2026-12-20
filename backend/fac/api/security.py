@@ -322,6 +322,8 @@ def block_remove(ip: str, target: Target = "lab", set: Optional[str] = None, c: 
         raise HTTPException(422, "invalid set name")
     r = ids.BlockManager(c.data_dir).remove(target, ip, set, user=u)
     c.store.audit(u, "unblock", f"target={target} ip={ip}", ok=r["ok"])
+    if r["error"]:
+        raise HTTPException(409, f"nft did not remove the block: {r['error']}")
     if not r["ok"]:
         raise HTTPException(404, "address is not blocked")
     return r
@@ -412,7 +414,8 @@ class _Poller:
         while not self.stop_ev.wait(1.0):
             for c in list(self.ctxs):
                 for t in ("host", "lab"):
-                    if not suricata.paths(c.data_dir, t)["eve"].exists():
+                    eve = suricata.paths(c.data_dir, t)["eve"]
+                    if not eve.exists() and not eve.with_name("eve.json.1").exists():
                         continue
                     try:
                         _monitor(c, t).poll()

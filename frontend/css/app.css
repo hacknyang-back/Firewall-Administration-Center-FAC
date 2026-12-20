@@ -160,7 +160,7 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 @media (max-width: 420px) {
   .tb-ops .seg button { padding: 4px 8px; }
   .tb-ops .visor { gap: 6px; padding-left: 9px; }
-  .tb-ops .visor .vlabel { display: none; }
+  .tb-ops .visor .vlabel, .tb-ops .visor .vtgt { display: none; }  /* the target switch is right beside it */
 }
 
 /* segmented control */

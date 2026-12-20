@@ -3,7 +3,7 @@
  * on 203.0.113.50 and the sites 203.0.113.60-66 (backend lab_agent.ZONE).
  * Every action is a REAL API call; every verify checks real results. */
 import { h } from '../dom.js';
-import { ok, no, has, prepStep, cleanupStep, toolStep, configStep, compareStep, simStep, showStep } from '../steps.js';
+import { ok, no, has, blocked, prepStep, cleanupStep, toolStep, configStep, compareStep, simStep, showStep } from '../steps.js';
 import { tlsSni, dnsQuestion } from '../pcap.js';
 
 const LAN = 'fac-lan';
@@ -306,7 +306,7 @@ export const APP_LABS = [
         body: { ko: '같은 비콘을 다시 보냅니다.', en: 'Send the same beacon again.' },
         label: { ko: '비콘 GET', en: 'Beacon GET' },
         tool: 'http', args: (k) => { k.vars.t0 = Date.now(); return { src: LAN, dst: '203.0.113.66', host: 'c2.badcat.example', path: '/beacon?id=cat42', ua: 'BadCat/0.1' }; },
-        verify: (p) => !p.ok && has(p.hits, 'fac:pol:8') ? ok({ ko: `차단. fac:pol:8 +${p.hits['fac:pol:8']}`, en: `Blocked. fac:pol:8 +${p.hits['fac:pol:8']}` }) : no({ ko: '차단되지 않았습니다.', en: 'Not blocked.' }),
+        verify: (p, k) => { k.vars.hit8 = has(p.hits, 'fac:pol:8'); return blocked(p, 'fac:pol:8') ? ok({ ko: `차단. fac:pol:8 +${p.hits['fac:pol:8']}`, en: `Blocked. fac:pol:8 +${p.hits['fac:pol:8']}` }) : no({ ko: '차단되지 않았습니다.', en: 'Not blocked.' }); },
       }),
       toolStep({
         title: { ko: '정상 업무는 그대로?', en: 'Normal work unaffected?' },
@@ -323,10 +323,10 @@ export const APP_LABS = [
         async show(k) {
           const all = await k.fwlog(200);
           const mine = sinceLog(all.filter((e) => e.rule === 'P8' && e.dst === '203.0.113.66'), k.vars.t0 || 0).slice(0, 8);
-          return { view: k.view.logs(mine), data: { mine, readable: all.length > 0 } };
+          return { view: k.view.logs(mine), data: { mine, ruled: !all.length && k.vars.hit8 && !!(await k.counters())['fac:log:8'] } };
         },
         verify: (d) => d.mine.length ? ok({ ko: `로그 ${d.mine.length}줄: ${d.mine[0].src} → ${d.mine[0].dst}:${d.mine[0].dpt}`, en: `${d.mine.length} log lines: ${d.mine[0].src} → ${d.mine[0].dst}:${d.mine[0].dpt}` })
-          : !d.readable ? ok({ ko: '이 환경에서는 커널 로그를 읽을 수 없습니다. 대신 fac:log:8 카운터가 증거입니다(VMware에서 다시 확인).', en: 'Kernel log is not readable here; the fac:log:8 counter is the evidence instead (re-check on VMware).' })
+          : d.ruled ? ok({ ko: '이 환경에서는 커널 로그를 읽을 수 없습니다. 대신 로그 규칙 fac:log:8이 올라가 있고, 같은 조건의 정책 8이 이 패킷을 센 것이 증거입니다.', en: 'Kernel log is not readable here; the evidence is that the log rule fac:log:8 is loaded and policy 8, with the same match, counted this packet.' })
             : no({ ko: 'P8 로그를 찾지 못했습니다.', en: 'No P8 log lines found.' }, { ko: '4단계 비콘을 다시 보낸 뒤 확인하세요.', en: 'Re-send the step 4 beacon, then check.' }),
         explain: { ko: 'FAC의 로그 규칙은 `limit rate`로 초당 개수를 제한합니다. 공격이 폭주해도 로그가 디스크를 채우지 않게 하려는 것입니다. 위협 인텔리전스 목록(악성 IP/도메인)을 자동으로 이런 정책에 넣는 것이 "위협 차단 피드"입니다.', en: 'FAC log rules use `limit rate` so a flood cannot fill the disk. Feeding threat-intel lists (bad IPs/domains) into policies like this automatically is what a "threat blocking feed" does.' },
       }),

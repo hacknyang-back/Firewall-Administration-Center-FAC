@@ -395,7 +395,7 @@ def slow_review(monkeypatch, error=None):
         go.wait(10)
         if error:
             raise tools.ToolError(error)
-        return {"change": {"ip": "203.0.113.80"}, "rollback": "unblock", "validation": None}
+        return {"change": {"ip": "203.0.113.80"}, "before": {}, "rollback": "unblock", "validation": None}
     monkeypatch.setattr(tools, "review", review)
     monkeypatch.setattr(session, "REVIEW_WAIT", 0.1)
     return go, calls

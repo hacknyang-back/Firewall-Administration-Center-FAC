@@ -14,6 +14,8 @@ import { EDU_TAG } from './kit.js';
 export const ok = (msg) => ({ ok: true, msg });
 export const no = (msg, hint) => ({ ok: false, msg, hint });
 export const has = (hits, rule) => ((hits || {})[rule] || 0) > 0;
+/** "Blocked" = the blocking rule counted the packet. A failed connection alone also happens when the server is down. */
+export const blocked = (p, rule = 'fac:sys:fwd-default') => !p.ok && has(p.hits, rule);
 
 const needRun = no({ ko: '먼저 버튼을 눌러 실행하세요.', en: 'Run the action first.' });
 
@@ -88,8 +90,8 @@ export function toolStep({ title, body, label, tool, args, expect, verify, expla
       const p = ev && ev.data;
       if (!p) return needRun;
       if (verify) return verify(p, k);
-      return p.ok === expect ? ok({ ko: expect ? '예상대로 통과했습니다.' : '예상대로 차단되었습니다.', en: expect ? 'Allowed, as expected.' : 'Blocked, as expected.' })
-        : no({ ko: expect ? '통과해야 하는데 실패했습니다.' : '차단되어야 하는데 통과했습니다.', en: expect ? 'Expected to pass, but it failed.' : 'Expected a block, but it passed.' },
+      return (expect ? p.ok : blocked(p)) ? ok({ ko: expect ? '예상대로 통과했습니다.' : '예상대로 차단되었습니다.', en: expect ? 'Allowed, as expected.' : 'Blocked, as expected.' })
+        : no({ ko: expect ? '통과해야 하는데 실패했습니다.' : p.ok ? '차단되어야 하는데 통과했습니다.' : '실패했지만 방화벽이 막은 기록(fac:sys:fwd-default)이 없습니다. 서버가 응답하지 않은 것일 수 있습니다.', en: expect ? 'Expected to pass, but it failed.' : p.ok ? 'Expected a block, but it passed.' : 'It failed, but no firewall rule (fac:sys:fwd-default) blocked it. The server may not be answering.' },
           { ko: '1단계 "준비하기"를 다시 실행해 규칙을 적용했는지 확인하세요.', en: 'Re-run step 1 "Prepare" to make sure the rules are loaded.' });
     },
   };

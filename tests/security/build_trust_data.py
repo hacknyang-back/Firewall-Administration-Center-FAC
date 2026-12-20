@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT = ("backend", "frontend", "deploy", "install.sh", "run.sh", "requirements.txt")
+PRODUCT = ("backend", "frontend", "deploy", "install.sh", "run.sh", "requirements.txt", "requirements-agent.txt")
 HOME = str(Path.home())
 
 

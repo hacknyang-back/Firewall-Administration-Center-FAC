@@ -179,3 +179,5 @@ candidate followed by the validate → apply hint.
 - `[hidden]` is forced to `display: none` globally: component classes with `display` used to override it.
 - <= 760 px: `.page .grid`, `.split`, `.qclass` collapse to one column even when the page set columns inline.
 - Before/after captures and verification: `docs/ui/README.md`.
+- Polling must not steal focus or replace unchanged parts: `keepFocus` (`ui.js`), banner/visor re-render only when their key changes.
+- A value that could not be read is shown as "–"/unknown, never as 0; `live.js` raises `fac:stale` for the banner.

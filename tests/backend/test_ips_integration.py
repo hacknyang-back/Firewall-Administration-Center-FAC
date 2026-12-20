@@ -171,7 +171,7 @@ def test_security_api_against_lab(env, monkeypatch):
     _, _, d, _ = env
     monkeypatch.setattr("fac.app.AUTH_DISABLED", True)
     from fac.app import create_app
-    c = TestClient(create_app(d))
+    c = TestClient(create_app(d), headers={"X-FAC-Request": "1"})
     st = c.get("/api/security/status", params={"target": "lab"}).json()
     assert st["running"] and st["configured"]["effective_mode"] == "ids" and st["eve_counts"].get("alert", 0) >= 3
     pipe = c.get("/api/security/ids/pipeline", params={"target": "lab"}).json()

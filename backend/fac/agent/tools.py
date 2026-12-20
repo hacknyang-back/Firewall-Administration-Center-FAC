@@ -220,7 +220,25 @@ def _blockable(c: Ctx, address: str) -> str:
     if ids._in(str(ip), [*cfg.ips.active_response.never_block, *mon._protected(cfg)]) \
             or ip.is_loopback or ip.is_multicast or ip.is_unspecified or ip.is_link_local:
         raise ToolError(f"{ip} is a protected address (firewall, gateway, administrator or never-block list) and cannot be blocked")
+    old = next((b for b in ids.BlockManager(c.data_dir).list(LAB, 0)["active"]
+                if b["ip"] == str(ip) and b["set"].startswith("fac_block")), None)
+    if old and old["source"] != ACTOR:  # a timed block would replace it and end it early
+        raise ToolError(f"{ip} is already blocked by {'an administrator' if old['source'] == 'manual' else 'the automatic response'}")
     return str(ip)
+
+
+def before(c: Ctx, a: _Proposal) -> dict:
+    """What the change replaces, for the approval card."""
+    cfg = lab_config(c)
+    if isinstance(a, UpdatePolicy):
+        p = next(p for p in cfg.policies if p.id == a.policy_id)
+        return {"policy": p.name, **{k: getattr(p, k) for k in change(a) if k != "policy_id"}}
+    if isinstance(a, SetIds):
+        return {"enabled": cfg.ips.enabled, "mode": cfg.ips.mode}
+    if isinstance(a, AddPolicy):
+        below = next((p for p in cfg.policies if a.before_id in (None, p.id)), None)
+        return {"above": f"{below.id} {below.name}" if below else None}
+    return {}
 
 
 def review(c: Ctx, name: str, a: _Proposal) -> dict:
@@ -231,12 +249,12 @@ def review(c: Ctx, name: str, a: _Proposal) -> dict:
         raise ToolError("another change is waiting for confirmation; propose after it is confirmed or rolled back")
     body = change(a)
     if isinstance(a, BlockAddress):
-        return {"change": body | {"ip": _blockable(c, a.ip)}, "rollback": "unblock", "validation": None}
+        return {"change": body | {"ip": _blockable(c, a.ip)}, "before": {}, "rollback": "unblock", "validation": None}
     cfg = _new_config(c, a)
     v = c.am.validate(cfg, LAB)
     if not v["ok"]:
         raise ToolError("validation failed: " + "; ".join(v["errors"])[:600])
-    return {"change": body, "rollback": "configuration", "validation": {"stage": v["stage"], "rules": v["rules"],
+    return {"change": body, "before": before(c, a), "rollback": "configuration", "validation": {"stage": v["stage"], "rules": v["rules"],
                                                                         "warnings": v["warnings"][:5]}}
 
 
@@ -247,7 +265,7 @@ def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: in
         _blockable(c, a.ip)  # again: the never-block list may have changed since the proposal
         r = ids.BlockManager(c.data_dir).add(LAB, a.ip, reason=message, source=ACTOR, timeout=a.minutes * 60, user=actor)
         if not r["ok"]:
-            ids.BlockManager(c.data_dir).remove(LAB, a.ip, user=actor)
+            ids.BlockManager(c.data_dir).remove(LAB, a.ip, user=actor, source=ACTOR)
         return {"ok": r["ok"], "error": r["error"], "response": {"set": r["entry"]["set"], "expires_min": a.minutes}}
     with c.am.lock:  # nobody else can apply between this comparison and our apply
         if config_hash(lab_config(c)) != base:

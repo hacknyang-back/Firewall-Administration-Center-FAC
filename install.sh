@@ -5,6 +5,7 @@
 #   sudo ./install.sh --with-all       # + Suricata/nDPI, dnsmasq, WireGuard, TShark
 #   sudo ./install.sh --with-suricata --with-dnsmasq --with-wireguard --with-tshark --with-ndpi
 #   sudo ./install.sh --no-service     # install only, do not enable/start fac.service
+#   sudo ./install.sh --with-agent     # AI Agent Boarding adapter (Lab only; needs a provider CLI, see docs)
 #   sudo ./install.sh --no-rules       # with Suricata: skip the first ET Open download
 #   sudo ./install.sh --skip-packages  # do not run apt (offline / packages already installed)
 #   sudo ./install.sh --dev            # also install test tooling (pytest, playwright)
@@ -19,7 +20,7 @@ umask 022   # root runs what is installed here: a loose umask of the caller must
 PREFIX="${FAC_PREFIX:-/opt/fac}"
 DATA="${FAC_DATA:-/var/lib/fac}"
 ETC="${FAC_ETC:-/etc/fac}"
-WITH_SURICATA=0 WITH_DNSMASQ=0 WITH_WG=0 WITH_TSHARK=0 WITH_NDPI=0
+WITH_SURICATA=0 WITH_DNSMASQ=0 WITH_WG=0 WITH_TSHARK=0 WITH_NDPI=0 WITH_AGENT=0
 SERVICE=1 DEV=0 RULES=1 PACKAGES=1 UNINSTALL=0 PURGE=0
 for a in "$@"; do
   case "$a" in
@@ -29,13 +30,14 @@ for a in "$@"; do
     --with-tshark) WITH_TSHARK=1 ;;
     --with-ndpi) WITH_NDPI=1 ;;
     --with-all) WITH_SURICATA=1 WITH_DNSMASQ=1 WITH_WG=1 WITH_TSHARK=1 WITH_NDPI=1 ;;
+    --with-agent) WITH_AGENT=1 ;;
     --no-service) SERVICE=0 ;;
     --no-rules) RULES=0 ;;
     --skip-packages) PACKAGES=0 ;;
     --dev) DEV=1 ;;
     --uninstall) UNINSTALL=1 ;;
     --purge) PURGE=1 ;;
-    -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,17p "$0"; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -143,6 +145,10 @@ say "Creating Python virtual environment"
 [ -x "$PREFIX/.venv/bin/python" ] || python3 -m venv "$PREFIX/.venv"
 "$PREFIX/.venv/bin/pip" install -q --upgrade pip
 "$PREFIX/.venv/bin/pip" install -q -r "$PREFIX/requirements.txt"
+# an upgrade keeps the AI adapter working where it is already set up
+if [ $WITH_AGENT = 1 ] || grep -qs '^FAC_AGENT_USER=.' "$ETC/fac.env"; then
+  "$PREFIX/.venv/bin/pip" install -q -r "$PREFIX/requirements-agent.txt"
+fi
 if [ $DEV = 1 ]; then
   "$PREFIX/.venv/bin/pip" install -q -r "$PREFIX/requirements-dev.txt"
   "$PREFIX/.venv/bin/python" -m playwright install --with-deps chromium || say "playwright browser install failed (GUI tests will skip)"

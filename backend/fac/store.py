@@ -4,14 +4,17 @@ Layout (``FAC_DATA_DIR``, default /var/lib/fac):
     candidate.json      configuration being edited
     candidate-edu.json  practice draft: what the Easy/Learning Center labs edit instead of the candidate
     running.json        last confirmed configuration
-    revisions/000001.json  {"meta": {...}, "config": {...}}
-    audit.log           JSON lines of every admin action
+    revisions/000001.json  {"meta": {...}, "config": {...}} (the newest KEEP_REVISIONS)
+    audit.log           JSON lines of every admin action; audit.log.1 and audit-<time>.log.gz are older parts,
+                        compressed but never deleted
 """
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import os
+import shutil
 import threading
 import time
 from contextvars import ContextVar
@@ -23,6 +26,9 @@ from .models import FacConfig
 # True while a request of a practice lab is served (header X-FAC-Draft: edu): the candidate that request reads
 # and writes is the practice draft, so a lab can neither change nor lose the administrator's configuration.
 DRAFT: ContextVar[bool] = ContextVar("fac_draft", default=False)
+
+KEEP_REVISIONS = 500
+AUDIT_ROTATE_BYTES = 5 * 1024 * 1024
 
 
 class Store:
@@ -96,12 +102,17 @@ class Store:
             n = max(nums, default=0) + 1
             meta = {"rev": n, "time": time.time(), "user": user, "message": message, "target": target}
             self._write(self.rev_dir / f"{n:06d}.json", {"meta": meta, "config": cfg.model_dump()})
+            for old in sorted(nums)[:-(KEEP_REVISIONS - 1)]:
+                (self.rev_dir / f"{old:06d}.json").unlink(missing_ok=True)
             return n
 
     def revisions(self) -> list[dict]:
         out = []
         for p in sorted(self.rev_dir.glob("*.json"), reverse=True):
-            out.append(json.loads(p.read_text())["meta"])
+            try:
+                out.append(json.loads(p.read_text())["meta"])
+            except (OSError, ValueError, KeyError, TypeError):  # one damaged file must not hide the others
+                continue
         return out
 
     def revision(self, n: int) -> FacConfig:
@@ -114,15 +125,40 @@ class Store:
         if meta:  # AI Agent Boarding: actor, provider, session, experiment, approval
             rec["meta"] = meta
         line = json.dumps(rec, ensure_ascii=False)
+        p = self.dir / "audit.log"
         try:
-            with self.lock, open(self.dir / "audit.log", "a") as f:
-                f.write(line + "\n")
+            with self.lock:
+                with open(p, "a") as f:
+                    f.write(line + "\n")
+                if p.stat().st_size >= AUDIT_ROTATE_BYTES:
+                    self._rotate_audit(p)
         except OSError as e:  # a full disk must not stop a rollback half way; the journal keeps the record
             logging.getLogger("fac").error("audit log not writable (%s): %s", e, line)
 
+    def _rotate_audit(self, p: Path) -> None:
+        old = self.dir / "audit.log.1"
+        if old.exists():
+            tmp = self.dir / "audit.gz.tmp"
+            with open(old, "rb") as src, gzip.open(tmp, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            os.replace(tmp, self.dir / f"audit-{time.time_ns()}.log.gz")
+        os.replace(p, old)
+
     def audit_tail(self, limit: int = 200) -> list[dict]:
-        p = self.dir / "audit.log"
-        if not p.exists():
-            return []
-        lines = p.read_text().splitlines()[-limit:]
-        return [json.loads(x) for x in reversed(lines)]
+        """Newest first. Reads only the end of the current and the previous part."""
+        out: list[dict] = []
+        with self.lock:
+            for p in (self.dir / "audit.log", self.dir / "audit.log.1"):
+                if len(out) >= limit or not p.exists():
+                    continue
+                with open(p, "rb") as f:
+                    f.seek(max(0, p.stat().st_size - 2 * 1024 * 1024))
+                    lines = f.read().splitlines()
+                for x in reversed(lines):
+                    if len(out) >= limit:
+                        break
+                    try:
+                        out.append(json.loads(x))
+                    except ValueError:  # cut by a power loss, or the first piece of the window
+                        continue
+        return out

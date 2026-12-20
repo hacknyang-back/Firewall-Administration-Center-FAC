@@ -116,7 +116,7 @@ def test_language_and_theme_toggle(page):
     assert page.locator("html").get_attribute("lang") == "ko"
     assert page.locator(".page h1").inner_text() == "대시보드"
     page.click(".topbar [data-lang='en']")
-    page.wait_for_function("document.querySelector('.page h1') && document.querySelector('.page h1').innerText === 'Dashboard'")
+    page.wait_for_function("() => document.querySelector('.page h1') && document.querySelector('.page h1').innerText === 'Dashboard'")
     assert page.locator("html").get_attribute("lang") == "en"
     before = page.locator("html").get_attribute("data-theme")
     page.click("#theme-toggle")

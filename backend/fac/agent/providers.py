@@ -100,6 +100,8 @@ def _adapter_runs(user: AgentUser) -> None:
     """The CLI starts fac-mcp as the agent account: can that account run it?"""
     r = subprocess.run(spawn_argv([sys.executable, "-I", "-c", "import sys, mcp; open(sys.argv[1]).close()", str(ADAPTER)]),
                        capture_output=True, text=True, timeout=20, cwd="/", stdin=subprocess.DEVNULL, **spawn_args(user))
+    if "No module named 'mcp'" in r.stderr:
+        raise AgentError("mcp", "the fac-mcp adapter is not installed (sudo ./install.sh --with-agent)")
     if r.returncode:
         raise AgentError("mcp", f"account {user.name} cannot run the fac-mcp adapter ({''.join(r.stderr.strip().splitlines()[-1:])[:200]}); "
                                 f"the FAC program must be readable (sudo chmod -R a+rX {PRODUCT_DIR})")

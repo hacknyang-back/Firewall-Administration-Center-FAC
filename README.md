@@ -52,7 +52,7 @@ FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으�
 ```mermaid
 flowchart LR
     USER["사용자<br/>운영자 · 학습자"] -->|"HTTPS"| UI["Web Console<br/>관리 콘솔 · Easy/Learning Center<br/>빌드 없는 ES 모듈"]
-    UI -->|"REST · 세션 쿠키 + CSRF 헤더"| API["Backend API<br/>FastAPI · 구성 검증 · 감사 로그"]
+    UI -->|"REST · 세션 헤더 + CSRF 헤더"| API["Backend API<br/>FastAPI · 구성 검증 · 감사 로그"]
     API --> APPLY["적용 관리자<br/>검증 → 스냅샷 → 적용 → 확인 또는 자동 복구"]
     APPLY --> ENG["Linux Security Engines<br/>nftables · iproute2 · tc · Suricata<br/>dnsmasq · WireGuard · tcpdump"]
     ENG --> STATE["실제 시스템 상태<br/>Host 커널 또는 Practice Lab 네임스페이스"]
@@ -223,7 +223,9 @@ sudo cat /etc/fac/initial-admin-password
 로그인한 뒤 **시스템 › 관리자**에서 비밀번호를 바꾸고 초기 비밀번호 파일을 지웁니다. 같은 주소에서 5분 안에 로그인을 10번 실패하면 잠시 막힙니다.
 
 > [!IMPORTANT]
-> 정책을 처음 적용할 때는 상단 **적용 대상 → 실습 랩**을 고르세요. **호스트**로 적용하면 VM의 실제 방화벽과 네트워크 설정이 바뀝니다. 비상시 `sudo nft delete table inet fac`로 FAC 규칙만 지울 수 있습니다.
+> 정책을 처음 적용할 때는 상단 **적용 대상 → 실습 랩**을 고르세요. **호스트**로 적용하면 VM의 실제 방화벽과 네트워크 설정이 바뀝니다. 비상시 VM 콘솔에서 `sudo nft delete table inet fac`로 FAC 규칙만 지울 수 있습니다. 지운 뒤에는 **필터 없이 라우팅**되므로 원인을 고치고 다시 적용하세요.
+>
+> 확정한 구성을 복원하지 못하면 FAC는 통과 통신을 막고 관리 존의 관리 접속만 남깁니다. 화면 위쪽 경고의 **다시 시도**로 복원합니다.
 
 ### 개발 실행
 
@@ -233,7 +235,7 @@ sudo ./run.sh --dev          # http://127.0.0.1:8080, 로그인 없음, 데이�
 sudo ./run.sh --test         # 전체 테스트 (root면 커널 통합 테스트 포함)
 ```
 
-API 스키마는 `/api/openapi.json`입니다. Swagger UI(`/api/docs`)는 외부 CDN 스크립트를 불러오므로 `FAC_API_DOCS=1`일 때만 켜집니다.
+API 스키마는 `/api/openapi.json`입니다. Swagger UI(`/api/docs`)는 외부 CDN 스크립트를 불러오므로 `FAC_API_DOCS=1`일 때만 켜집니다. 스크립트에서 쓸 때는 `POST /api/login` 응답의 `token`을 `X-FAC-Session` 헤더로 보내고, 값을 바꾸는 요청에는 `X-FAC-Request: 1`도 보냅니다.
 
 ## 문서
 

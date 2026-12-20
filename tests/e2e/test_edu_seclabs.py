@@ -96,9 +96,9 @@ def browser():
         b.close()
 
 
-def _get(base, path):
+def _get(base, path, headers={}):
     try:
-        return json.loads(urllib.request.urlopen(base + "/api" + path, timeout=15).read())
+        return json.loads(urllib.request.urlopen(urllib.request.Request(base + "/api" + path, headers=headers), timeout=15).read())
     except Exception:
         return None
 
@@ -209,7 +209,8 @@ def test_sandbox_engine_toggles_restore(server, browser):
         sw.click()
         pg.wait_for_function("() => [...document.querySelectorAll('.edu-eng input')].every((i) => !i.disabled)", timeout=150000)
         assert sw.is_checked(), f"{e}: {msg.inner_text()}"
-    cfg = _get(server, "/config")
+    assert _get(server, "/config") == before  # the sandbox works on the practice draft only
+    cfg = _get(server, "/config", {"X-FAC-Draft": "edu"})
     if "ids" in wanted:
         assert cfg["ips"]["enabled"]
     if "dns" in wanted:
@@ -223,7 +224,6 @@ def test_sandbox_engine_toggles_restore(server, browser):
     pg.wait_for_function("() => !Object.keys(localStorage).some((k) => k.startsWith('fac.edu.snap.') || k.startsWith('fac.edu.eng.'))",
                          timeout=120000)
     after = _get(server, "/config")
-    for sec in ("ips", "dns_filter", "app_control"):
-        assert after[sec] == before[sec], sec
+    assert after == before and not _get(server, "/config/draft")["active"]
     assert not errors, errors
     ctx.close()

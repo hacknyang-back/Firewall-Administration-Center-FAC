@@ -147,7 +147,7 @@ DSCP names: `cs0..cs7, af11..af43, ef, le`. Max 80 QoS classes.
 | POST | `/api/net/verify` | `{"target":"lab","use_running":true}` | `{target, ok, checks:[{check, ok, detail}]}` |
 
 Apply goes through `POST /api/apply` (network step contains `commands`, `verify`, `warnings`);
-`POST /api/network/apply` (v0.1) now runs the same diff engine immediately, without confirm.
+there is no other way to change addresses or routes.
 
 ```json
 POST /api/net/plan {"target":"lab"}

@@ -248,9 +248,9 @@ export function makeKit(ctx, opts = {}) {
     },
 
     /** capture in fac-fw on `iface` while fn() runs; returns { cap, pcap: {packets}, result } */
-    async captureWhile(iface, filter, fn, { count = 20, seconds = 4 } = {}) {
+    async captureWhile(iface, filter, fn, { count = 20, seconds = 4 } = {}, wait = 900) {
       const capP = api.post('/capture', { iface, filter, count, seconds, target: 'lab' });
-      await sleep(900);
+      await sleep(wait);
       let result = null;
       try { result = await fn(); } catch (e) { result = { error: String(e.message || e) }; }
       const cap = await capP;
@@ -260,6 +260,8 @@ export function makeKit(ctx, opts = {}) {
           pcap = readPcap(await (await api.blob('/captures/' + encodeURIComponent(cap.pcap))).arrayBuffer());
         } catch { /* ignore */ }
       }
+      // a busy machine can need longer than `wait` until tcpdump listens: once more, with more time
+      if (!pcap.packets.length && wait < 2000) return k.captureWhile(iface, filter, fn, { count, seconds: seconds + 2 }, 2500);
       return { cap, pcap, result };
     },
 

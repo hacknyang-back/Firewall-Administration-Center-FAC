@@ -6,7 +6,7 @@
  * result, and the standard cleanup step restores config AND engine state
  * (quarantine entries, Suricata, road-warrior client, pending applies). */
 import { h, sleep } from '../dom.js';
-import { ok, no, has, prepStep, cleanupStep, toolStep } from '../steps.js';
+import { ok, no, has, blocked, prepStep, cleanupStep, toolStep } from '../steps.js';
 import { trace, eveCard, ruleMatch, htbBars, countdown, blockTable, tunnel, kv, mbit, PIPE, pipeTrace, alertList, dnsPath } from '../viz.js';
 import { EDU_TAG } from '../kit.js';
 
@@ -765,7 +765,7 @@ export const SEC_LABS = [
           k.vars.cd = cd;
           return { view: stack(h('div.edu-cd-row', cd.el, k.view.applied({ revision: '—', state: r.state, steps: r.steps, warnings: r.warnings })), kv((v.checks || []).map((c) => [c.check, `${c.ok ? '✓' : '✗'} ${c.detail}`])), k.view.result(p)), data: { r, v, p } };
         },
-        verify: (d) => (d.r.state === 'pending_confirm' && d.v.ok && !d.p.ok
+        verify: (d) => (d.r.state === 'pending_confirm' && d.v.ok && blocked(d.p)
           ? ok({ ko: `기술 검증 ✓ (경로 설치, 게이트웨이 응답) 그런데 서비스는 ✗: ${d.p.error}. 판정 규칙 ${d.p.rule || '—'}. 트래픽이 DMZ로 잘못 가서 기본 차단에 걸렸습니다.`, en: `Technical check ✓ (route installed, gateway reachable) yet the service ✗: ${d.p.error}. Deciding rule ${d.p.rule || '—'}: traffic went to the DMZ and hit the default drop.` })
           : no({ ko: `상태 ${d.r.state}, 서비스 ${d.p.ok ? '정상' : '실패'}`, en: `State ${d.r.state}, service ${d.p.ok ? 'ok' : 'failed'}` }, { ko: '이미 확인 대기 중인 적용이 있으면 끝날 때까지 기다리세요.', en: 'If another apply is pending, wait for it to finish.' })),
         explain: { ko: '"경로가 설치되었다"와 "서비스가 된다"는 다른 질문입니다. 변경 검증은 항상 **사용자 관점의 점검**까지 포함해야 합니다.', en: '"The route is installed" and "the service works" are different questions. Change verification must always include a **user-level check**.' },

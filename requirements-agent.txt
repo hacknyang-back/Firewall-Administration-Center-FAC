@@ -1,0 +1,2 @@
+# Optional: AI Agent Boarding (install.sh --with-agent)
+mcp>=2.3,<3  # fac-mcp stdio adapter (official MCP Python SDK)

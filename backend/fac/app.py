@@ -179,8 +179,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             # established connections are accepted before any rule: make every request of the confirm
             # window open a new one, so that "the page still works" means "new access still works"
             resp.headers["Connection"] = "close"
-        if request.url.path.startswith("/api/") and "cache-control" not in resp.headers:
-            resp.headers["Cache-Control"] = "no-store"
+        if "cache-control" not in resp.headers:
+            # GUI files: ask every time (304 when unchanged), or a browser mixes old and new modules after an upgrade
+            resp.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
         for k, v in SECURITY_HEADERS.items():
             if request.url.path != docs or k != "Content-Security-Policy":
                 resp.headers.setdefault(k, v)

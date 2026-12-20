@@ -473,7 +473,11 @@ class Sampler:
             st = self.settings()
             t0 = time.time()
             if st.enabled:
-                self.run_once()
+                try:
+                    self.run_once()
+                    self.errors.pop("sampler", None)
+                except Exception as e:  # a full disk or a locked database must not end the sampler for good
+                    self.errors["sampler"] = str(e)[:300]
             self.stop_ev.wait(max(1.0, st.interval_sec - (time.time() - t0)))
 
     def start(self) -> None:

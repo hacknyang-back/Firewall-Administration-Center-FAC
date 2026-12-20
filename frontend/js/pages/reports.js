@@ -201,6 +201,6 @@ async function renderPeriod(el, ctx, tg, period) {
     panel(t('rep.recent'), (s.recent_blocks || []).length ? h('table.tbl', h('thead', h('tr', h('th', t('rep.time')), h('th', 'IP'), h('th', t('rep.reason')), h('th', 'SID'), h('th', t('rep.sig')))),
       h('tbody', s.recent_blocks.slice(0, 12).map((b) => h('tr', h('td.mono', fmtTime(b.ts)), h('td.mono', b.src || b.dst || '–'), h('td', b.data?.reason || b.action || '–'), h('td.mono', b.sid ?? '–'), h('td', b.signature || '–')))))
       : h('p.faint.sm', { style: { margin: 0 } }, t('rep.none')), { flush: false }),
-    cliBox([`curl -s 'http://127.0.0.1:8443/api/reports/summary?target=${tg}&period=${period}'`, `curl -s -o report.html 'http://127.0.0.1:8443/api/reports/${period}.html?target=${tg}&lang=${getLang()}'`,
+    cliBox([`curl -sk -H 'X-FAC-Session: TOKEN' 'https://127.0.0.1:8443/api/reports/summary?target=${tg}&period=${period}'`, `curl -sk -H 'X-FAC-Session: TOKEN' -o report.html 'https://127.0.0.1:8443/api/reports/${period}.html?target=${tg}&lang=${getLang()}'`,
       `sqlite3 ${'$FAC_DATA_DIR'}/analytics.db 'select kind,count(*) from events group by kind'`])));
 }

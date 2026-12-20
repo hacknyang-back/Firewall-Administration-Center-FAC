@@ -1,13 +1,16 @@
-"""UI audit (not a pytest file): every route x ko/en x light/dark x viewport.
+"""UI audit (not a pytest file): every route x ko/en x light/dark x viewport, then the states that only
+appear after an action: drawers, the apply dialog, the Lab as target and a server that does not answer.
 
 Reports console errors, failed API calls, horizontally clipped text, low-contrast
 text (WCAG 2.x ratio < 4.5 for normal / 3.0 for large text) and page-level
 horizontal overflow. Usage:
     python tests/e2e/ui_audit.py http://127.0.0.1:8090 out_dir [--quick]
+Exits with 1 when anything was found. FAC_CHROME selects the browser.
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +20,16 @@ ROUTES = ["dashboard", "interfaces", "zones", "routes", "topology", "lab", "poli
           "sessions", "traffic", "fwlog", "audit", "reports", "threats", "ids", "appctrl", "dns", "vpn", "qos",
           "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "about", "easy", "learn", "boarding", "trust"]
 VIEWPORTS = {"desktop": (1440, 900), "laptop": (1024, 768), "mobile": (390, 844)}
+# name -> (route, target, button to press, the server stops answering afterwards)
+STATES = {
+    "drawer-policy": ("policies", "host", "[data-testid='add-policy']", False),
+    "drawer-address": ("addresses", "host", "[data-testid='add-addresses']", False),
+    "apply-dialog": ("policies", "lab", ".vbtn.primary", False),
+    "lab-dashboard": ("dashboard", "lab", None, False),
+    "lab-sessions": ("sessions", "lab", None, False),
+    "offline-dashboard": ("dashboard", "host", None, True),
+    "offline-sessions": ("sessions", "host", None, True),
+}
 
 PROBE = r"""() => {
   const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r,g,b,a] = m.map(Number);
@@ -29,7 +42,7 @@ PROBE = r"""() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.2; };
   const label = (el) => (el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '') + ' "' + (el.innerText || '').trim().slice(0, 40) + '"');
   const out = { clipped: [], contrast: [], overflowX: document.documentElement.scrollWidth - window.innerWidth };
-  for (const el of document.querySelectorAll('#app *')) {
+  for (const el of document.querySelectorAll('body *')) {
     if (!vis(el) || el.closest('svg,.sr-only') || el.classList.contains('sr-only')) continue;
     const s = getComputedStyle(el);
     const ownText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
@@ -52,7 +65,7 @@ def main(base: str, out: Path, quick: bool) -> int:
     out.mkdir(parents=True, exist_ok=True)
     report = []
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        b = p.chromium.launch(executable_path=os.environ.get("FAC_CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
         combos = [(l, th, vp) for l in ("ko", "en") for th in ("light", "dark") for vp in VIEWPORTS]
         if quick:
             combos = [("ko", "light", "desktop"), ("en", "dark", "mobile")]
@@ -73,6 +86,25 @@ def main(base: str, out: Path, quick: bool) -> int:
                 if vp != "laptop":
                     pg.screenshot(path=str(out / f"{r}-{lang}-{theme}-{vp}.png"), full_page=False)
                 report.append(res)
+            for name, (route, target, press, offline) in STATES.items():
+                pg.evaluate("(t) => localStorage.setItem('fac.target', t)", target)
+                pg.goto("about:blank")  # a full load: the target is read at start
+                errs.clear()
+                pg.goto(f"{base}/#/{route}")
+                pg.wait_for_timeout(1500)
+                if offline:
+                    ctx.route("**/api/**", lambda x: x.abort())
+                    pg.wait_for_timeout(12000)
+                    errs.clear()  # the browser reports every refused request
+                if press:
+                    pg.locator(press).first.click()
+                    pg.wait_for_selector("[role=dialog]")
+                    pg.wait_for_timeout(600)
+                res = pg.evaluate(PROBE)
+                res.update(route=name, lang=lang, theme=theme, vp=vp, errors=list(errs))
+                pg.screenshot(path=str(out / f"{name}-{lang}-{theme}-{vp}.png"), full_page=False)
+                report.append(res)
+                ctx.unroute("**/api/**")
             ctx.close()
         b.close()
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
@@ -81,7 +113,7 @@ def main(base: str, out: Path, quick: bool) -> int:
         print(f"{x['route']:14} {x['lang']} {x['theme']:5} {x['vp']:7} ovX={x['overflowX']} err={x['errors'][:2]} "
               f"clip={x['clipped'][:3]} contrast={x['contrast'][:3]}")
     print(f"{len(report)} views, {len(bad)} with findings")
-    return 0
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

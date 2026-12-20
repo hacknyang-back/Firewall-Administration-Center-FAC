@@ -287,3 +287,14 @@ Suricata(EVE, AF_PACKET, NFQUEUE, suricata-update), dnsmasq(nftset), WireGuard(w
 | CLI 권한 상승 금지 | setpriv(1), PR_SET_NO_NEW_PRIVS | https://man7.org/linux/man-pages/man1/setpriv.1.html |
 | 프롬프트 주입 | OWASP LLM01 Prompt Injection | https://genai.owasp.org/llmrisk/llm01-prompt-injection/ |
 | sudo 없는 Lab 검증 | user_namespaces(7) | https://man7.org/linux/man-pages/man7/user_namespaces.7.html |
+
+## 종합 개선 레퍼런스 (2026-12)
+
+| 구현 | 공식 문서 | URL |
+|---|---|---|
+| 부팅 때 네트워크보다 먼저 차단 룰셋 적재(`network-pre.target`) | systemd.special(7) | https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html |
+| 요일·시각 조건(`meta day`, `meta hour`) | nft(8) | https://manpages.ubuntu.com/manpages/jammy/man8/nft.8.html |
+| EVE 로그 회전 뒤 파일 다시 열기(`reopen-log-files`) | Suricata — Unix Socket / Log Rotation | https://docs.suricata.io/en/latest/unix-socket.html · https://docs.suricata.io/en/latest/output/log-rotation.html |
+| 사용자 룰에서 파일 해시 키워드 제외 | Suricata — File Keywords | https://docs.suricata.io/en/latest/rules/file-keywords.html |
+| 세션을 쿠키 대신 헤더로 | RFC 6265 §8.5 / MDN sessionStorage | https://www.rfc-editor.org/rfc/rfc6265.html · https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage |
+| 화면 파일은 매번 재확인(`Cache-Control: no-cache`) | MDN — Cache-Control | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control |

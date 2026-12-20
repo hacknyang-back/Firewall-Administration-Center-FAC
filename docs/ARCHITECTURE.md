@@ -9,7 +9,7 @@ HackNyang FAC · v0.1 코어 구조와 v0.2 엔진 확장
  │  frontend/ (ES modules, no build)                                     │
  │  app.js shell+router ─ pages/*  (관리 콘솔 29개 화면)                    │
  │                      └ edu/*    (Easy Center · Learning Center)        │
- │  api.js  ──  REST /api/*  (cookie session + X-FAC-Request 헤더)        │
+ │  api.js  ──  REST /api/*  (X-FAC-Session, X-FAC-Request 헤더)         │
  └───────────────────────────────┬───────────────────────────────────────┘
                                  │
  ┌───────────────── backend/fac (FastAPI, uvicorn, root) ────────────────┐
@@ -123,7 +123,7 @@ table inet fac
 | 위협 | 대응 |
 |---|---|
 | 명령 주입 | argv 실행, 이름/인터페이스 정규식, BPF 문자 화이트리스트, nft 문자열 인용 |
-| CSRF | SameSite=Strict 쿠키 + 변경 요청에 `X-FAC-Request: 1` 필수 |
+| 세션·CSRF | 로그인 응답의 토큰을 탭의 `sessionStorage`에 두고 `X-FAC-Session` 헤더로 보냄(쿠키 없음) + 변경 요청에 `X-FAC-Request: 1` 필수 |
 | 자기 차단(lock-out) | 확인 타이머 자동 롤백, 관리 포트 기본 허용(WAN 제외), `/api/disable` |
 | 비밀번호 | scrypt(n=2^14), 설치 시 랜덤 초기 비밀번호, 파일 0600 |
 | 경로 조작 | pcap 다운로드는 captures 디렉터리 내부만 |

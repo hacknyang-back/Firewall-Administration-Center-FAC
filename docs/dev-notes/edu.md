@@ -136,7 +136,7 @@ Lesson schema: `id, track, minutes, title, summary, sections[{h,p}], diagram, wi
 |---|---|
 | `tests/test_content.py` | ko/en titles, official-host refs, 3 quizzes with valid answers, lab/lesson schema (track, objectives, path, story), widget and live kinds, no `target: 'host'`, glossary uniqueness/links, references.json freshness |
 | `tests/e2e/test_edu_smoke.py` | every lab/lesson in ko+en without console errors, mission map ports, sandbox keyboard, prediction gate, widgets (LPM, ClientHello/ECH, state table, IDS/IPS), real shell routes; `FAC_EDU_LAB=1` adds first-ping end to end |
-| `tests/e2e/test_edu_labs.py` | `FAC_EDU_LAB=1` (root): 16 labs end to end through the UI, then checks that no snapshot and no `edu lab` policy/NAT is left |
+| `tests/e2e/test_edu_labs.py` | `FAC_EDU_LAB=1` (root): all 21 core labs end to end through the UI, then checks that the admin configuration did not change, that a dead server does not count as a block, that the log step fails without logging, and that no snapshot and no `edu lab` policy/NAT is left |
 | `tests/e2e/test_edu_seclabs.py` | `FAC_EDU_LAB=1` (root): the 9 engine labs end to end, the 12 engine live buttons in lessons and the sandbox engine switches. After each: no `edu lab` policy/NAT, no lab IP in the quarantine set, no pending confirm-apply, road client down, no snapshot keys. Skips a lab whose engine binary (suricata, dnsmasq, wg) is missing. `FAC_EDU_SHOTS=<dir>` saves a screenshot per lab/button |
 
 Run the lab tests with an isolated prefix:
@@ -145,6 +145,9 @@ Run the lab tests with an isolated prefix:
 
 Last run (2026-12-05): test_content 187 passed; test_edu_labs + test_edu_smoke 30 passed; test_edu_seclabs 22 passed
 (9 labs, 12 live buttons, 1 sandbox).
+
+Rule for a step that expects a block: use `blocked(p, rule)` from `steps.js` (the connection failed **and** the blocking
+rule counted it). A failure alone also happens when the server is down. Labs run on the practice draft through `eduApi`.
 
 ## 6. Known backend issues (reported, not fixed here)
 

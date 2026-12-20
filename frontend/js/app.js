@@ -129,7 +129,8 @@ function renderVisor(st) {
   } else if (st.dirty) {
     v.classList.add('dirty');
     const vb = h('button.vbtn', { type: 'button', onclick: () => validateNow().catch((e) => toast(String(e.message), 'error')) }, t('visor.validate'));
-    const ab = h('button.vbtn.primary', { type: 'button', onclick: () => applyDialog().catch((e) => toast(String(e.message), 'error')) }, `${t('visor.apply')} → ${t('target.' + target.get())}`);
+    const ab = h('button.vbtn.primary', { type: 'button', onclick: () => applyDialog().catch((e) => toast(String(e.message), 'error')), 'aria-label': `${t('visor.apply')} → ${t('target.' + target.get())}` },
+      t('visor.apply'), h('span.vtgt', ' → ' + t('target.' + target.get())));
     v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label), vb, ab);
   } else {
     v.classList.add(st.lost || off ? 'off' : 'synced');
