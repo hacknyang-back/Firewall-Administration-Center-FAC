@@ -2,7 +2,7 @@
 # HackNyang FAC - security engine setup (Suricata IDS/IPS, ET Open, nDPI, NFQUEUE).
 # Idempotent; safe to re-run. Called by install.sh --with-suricata, or by hand:
 #
-#   sudo bash backend/fac/content/install/security-engines.sh [--data /var/lib/fac] [--no-rules]
+#   sudo bash backend/fac/content/install/security-engines.sh [--data /var/lib/fac] [--no-rules] [--skip-packages]
 #
 # What it does
 #   1. apt: suricata suricata-update libndpi-bin tshark tcpdump
@@ -13,11 +13,12 @@
 #   5. self-check: suricata --build-info (NFQ, AF_PACKET), nft queue dry-run
 set -euo pipefail
 DATA=/var/lib/fac
-RULES=1
+RULES=1 PACKAGES=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --data) DATA="$2"; shift ;;
     --no-rules) RULES=0 ;;
+    --skip-packages) PACKAGES=0 ;;
     -h|--help) sed -n 2,14p "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -26,9 +27,11 @@ done
 say() { printf '\033[1;38;2;232;117;50m[FAC/security]\033[0m %s\n' "$*"; }
 [ "$(id -u)" -eq 0 ] || { echo "run as root"; exit 1; }
 
-say "Installing packages"
-export DEBIAN_FRONTEND=noninteractive
-apt-get install -y -q suricata suricata-update libndpi-bin tshark tcpdump >/dev/null
+if [ $PACKAGES = 1 ]; then
+  say "Installing packages"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get install -y -q suricata suricata-update libndpi-bin tshark tcpdump >/dev/null
+fi
 
 say "Kernel modules for inline IPS (NFQUEUE)"
 NFQ_OK=1
