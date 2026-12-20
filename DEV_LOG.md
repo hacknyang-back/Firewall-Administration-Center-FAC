@@ -9,11 +9,12 @@
 | 03 | Enterprise UI/UX Redesign | 2026-12-09 | `6b2448e` | Completed |
 | 04 | Deep Functional Audit & Remediation | 2026-12-09 | `50d9a19`, `2b42d35`, `08ab081`, `114fe70` | Completed |
 | 05 | Security Assurance & Trust Center | 2026-12-10 | `b1427b6`, `60f6432`, `a96266f`(검증 대상), `fc55ec4` | Completed |
-| 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174`, [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0) | Completed |
+| 06 | Stable Baseline Release | 2026-12-10 | 태그 `v0.3.0` `0533174` | Completed |
 | 07 | AI Agent Boarding | 2026-12-10 ~ 12-11 | `feature/ai-agent-boarding`: `66fed5b`부터 | Completed |
 | 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | Completed (SA-24 `7019040`, SA-25~28 `b9c6d66` 수정) |
 | 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (이전: `v0.4.0-checkpoint.1`) | Completed ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
-| 10-B | Private GitHub Backup | 2026-12-11 | 비공개 저장소 `firewall-administration-center-ai` | Completed |
+| 10-B | GitHub Backup | 2026-12-11 | `firewall-administration-center-ai` (지금의 공식 공개 저장소 `Firewall-Administration-Center-FAC`) | Completed |
+| 10-C | Aegis Hardening · v0.4.1 Release | 2026-12-20 ~ 12-21 | `d467345`부터 `f88bce3`까지, 태그 `v0.4.1` | Completed (실제 호스트 검증 대기) |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
@@ -63,3 +64,19 @@
 - 공식 기준 이미지(`docs/brand/FAC_Prompt_Official_Reference.png`)에 맞춰 마스코트를 하나로 통일하고 제품명을 `HackNyang FAC Aegis (이지스)`로 정리했습니다. 기능, 레이아웃, 백엔드, AI 탑승, 보안 로직은 그대로입니다.
 - 마스코트가 네 군데에 따로 있었습니다(정적 SVG, 교육 영역의 인라인 SVG, README의 빨간 Aegis, 토폴로지의 귀 장식). 이제 `test_brand.py`가 정적 SVG와 인라인 SVG의 일치를 지킵니다.
 - 백엔드와 설치 스크립트의 문자열(보고서 파일의 머리말, `--doctor` 제목, 생성된 설정의 주석, 서비스 설명)은 "백엔드 변경 금지"에 따라 `HackNyang FAC` 그대로입니다.
+
+## 10-C Aegis Hardening과 v0.4.1 (2026-12-20 ~ 12-21)
+
+- 새 기능보다 **이미 있는 약속이 실패 상황에서도 지켜지는지**를 봤습니다. 적용과 복구, 부팅, 세션, 실습 판정, 화면의 값, 장기 운영 순서로 고쳤습니다.
+- 설계 결정:
+  - 복원 실패를 감지해 막는 대신, 부팅 때 먼저 막고 성공하면 풉니다. FAC가 뜨지 않는 경우도 같은 방법으로 덮습니다.
+  - 확인은 새로 접속할 수 있다는 증명이어야 하므로 새 연결에서 온 것만 인정합니다.
+  - 실습 초안을 서버에서 관리자 구성과 나눴습니다.
+  - 세션을 쿠키에서 헤더로 옮겼습니다. 대가로 탭마다 로그인합니다.
+- 배운 것:
+  - "실패하면 통과"인 시험은 실패한 이유까지 확인해야 합니다. 그렇지 않으면 서버가 멈춰도 차단에 성공한 것처럼 보입니다.
+  - 문법 검사를 통과한 규칙도 커널이 저장한 값은 다를 수 있습니다. 시간 조건이 그랬습니다.
+  - 시험 환경의 한계를 제품 결함으로 착각하기 쉽습니다. 캡처 실패를 경합으로 보고 넣은 재시도 코드를, 실제 오류 문구를 확인한 뒤 되돌렸습니다.
+  - 화면 감사가 보지 않는 상태(서랍, 창, 끊긴 서버, 중간 너비)에는 문제가 남습니다. 감사 범위를 넓히자 가려진 버튼이 나왔습니다.
+- 릴리스 준비에서 설치 프로그램을 격리 환경에서 실행해 `--skip-packages`의 오류를 하나 더 찾아 고쳤습니다.
+- 작업은 `improve/fac-aegis-hardening`에서 하고 기본 브랜치로 fast-forward 했습니다. 이전 태그, 릴리스, 이력은 바꾸지 않았습니다.

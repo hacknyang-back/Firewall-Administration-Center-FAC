@@ -1,27 +1,72 @@
 <div align="center">
-  <img src="docs/screenshots/readme/aegis.svg" width="120" alt="HackNyang FAC Aegis 마스코트. 은색 로봇 고양이 머리와 붉은 방패">
-  <h1>HackNyang FAC Aegis</h1>
+  <img src="docs/screenshots/readme/hero.webp" width="100%" alt="HackNyang FAC Aegis. 붉은 방패를 든 은색 로봇 고양이 마스코트와 실제 대시보드 화면">
+  <h1>HackNyang FAC Aegis (이지스)</h1>
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.4.0--local.2-D7263D" alt="v0.4.0-local.2">
+    <img src="https://img.shields.io/badge/version-v0.4.1-D7263D" alt="v0.4.1">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
     <img src="https://img.shields.io/badge/nftables-table_inet_fac-B3202F" alt="nftables table inet fac">
     <img src="https://img.shields.io/badge/한국어_%2F_English-Light_%2F_Dark-E87532" alt="한국어와 영어, 라이트와 다크 테마">
   </p>
-  <p><a href="#주요-기능">주요 기능</a> · <a href="#아키텍처">아키텍처</a> · <a href="#화면-갤러리">화면</a> · <a href="#교육-시스템">교육</a> · <a href="#검증-기록">검증 기록</a> · <a href="#security--trust">Security &amp; Trust</a> · <a href="#개발-진행도와-로드맵">로드맵</a> · <a href="#빠른-시작">빠른 시작</a></p>
+  <p><a href="#v041에서-달라진-것">v0.4.1</a> · <a href="#주요-기능">주요 기능</a> · <a href="#아키텍처">아키텍처</a> · <a href="#화면-갤러리">화면</a> · <a href="#교육-시스템">교육</a> · <a href="#검증-기록">검증 기록</a> · <a href="#security--trust">Security &amp; Trust</a> · <a href="#개발-진행도와-로드맵">로드맵</a> · <a href="#빠른-시작">빠른 시작</a></p>
 </div>
 
 <br>
 
 FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으로 컴파일해 Linux 커널에 적용합니다. 운영자는 콘솔에서 **어떤 규칙에 적중했는지**, **NAT가 주소와 포트를 어떻게 바꿨는지**, **적용 결과를 언제 확정해야 하는지** 확인합니다. 학습자는 같은 콘솔에서 적용 대상을 **Practice Lab**으로 바꿔, 네트워크 네임스페이스 안의 실제 트래픽으로 결과를 비교합니다.
 
-> [!NOTE]
-> **v0.3.0은 안정 기준선(Stable Baseline)입니다.** UI/UX 고도화, 기능 전수 검증, 보안 검증을 마친 **독립형 제품**이며 AI 기능은 들어 있지 않습니다. 다음 단계인 AI Agent Boarding은 이 기준선 위에서 별도 브랜치로 개발합니다([로드맵](#개발-진행도와-로드맵)). 콘솔과 설치 경로에는 제품 이름이 `HackNyang FAC`로 표시되며, Aegis는 이 제품의 마스코트입니다.
+> [!WARNING]
+> **v0.3.0이나 v0.4.0-local.x를 쓰고 있다면 v0.4.1로 올리세요.** 이전 버전의 방화벽 적용·복구·시작 과정과 로그인 세션 처리에 있던 문제를 고쳤습니다. [업데이트 안내](SECURITY.md)
+
+> [!IMPORTANT]
+> **실제 호스트 검증은 아직 남아 있습니다.** v0.4.1은 격리된 네트워크 네임스페이스의 실제 엔진과 자동 테스트로 확인했습니다. 실제 장비의 방화벽 적용, 자동 복구, 재부팅, 실제 NIC는 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [남은 검증](NEXT.md)
 
 ![실습 랩을 대상으로 처리량, 세션, 차단 패킷, 보안 엔진 상태, 실시간 토폴로지, 위협 스트림을 보여 주는 대시보드](docs/screenshots/readme/dashboard.webp)
+
+## v0.4.1에서 달라진 것
+
+**방화벽이 고장 났을 때의 동작을 먼저 정했습니다.** 확정한 구성을 복원하지 못하면 통과 통신을 막고, 관리 존의 관리 접속과 복구 방법은 남깁니다.
+
+```mermaid
+flowchart LR
+    EDIT["후보 구성 편집"] --> CHECK["엔진별 검증<br/>바뀌는 항목 표시"]
+    CHECK --> SNAP["복구 지점 저장"]
+    SNAP --> APPLY["적용"]
+    APPLY --> ASK{"60초 안에<br/>새 연결로 확인?"}
+    ASK -->|"예"| DONE["확정<br/>리비전 저장"]
+    ASK -->|"아니요"| BACK["이전 구성으로 자동 복구"]
+    BACK -->|"복구 실패"| LOCK["차단 상태<br/>관리 접속만 유지"]
+    BOOT["부팅"] --> LOCK
+    LOCK -->|"확정 구성 복원"| DONE
+```
+
+| 영역 | 이전 | v0.4.1 |
+| --- | --- | --- |
+| 부팅과 복원 | FAC 서비스가 뜬 뒤 규칙을 올림 | 차단 룰셋을 먼저 올리고 확정 구성으로 바꿈. DNS·IPS 같은 보조 엔진은 실패해도 방화벽과 분리해 표시 |
+| 적용 창 | 엔진별 검증 결과 | 적용 대상과 **바뀌는 항목 목록**을 함께 보여 주고, 확인은 새 연결에서만 인정 |
+| 로그인 | 브라우저 전체가 세션 하나를 공유 | **탭마다 로그인**. 비밀번호를 바꾸면 다른 세션 종료 |
+| 실습 | 관리자 구성과 같은 초안을 사용 | 분리된 실습 초안. "차단" 단계는 규칙 적중까지 확인해야 통과 |
+| 화면의 값 | 읽지 못한 값이 0이나 정상으로 보일 수 있음 | "알 수 없음", "연결 끊김", "실제와 다름"으로 구분 |
+| 앱 제어 스케줄 | 시간대에 따라 설정과 다른 시각에 동작 | 서버의 현지 시각 기준, 자정을 넘는 스케줄도 시작 요일을 따름 |
+| 접근성 | 출발지·목적지·서비스 선택에 마우스 필요 | 키보드만으로 정책을 만들 수 있음 |
+| 장기 운영 | 로그·캡처·리비전에 상한 없음 | 상한과 회전. 감사 로그는 지우지 않고 압축 |
+
+| 확인한 것 | 이전 | v0.4.1 |
+| --- | --- | --- |
+| 백엔드·커널·보안 시험 | 497개 통과 | **549개 통과**, 실패 0 |
+| 실제 Lab에서 자동으로 끝까지 실행하는 실습 | 30개 중 25개 | **30개 모두** |
+| 화면 감사 | 372개 화면 | **480개 화면**, 문제 0 |
+| 메모리 | 62.8 MB | 63.0 MB |
+| 새로고침 | 약 0.6초 | 약 0.9~1.6초 (업그레이드 뒤 옛 화면 파일이 섞이지 않게 매번 확인) |
+
+| 적용 전: 대상과 바뀌는 항목 | 적용 후: 확인 또는 자동 복구 |
+| --- | --- |
+| [![실습 랩에 적용하기 전에 정책 20번이 바뀐다는 목록과 엔진 7개의 검증 결과를 보여 주는 적용 창](docs/screenshots/readme/apply.webp)](docs/screenshots/readme/apply.webp) | [![확인할 때까지 남은 초를 세고, 연장·롤백·확인 버튼을 보여 주는 창](docs/screenshots/readme/confirm.webp)](docs/screenshots/readme/confirm.webp) |
+
+전체 목록: [CHANGELOG.md](CHANGELOG.md)
 
 ## 주요 기능
 
@@ -38,11 +83,12 @@ FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으�
 | QoS | tc HTB 클래스, IFB 수신 셰이핑, fq_codel | tc | 구현 |
 | 패킷 캡처 | 인터페이스·필터 지정 캡처, pcap 내려받기 | tcpdump | 구현 |
 | 위협 관리 | IDS 경보·격리·앱·DNS·방화벽 차단을 한 흐름으로, 격리 해제 | Suricata EVE, nftables | 구현 |
-| 구성 관리·롤백 | 검증 → 스냅샷 → 적용 → 60초 안에 확인하지 않으면 자동 복구, 리비전 비교·복원 | 모든 엔진 공통 | 구현 (호스트 대상 롤백은 별도 NIC 장비에서 실측 전) |
+| 구성 관리·롤백 | 검증 → 스냅샷 → 적용 → 60초 안에 확인하지 않으면 자동 복구, 리비전 비교·복원. 복원에 실패하면 차단하고 관리 접속 유지 | 모든 엔진 공통 | 구현 (**실제 호스트에서 미검증**) |
 | 모니터링·보고서 | 대시보드, 트래픽 추이, 방화벽·감사 로그, 기간별 보고서 | SQLite 샘플러 | 구현 |
 | Learning Center | 23개 레슨, 애니메이션, 퀴즈, 실시간 엔진 버튼, 공식 레퍼런스 | – | 구현 |
 | Easy Center | 미션 맵의 30개 실습(엔진·운영 실습 9개 포함), 예측 → 실행 → 검증, 배지 | Practice Lab | 구현 |
 | Practice Lab | 한 VM 안에 WAN·LAN·DMZ와 인터넷 사이트 7개를 네임스페이스로 구성 | netns, veth | 구현 |
+| AI 탑승 (선택) | Claude Code나 Codex CLI가 **실습 Lab만** 관측하고 방어를 제안. 변경은 관리자 승인 뒤 같은 적용·복구 흐름으로 실행 | fac-mcp (MCP) | 선택 설치 (`--with-agent`), 본인 계정 사용만 확인 |
 | Security & Trust | 보안 검사 10개 분야의 결과, 수정 이력, 남은 위험을 콘솔과 로그인 전 페이지에 공개 | – | 구현 (v0.3.0) |
 
 > 별도의 "Mission Center" 메뉴는 없습니다. 미션은 Easy Center의 **미션 맵**에서 고릅니다. 역할 분리(관리자·학습자), HA·구성 동기화, 패키지(.deb/OVA)는 아직 없습니다. 전체 목록: [알려진 제한](PROJECT_STATUS.md#6-알려진-제한)
@@ -64,7 +110,7 @@ flowchart LR
 
 ## 화면 갤러리
 
-아래 화면은 v0.3.0과 같은 UI로 촬영했으므로 사이드바에 이전 로고(주황 고양이)가 보입니다. 마스코트와 제품명은 v0.4.0-local.2에서 새 공식 디자인으로 바뀌었고, 화면 갤러리는 다시 촬영하지 않았습니다. 대시보드·정책·NAT·토폴로지·세션·위협 센터·실습 화면은 **2026-12-09 기능 감사의 root 실행 중 Practice Lab**에서 캡처했습니다. 그래서 주소는 Lab의 문서용 주소(203.0.113.0/24 등)이고, 하단 버전 표기는 당시 값인 v0.2.1입니다. 미션 맵과 Learning Center는 UI 고도화 결과 캡처, Security & Trust는 v0.3.0 화면입니다.
+모두 **v0.4.1의 실제 화면**입니다(2026-12-21). 격리된 Practice Lab에서 실제 nftables, conntrack, Suricata, dnsmasq에 테스트 트래픽을 흘리며 촬영했습니다. 주소는 문서용 주소(203.0.113.0/24 등)입니다.
 
 ### 정책과 NAT
 
@@ -84,9 +130,11 @@ flowchart LR
 | --- | --- |
 | [![Suricata 경보 4건, 격리 2건, 수집부터 차단 집행까지 IDS/IPS 처리 단계와 실시간 카운터를 보여 주는 위협 센터](docs/screenshots/readme/threats.webp)](docs/screenshots/readme/threats.webp) | [![Easy Center 실습에서 직접 일으킨 Suricata 경보의 EVE JSON 필드를 풀이하고 실습망 지도를 함께 보여 주는 화면](docs/screenshots/readme/practice-lab.webp)](docs/screenshots/readme/practice-lab.webp) |
 
-### Security & Trust
+### 시뮬레이터와 보안 검증
 
-[![검증한 커밋, 배포 빌드와의 차이, 공통 검사 10개 중 PASS 9와 ACCEPTED RISK 1, 미해결 중대 위험 없음을 보여 주는 보안 검증 화면](docs/screenshots/readme/trust.webp)](docs/screenshots/readme/trust.webp)
+| 정책 시뮬레이터 | Security & Trust |
+| --- | --- |
+| [![출발지와 목적지를 넣으면 어떤 정책에 걸리는지 보여 주는 정책 시뮬레이터](docs/screenshots/readme/simulator.webp)](docs/screenshots/readme/simulator.webp) | [![실행 중인 버전이 보안 검사를 한 버전과 다르다고 알리는 보안 검증 화면](docs/screenshots/readme/trust.webp)](docs/screenshots/readme/trust.webp) |
 
 <details>
 <summary>이전 버전에서 촬영한 화면 (v0.2.x, UI 고도화 이전)</summary>
@@ -112,7 +160,7 @@ flowchart LR
 
 ## 검증 기록
 
-v0.3.0까지의 검증은 **서로 다른 날짜와 커밋에서** 실행했습니다. 아래 수치를 한 빌드에 대한 한 번의 검사로 읽지 마세요. 환경은 VMware Ubuntu 22.04.5 VM(2 vCPU, 관리 NIC 1개)이며 상세 근거는 [VERIFICATION.md](VERIFICATION.md)에 있습니다.
+검증은 **서로 다른 날짜와 커밋에서** 실행했습니다. 아래 수치를 한 빌드에 대한 한 번의 검사로 읽지 마세요. 상세 근거는 [VERIFICATION.md](VERIFICATION.md)에 있습니다.
 
 | 단계 | 일자 · 커밋 | 결과 |
 | --- | --- | --- |
@@ -123,35 +171,34 @@ v0.3.0까지의 검증은 **서로 다른 날짜와 커밋에서** 실행했습�
 | 보안 검증 | 2026-12-10 · `a96266f` | 공통 검사 **10개 분야 모두 실행**, **PASS 9 · ACCEPTED RISK 1**, 보안 문제 **8건 수정**, OWASP ZAP 인증 스캔 HTTP 요청 **44,848건** |
 | v0.3.0 릴리스 회귀 | 2026-12-10 · v0.3.0 | 바뀐 범위만 재실행: 비 root 백엔드 181 통과·0 실패, GUI·교육·Trust e2e 21 통과·1 skip |
 | v0.3.0 설치 반영 | 2026-12-10 · v0.3.0 | 기존 v0.2.1 설치본에 반영. `/opt/fac` 468개 파일 SHA-256 일치, doctor 정상 32·경고 0·실패 0, HTTPS 로그인, GET API 58/58, GUI 메뉴 30/30, 설정·데이터·호스트 방화벽 변화 없음 |
+| **v0.4.1 릴리스** | 2026-12-21 · v0.4.1 | 백엔드·통합 **549 통과**, 브라우저·실습 **114 통과**, 실패 0 · 화면 480개 문제 0 · 새 설치와 업그레이드를 격리 환경에서 확인 |
 
-**검증하지 않은 것**: 호스트 대상 적용·자동 롤백(V3/V4), 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, 재부팅 후 복원, 수동 침투 테스트·외부 감사. 관리 NIC 하나뿐인 VM이라 자동화로 실행하지 않았습니다.
+**검증하지 않은 것**: 실제 호스트 적용·자동 복구, 재부팅 뒤 복원, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, 수동 침투 테스트·외부 감사. 자동화로 실행하지 않았으며 [NEXT.md](NEXT.md)에 순서대로 적었습니다.
 
 ## Security & Trust
 
 FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을 어떤 도구로 검사했고 무엇을 고쳤으며 무엇을 검사하지 못했는지** 공개합니다. 이 기록은 안전을 보장하는 인증이 아닙니다.
 
-- **검증 대상**: 소스 커밋 `a96266f` (2026-12-10 00:39 KST 검사 완료). v0.3.0은 여기서 버전 문자열, 보안 검증 화면 문구, 모바일 배치 CSS만 바꾼 빌드입니다. 서버 인증·API·엔진 코드는 같습니다.
-- **판정**: PASS 9, ACCEPTED RISK 1(DAST: CSP의 인라인 스타일 허용). FAIL 0, 해결되지 않은 Critical·High 위험 없음.
+- **v0.4.1에서 다시 한 검사** (2026-12-21): Bandit과 Semgrep(새 지적 없음), pip-audit(알려진 취약점 0), Gitleaks(전체 이력과 릴리스 트리 0건), 입력 검증과 접근 통제 시험
+- **다시 하지 않은 검사**: OWASP ZAP(DAST), ClamAV, strace 행위 관찰, 실제 AI 제공자 연결. 마지막 실행은 2026-12-10입니다. 그래서 콘솔의 보안 검증 화면은 "검증한 버전과 다름"을 표시합니다.
+- **마지막 전체 검사**: 2026-12-10, 커밋 `20d6190`. 공통 검사 10개 분야를 실행해 PASS 7, FIXED 2, ACCEPTED RISK 1(CSP의 인라인 스타일 허용).
 
-| 분야 | 도구 | 결과 |
+| 분야 | 마지막 전체 검사 (2026-12-10, `20d6190`) | v0.4.1 |
 | --- | --- | --- |
-| 01 SAST | Bandit 1.9.4, Semgrep 1.188.0 | PASS: 경고 27건 모두 오탐 또는 의도된 동작 |
-| 02 SCA | pip-audit 2.10.1 | PASS: 알려진 취약점 0 (런타임 15, 개발 25 패키지) |
-| 03 비밀정보 | Gitleaks 8.30.1 | PASS: 이력·배포 트리 0건 (wg(8) 공개 예시 키 1개만 예외) |
-| 04 DAST | OWASP ZAP 2.17.1 | **ACCEPTED RISK**: High 1종 오탐 확인, CSP `style-src 'unsafe-inline'` 수용 |
-| 05 악성코드 | ClamAV 1.5.4 | PASS: 2,803개 파일 감염 0 |
-| 06 네트워크 | TShark 3.6.2, Chrome | PASS: 외부 연결 0, 화면 32개 CSP 위반 0 |
-| 07 행위 | strace 5.16 | PASS: 시스템 경로 도구만 실행, 데이터 폴더 밖 쓰기 0 |
-| 08 무결성 | SHA-256 | PASS: 빌드 파일 436개 목록 |
-| 09 입력 검증 | pytest | PASS: 68개 |
-| 10 접근 통제 | pytest | PASS: 20개, 로그인 없이 열리는 API는 login·logout·session 3개 |
+| SAST (Bandit, Semgrep) | PASS | 다시 실행 |
+| 의존성 (pip-audit) | PASS | 다시 실행 |
+| 비밀정보 (Gitleaks) | PASS | 다시 실행 |
+| DAST (OWASP ZAP) | ACCEPTED RISK | 미실행 |
+| 악성코드 (ClamAV) | PASS | 미실행 |
+| 네트워크·행위 관찰 (TShark, strace) | PASS | 미실행 |
+| 무결성 (SHA-256) | PASS | 릴리스 파일 목록과 격리 설치본 대조 |
+| 입력 검증, 접근 통제 (pytest) | FIXED | 다시 실행 |
 
-**수정한 보안 문제 (8건)**: 기본 관리자 비밀번호 제거(High, 조건부), 보안 헤더(CSP 등) 추가, 로그인 시도 제한, Swagger UI 외부 CDN 스크립트 기본 비활성, 응답 시간으로 사용자 이름 추측 차단, root 실행 시 명령 검색 경로 고정, 긴 캡처 이름 500 오류, Lab 상태 동시 요청 500 오류.
-
-**남은 위험**: OS 패키지 보안 업데이트 대기(python3.10, 환경 위험), 자체 서명 TLS 인증서, 공개된 API 스키마, 관리자 역할 하나뿐(각각 위험 수용). DAST와 행위 관찰은 루프백만 있는 격리 네임스페이스에서 합성 데이터로 실행했으며 root 엔진 경로와 실제 호스트는 대상이 아니었습니다.
+**남은 위험**: OS 패키지 보안 업데이트(python3.10, 환경 위험), 자체 서명 TLS 인증서, 공개된 API 스키마, 관리자 역할 하나뿐(각각 위험 수용), AI 제공자의 배포 조건 미확인(SA-23). DAST와 행위 관찰은 루프백만 있는 격리 네임스페이스에서 합성 데이터로 실행했으며 root 엔진 경로와 실제 호스트는 대상이 아니었습니다.
 
 | 어디서 보나 | 위치 |
 | --- | --- |
+| 업데이트 안내, 취약점 신고 | [SECURITY.md](SECURITY.md) |
 | 콘솔 | **시스템 › 보안 검증** · 로그인 전 `https://<VM-IP>:8443/trust.html` |
 | 공개 보고서 | [docs/SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md) (화면과 같은 데이터에서 생성) |
 | 상세 보고서 | [docs/SECURITY_ASSURANCE_REPORT.md](docs/SECURITY_ASSURANCE_REPORT.md) (공격 표면, 판단 근거, 재실행 방법) |
@@ -170,26 +217,37 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 04 | Deep Functional Audit & Remediation | Completed |
 | 05 | Security Assurance & Trust Center | Completed |
 | 06 | Stable Baseline Release (v0.3.0) | Completed |
-| 07 | AI Agent Boarding | Completed (`feature/ai-agent-boarding`) |
+| 07 | AI Agent Boarding | Completed |
 | 09-A | Standalone AI Security & Regression | Completed |
+| 10-A | Local AI Research Release (`v0.4.0-local.1`, `local.2`) | Completed ([기록](docs/LOCAL_RELEASE.md)) |
+| 10-B | GitHub Backup | Completed |
+| 10-C | Aegis Hardening · **v0.4.1 정식 릴리스** | Completed. 실제 호스트 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
-| 10-A | Local AI Research Release | 로컬 릴리스 `v0.4.0-local.2`, 공개 배포 아님 ([기록](docs/LOCAL_RELEASE.md)) |
-| 10-B | Private GitHub Backup | Completed |
 | 10 | AI-Integrated Product Release | Planned |
 
-### 다음 방향: AI Agent Boarding (개발 브랜치)
+### 남은 검증과 다음 작업
 
-AI 에이전트가 방화벽 엔진을 대체하는 것이 아니라, 이미 검증된 FAC API와 적용·복구 체계를 **도구로 사용**하게 하는 방향입니다. v0.3.0에는 들어 있지 않으며 `feature/ai-agent-boarding` 브랜치에서 개발합니다. 구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다.
+| ID | 항목 | 상태 |
+| --- | --- | --- |
+| N1 | 실제 VMware 환경에서 방화벽 적용과 복구 검증 | 대기 |
+| N2 | 재부팅과 장애 상황 검증 | 대기 |
+| N3 | 실제 패킷 캡처 검증 | 대기 |
+| N4 | 탭별 로그인의 사용성 개선 검토 (현재 방식 유지) | 사용 기록 수집 |
+| N5 | 공개판 v0.3.0 후속 보안 대응 | [업데이트 안내](SECURITY.md) 게시 |
+| N6 | 실사용에서 발견되는 추가 개선 사항 | 상시 |
 
-- Claude Code, Codex 기반 에이전트를 FAC API에 연동
-- 에이전트가 호출할 수 있는 도구와 권한의 범위를 제한
-- 에이전트의 모든 행동을 감사 로그에 기록
-- 중요한 정책 변경은 사용자 승인 후 적용, 기존 검증 → 적용 → 자동 롤백 흐름 사용
-- HackNyang KSC Scout와 격리된 환경에서 Red Team / Blue Team 실증
-- AI 연동 이후 보안 검사 재실행 (09-A 완료, 결과는 개발 브랜치의 [보안 검증 현황](docs/SECURITY_AND_TRUST.md))
+기능 개발은 v0.4.1에서 끝났습니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
 
-v0.3.0 태그는 AI 연동 이전의 독립형 제품으로 돌아올 수 있는 기준점입니다. 개발 기록: [DEV_LOG.md](DEV_LOG.md)
+### AI 탑승 (선택 기능)
+
+AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC의 적용·복구 체계를 **도구로 사용**합니다. 범위는 실습 Lab뿐이며 호스트 방화벽은 다루지 않습니다.
+
+- 도구 12개만 호출할 수 있고, 적용 대상은 서버가 Lab으로 고정합니다.
+- 변경은 사용자 승인 뒤에만 적용하고 모든 행동을 감사 로그에 남깁니다.
+- **본인 컴퓨터에서 본인 계정으로 쓰는 경우만 확인했습니다.** 여러 사람이 쓰거나 다른 사람에게 배포하려면 제공자 조건을 먼저 확인하세요.
+
+구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다. AI가 없는 기준선은 `v0.3.0` 태그로 보존하지만, 사용은 v0.4.1을 권합니다. 어댑터는 기본 설치에 들어가지 않습니다.
 
 ## 빠른 시작
 
@@ -198,18 +256,18 @@ v0.3.0 태그는 AI 연동 이전의 독립형 제품으로 돌아올 수 있는
 ### 1. 설치와 환경 진단
 
 ```bash
-git clone --branch v0.3.0 https://github.com/hacknyang-back/firewall-administration-center.git
-cd firewall-administration-center
+git clone --branch v0.4.1 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all
 sudo /opt/fac/run.sh --doctor
 ```
 
 `--with-all`은 Suricata, dnsmasq, WireGuard 등 선택 엔진을 함께 설치합니다. 기본 설치 경로는 `/opt/fac`, 서비스는 `fac.service`입니다. 이미 설치한 VM에서 다시 실행하면 데이터, 구성, TLS 키, 관리자 비밀번호를 그대로 둔 채 프로그램만 바꿉니다. [설치 옵션과 백업·복원](docs/RESTORE.md)
 
-받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/firewall-administration-center/releases/tag/v0.3.0)의 `SHA256SUMS-v0.3.0.txt`로 설치본을 대조합니다.
+받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.4.1)의 `SHA256SUMS-v0.4.1.txt`로 설치본을 대조합니다.
 
 ```bash
-tests/security/integrity.sh check SHA256SUMS-v0.3.0.txt /opt/fac
+tests/security/integrity.sh check SHA256SUMS-v0.4.1.txt /opt/fac
 ```
 
 ### 2. 최초 로그인
@@ -220,7 +278,7 @@ tests/security/integrity.sh check SHA256SUMS-v0.3.0.txt /opt/fac
 sudo cat /etc/fac/initial-admin-password
 ```
 
-로그인한 뒤 **시스템 › 관리자**에서 비밀번호를 바꾸고 초기 비밀번호 파일을 지웁니다. 같은 주소에서 5분 안에 로그인을 10번 실패하면 잠시 막힙니다.
+로그인은 브라우저 탭마다 합니다. 로그인한 뒤 **시스템 › 관리자**에서 비밀번호를 바꾸고 초기 비밀번호 파일을 지웁니다. 같은 주소에서 5분 안에 로그인을 10번 실패하면 잠시 막힙니다.
 
 > [!IMPORTANT]
 > 정책을 처음 적용할 때는 상단 **적용 대상 → 실습 랩**을 고르세요. **호스트**로 적용하면 VM의 실제 방화벽과 네트워크 설정이 바뀝니다. 비상시 VM 콘솔에서 `sudo nft delete table inet fac`로 FAC 규칙만 지울 수 있습니다. 지운 뒤에는 **필터 없이 라우팅**되므로 원인을 고치고 다시 적용하세요.
@@ -244,12 +302,13 @@ API 스키마는 `/api/openapi.json`입니다. Swagger UI(`/api/docs`)는 외부
 | [VM 준비와 사용자 작업](docs/USER_ACTIONS.md) · [복원 가이드](docs/RESTORE.md) | VMware 구성, 설치 옵션, 검증 절차, 데이터 백업·복원 |
 | [VERIFICATION.md](VERIFICATION.md) · [기능 전수 검증](docs/verification/FUNCTIONAL_AUDIT.md) · [회귀 보고서](docs/verification/REGRESSION_REPORT.md) | 단계별 검증 결과와 증거 위치 |
 | [Security & Trust](docs/SECURITY_AND_TRUST.md) · [보안 검증 상세](docs/SECURITY_ASSURANCE_REPORT.md) | 보안 검사, 수정 이력, 남은 위험 |
+| [NEXT](NEXT.md) · [로드맵](docs/ROADMAP.md) · [보안 정책과 업데이트 안내](SECURITY.md) | 다음 할 일, 완료 기준, 이전 버전 사용자 안내 |
 | [프로젝트 상태](PROJECT_STATUS.md) · [변경 이력](CHANGELOG.md) · [개발 기록](DEV_LOG.md) | 구현 현황, 버전별 변경, 단계별 개발 기록 |
 | [아키텍처](docs/ARCHITECTURE.md) · [개발 노트](docs/dev-notes/) · [개발 환경](CLAUDE.md) | 적용 관리자, 엔진 연동, UI와 교육 구조, 테스트 방법 |
 | [요구사항](docs/REQUIREMENTS.md) · [설계 가이드](docs/DESIGN_GUIDE.md) · [UI 고도화](docs/ui/README.md) | 제품 범위와 UI 원칙 |
 | [제품 연구](docs/PRODUCT_RESEARCH.md) · [엔진 연구](docs/ENGINE_RESEARCH.md) · [레퍼런스 매핑](docs/REFERENCE_MAPPING.md) | 설계 근거와 공식 자료 |
 
-FAC 자체 라이선스는 미정입니다. 연동 엔진은 배포판 패키지로 설치되며 각 엔진의 라이선스를 따릅니다. 언급된 제품명은 각 소유자의 상표이며 FAC는 이들과 관련이 없습니다.
+FAC 자체 라이선스는 미정입니다(저장소에 라이선스 파일이 없음). 연동 엔진은 배포판 패키지로 설치되며 각 엔진의 라이선스를 따릅니다. 언급된 제품명은 각 소유자의 상표이며 FAC는 이들과 관련이 없습니다.
 
 <div align="center">
   <img src="docs/screenshots/readme/aegis.svg" width="40" alt=""><br><sub>Aegis가 지키는 HackNyang FAC · Product design by HackNyang</sub>

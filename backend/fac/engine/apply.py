@@ -431,7 +431,7 @@ class ApplyManager:
                     info = json.loads(m.read_text())
                 except (OSError, ValueError):
                     info = {}
-                # releases before 0.4.0-local.3 kept the marker of both targets in one file
+                # releases before 0.4.1 kept the marker of both targets in one file
                 out = self._recover_one(m, info if isinstance(info, dict) else {}) or out
         return out
 

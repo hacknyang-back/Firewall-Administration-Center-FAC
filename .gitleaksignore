@@ -2,4 +2,4 @@
 # The WireGuard example private key from the wg(8) manual page, used as a
 # redaction test fixture; it is published documentation, not a credential.
 53c3611caed2565bed42c492e9763cd87118a11696e98e455fb9b2c76adddfd4:tests/backend/test_v02_hardening.py:generic-api-key:345
-tests/backend/test_v02_hardening.py:generic-api-key:346
+tests/backend/test_v02_hardening.py:generic-api-key:347
