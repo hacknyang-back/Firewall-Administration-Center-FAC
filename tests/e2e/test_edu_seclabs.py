@@ -152,7 +152,7 @@ def test_engine_lab_end_to_end(server, browser, lab):
 REFS = json.loads((ROOT / "frontend" / "js" / "edu" / "content" / "references.json").read_text(encoding="utf-8"))
 ENGINE_KINDS = {"ids-live": ["suricata"], "ar-live": ["suricata"], "eve-events": ["suricata"], "c2-live": ["suricata"],
                 "dns-filter-live": ["dnsmasq"], "vpn-live": ["wg"], "qos-live": ["tc"], "app-live": [],
-                "quarantine-live": [], "apply-status": [], "rollback-live": []}
+                "quarantine-live": [], "apply-status": [], "rollback-live": [], "capture": ["tcpdump"], "sni-capture": ["tcpdump"]}
 LIVE_CASES = [(ls["id"], i, kind) for ls in REFS["lessons"] for i, kind in enumerate(ls["live"]) if kind in ENGINE_KINDS]
 
 

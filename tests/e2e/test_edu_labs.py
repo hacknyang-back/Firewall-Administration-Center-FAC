@@ -194,3 +194,13 @@ def test_the_log_step_fails_without_logging(server, browser):
     assert _press(pg, 1).locator(".edu-verdict.is-ok").count() == 1
     assert _press(pg, 2).locator(".edu-verdict.is-ok").count() == 0
     ctx.close()
+
+
+def test_a_failed_capture_is_shown_as_a_failure(server, browser):
+    ctx, pg = _open(server, browser, "tls-sni")
+    for i in range(2):
+        assert _press(pg, i).locator(".edu-verdict.is-ok").count() == 1
+    pg.route("**/api/capture", lambda r: r.fulfill(json={"ok": False, "command": "tcpdump", "error": "tcpdump: permission denied"}))
+    st = _press(pg, 2)
+    assert "permission denied" in st.locator(".edu-error").inner_text() and st.locator(".edu-verdict.is-ok").count() == 0
+    ctx.close()

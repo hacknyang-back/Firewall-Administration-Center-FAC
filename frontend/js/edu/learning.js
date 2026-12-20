@@ -196,6 +196,7 @@ async function liveRun(k, lv, t, lang, capReader, show) {
       await new Promise((r) => setTimeout(r, 900));
       const p = await k.probe('fac-lan', 'tcp', '203.0.113.50', 80).catch(() => null);
       const cap = await capP;
+      if (!cap.ok) throw new Error(cap.error || 'tcpdump');
       const lines = (cap.packets || []).map((x) => x.raw).filter(Boolean);
       if (capReader && lines.length) capReader.setLines(lines);
       return h('div', h('p.edu-muted', t({ ko: `실제로 잡힌 ${lines.length}줄 — 위 해부 도구에 넣었습니다.`, en: `${lines.length} real lines captured — loaded into the reader above.` })),

@@ -254,12 +254,8 @@ export function makeKit(ctx, opts = {}) {
       let result = null;
       try { result = await fn(); } catch (e) { result = { error: String(e.message || e) }; }
       const cap = await capP;
-      let pcap = { packets: [] };
-      if (cap.pcap) {
-        try {
-          pcap = readPcap(await (await api.blob('/captures/' + encodeURIComponent(cap.pcap))).arrayBuffer());
-        } catch { /* ignore */ }
-      }
+      if (!cap.ok) throw new Error(cap.error || 'tcpdump');   // a failed capture is not "0 packets"
+      const pcap = readPcap(await (await api.blob('/captures/' + encodeURIComponent(cap.pcap))).arrayBuffer());
       return { cap, pcap, result };
     },
 
