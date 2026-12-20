@@ -14,7 +14,7 @@
 | 09-A | Standalone AI Security & Regression | 2026-12-10 | `22082db`, `caa86b9`, `020d6aa`, `20d6190`(검증 대상) | Completed (SA-24 `7019040`, SA-25~28 `b9c6d66` 수정) |
 | 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (이전: `v0.4.0-checkpoint.1`) | Completed ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
 | 10-B | GitHub Backup | 2026-12-11 | `firewall-administration-center-ai` (지금의 공식 공개 저장소 `Firewall-Administration-Center-FAC`) | Completed |
-| 10-C | Aegis Hardening · v0.4.1 Release | 2026-12-20 ~ 12-21 | `d467345`부터 `f88bce3`까지, 태그 `v0.4.1` | Completed (실제 호스트 검증 대기) |
+| 10-C | Aegis Hardening · v0.4.1, v0.4.2 Release | 2026-12-20 ~ 12-21 | `d467345`부터 `f88bce3`까지, 태그 `v0.4.1`, `v0.4.2` | Completed (실제 호스트 검증 대기) |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
@@ -80,3 +80,9 @@
   - 화면 감사가 보지 않는 상태(서랍, 창, 끊긴 서버, 중간 너비)에는 문제가 남습니다. 감사 범위를 넓히자 가려진 버튼이 나왔습니다.
 - 릴리스 준비에서 설치 프로그램을 격리 환경에서 실행해 `--skip-packages`의 오류를 하나 더 찾아 고쳤습니다.
 - 작업은 `improve/fac-aegis-hardening`에서 하고 기본 브랜치로 fast-forward 했습니다. 이전 태그, 릴리스, 이력은 바꾸지 않았습니다.
+
+### v0.4.2 (2026-12-21)
+
+- v0.4.1 공개 직후의 자동 코드 검토가 두 가지를 지적했고, 격리 환경의 커널과 시험으로 확인한 뒤 고쳤습니다(`381bbcc`). 앱 제어 스케줄의 요일과 IDS 이벤트 읽기입니다.
+- 배운 것: 시각 조건을 고칠 때 시각만 시험하고 요일은 시험하지 않았습니다. 시간 규칙은 이제 다섯 시간대에서 시각과 요일을 함께 커널로 확인합니다.
+- v0.4.1 태그와 배포 파일은 그대로 두고 새 버전으로 냈습니다. 개발은 여기서 끝납니다.

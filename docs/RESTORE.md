@@ -13,7 +13,7 @@
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.4.1 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.4.2 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all            # 엔진 전체 + /opt/fac + fac.service
 sudo /opt/fac/run.sh --doctor           # "실패 0" 확인
@@ -74,7 +74,7 @@ GitHub Release의 복구 패키지에는 소스, Git 이력, 검증한 버전의
 새 Ubuntu 22.04 VM (x86_64, 2 vCPU·RAM 4 GB 이상, apt용 인터넷 연결):
 
 ```bash
-TAG=v0.4.1
+TAG=v0.4.2
 for f in "fac-aegis-$TAG.tar.gz" "fac-aegis-$TAG.tar.gz.sha256"; do
   curl -fLO "https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/$TAG/$f"
 done
@@ -88,7 +88,7 @@ sudo /opt/fac/run.sh --doctor
 
 - Python 패키지는 `wheels/`에서 설치하므로 PyPI에 접속하지 않습니다. Ubuntu 24.04처럼 Python 버전이 다르면 `PIP_NO_INDEX`와 `PIP_FIND_LINKS`를 빼고 실행하세요.
 - Git 이력: `git clone -b feature/ai-agent-boarding repository.bundle fac`
-- 이전 릴리스(`v0.4.0-local.1`, `v0.4.0-local.2`)와 체크포인트도 같은 저장소의 Release에 보존합니다. 새로 설치할 때는 쓰지 마세요([업데이트 안내](../SECURITY.md)).
+- 이전 릴리스(`v0.4.0-local.1`, `v0.4.0-local.2`, `v0.4.1`)와 체크포인트도 같은 저장소의 Release에 보존합니다. 새로 설치할 때는 쓰지 마세요([업데이트 안내](../SECURITY.md)).
 - 운영 데이터는 패키지에 없습니다. 새 비밀번호와 인증서가 만들어지며, 이전 데이터는 §3의 백업에서 복원합니다.
 
 AI 탑승을 쓰려면 설치할 때 `--with-agent`를 더하고, 일반 계정으로 공식 안내에 따라 Claude Code 또는 Codex CLI를 설치하고 **본인 계정으로 로그인**한 뒤:

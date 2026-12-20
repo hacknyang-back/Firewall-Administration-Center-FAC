@@ -1,6 +1,6 @@
 # 로컬 AI 연구 빌드 (STEP 10-A)
 
-> 과거 기록입니다. 현재 릴리스는 **v0.4.1**이며, 이 빌드를 쓰고 있다면 올리세요([업데이트 안내](../SECURITY.md)). 아래의 "비공개 저장소"는 이름을 바꿔 공개한 지금의 [FAC 저장소](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC)입니다.
+> 과거 기록입니다. 현재 릴리스는 **v0.4.2**이며, 이 빌드를 쓰고 있다면 올리세요([업데이트 안내](../SECURITY.md)). 아래의 "비공개 저장소"는 이름을 바꿔 공개한 지금의 [FAC 저장소](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC)입니다.
 
 AI 탑승을 포함한 FAC Aegis를 개인 연구와 교육 준비용으로 보존한 기록입니다. 당시에는 공개 릴리스가 아니었습니다.
 
