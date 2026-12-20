@@ -60,3 +60,12 @@ def test_sampler_survives_an_error_outside_the_targets(tmp_path, monkeypatch):
     monkeypatch.setattr(s.stop_ev, "wait", lambda t: None)
     s._loop()
     assert len(calls) == 2 and s.status()["errors"]["sampler"] == "disk full"
+
+
+def test_a_failed_capture_is_not_an_empty_one(tmp_path, monkeypatch):
+    (tmp_path / "captures").mkdir()
+    res = capture.runner.CmdResult(["tcpdump"], 1, "", "tcpdump: permission denied", 1, 0)
+    monkeypatch.setattr(capture.runner, "which", lambda t: t)
+    monkeypatch.setattr(capture.runner, "run", lambda *a, **k: res)
+    r = capture.capture(tmp_path)
+    assert not r["ok"] and "permission denied" in r["error"]

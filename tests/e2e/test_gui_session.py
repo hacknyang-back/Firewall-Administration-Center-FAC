@@ -54,6 +54,7 @@ def pg(base, browser):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     sign_in(page, base)
     yield page
+    page.unroute_all(behavior="ignoreErrors")  # a poll still in flight must not fail the teardown
     assert page.errors == []
     c.close()
 

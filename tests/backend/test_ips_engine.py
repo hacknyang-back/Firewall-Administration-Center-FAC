@@ -371,3 +371,19 @@ def test_two_rule_tests_never_run_at_the_same_time(tmp_path, monkeypatch):
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert len(runs) == 1
+
+
+def test_a_block_that_nft_did_not_delete_stays_on_record(tmp_path, monkeypatch):
+    from fac.engine.runner import CmdResult
+    fake = FakeRun()
+    monkeypatch.setattr(ids.runner, "run", fake)
+    bm = ids.BlockManager(tmp_path)
+    bm.add("lab", "198.51.100.7", timeout=0)
+    bm.add("lab", "198.51.100.8", timeout=0, source="ai")
+    err = {"text": "Operation not permitted"}
+    monkeypatch.setattr(ids.runner, "run", lambda argv, **k: CmdResult(list(argv), 1, "", err["text"], 0, 0))
+    r = bm.remove("lab", "198.51.100.7")
+    assert not r["ok"] and r["error"] and bm.is_blocked("lab", "198.51.100.7")
+    err["text"] = "Error: Could not process rule: No such file or directory"
+    assert bm.remove("lab", "198.51.100.7", source="ai")["ok"] and bm.is_blocked("lab", "198.51.100.7")  # not the AI's block
+    assert bm.remove("lab", "198.51.100.7")["ok"] and not bm.is_blocked("lab", "198.51.100.7")

@@ -48,8 +48,10 @@ def capture(data_dir: Path, iface: str = "any", bpf: str = "", count: int = 50, 
     if bpf.strip():
         argv += ["--", *bpf.split()]
     r = runner.run(argv, ns=ns, timeout=seconds + 5)
+    if r.rc not in (0, 124):  # 124: the time limit ended it; anything else is tcpdump's own error, not "no packets"
+        return {"ok": False, "command": " ".join(r.argv), "error": (r.stderr.strip() or f"tcpdump exited {r.rc}")[-500:]}
     rd = runner.run(["tcpdump", "-nn", "-tt", "-r", str(pcap)], ns=ns, record=False)
     prune(pcap.parent)
     pkts = [parse_tcpdump_line(l) for l in rd.stdout.splitlines() if l.strip()]
     return {"ok": pcap.exists(), "command": " ".join(r.argv), "pcap": pcap.name, "packets": pkts,
-            "stderr": r.stderr.strip()[-500:]}
+            "stderr": "\n".join([r.stderr.strip(), *([] if rd.ok else [rd.stderr.strip()])])[-500:]}

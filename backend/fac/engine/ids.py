@@ -363,18 +363,19 @@ class BlockManager:
         ns = _ns(target)
         removed, errors = [], []
 
-        def drop(name: str) -> bool:
+        def drop(name: str) -> bool | None:
+            """True: deleted, None: was not in the kernel (expired, no table), False: still there."""
             r = runner.run(["nft", "delete", "element", "inet", "fac", name, "{ " + ip + " }"], ns=ns)
-            if not r.ok and "No such file" not in r.stderr:  # not in the kernel (expired, no table) is fine
-                errors.append(r.stderr.strip()[:200] or "nft failed")
-            return r.ok
+            if r.ok or "No such file" in r.stderr:
+                return r.ok or None
+            errors.append(r.stderr.strip()[:200] or "nft failed")
+            return False
 
         with self.lock:
             st = self._load(target)
             mine = [(k, e) for k, e in st["active"].items() if e["ip"] == ip and set_name in (None, e["set"]) and source in (None, e["source"])]
             for k, e in mine:
-                drop(e["set"])
-                if errors:
+                if drop(e["set"]) is False:
                     continue  # still blocked: keep the record
                 del st["active"][k]
                 removed.append(e)
