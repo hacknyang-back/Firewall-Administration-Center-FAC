@@ -108,6 +108,7 @@ def test_engine_lab_end_to_end(server, browser, lab):
     missing = [b for b in SEC_LABS[lab] if not shutil.which(b)]
     if missing:
         pytest.skip(f"{lab}: engine binary missing: {', '.join(missing)}")
+    before = _get(server, "/config")
     ctx = browser.new_context(viewport={"width": 1360, "height": 900})
     ctx.add_init_script("try { localStorage.setItem('fac.lang','en'); } catch (e) {}")  # also runs in the sandboxed report iframe
     pg = ctx.new_page()
@@ -134,6 +135,7 @@ def test_engine_lab_end_to_end(server, browser, lab):
     left = [p["id"] for p in cfg["policies"] if p.get("comment") == "edu lab"]
     left += [n["id"] for n in cfg["nat"] if n.get("comment") == "edu lab"]
     assert not left, f"leftovers after {lab}: {left}"
+    assert cfg == before, "the lab changed the administrator's configuration"
     blocks = (_get(server, "/security/blocks?target=lab") or {}).get("active", [])
     assert not [b for b in blocks if b.get("reason") == "edu lab" or b.get("ip") in LAB_BLOCK_IPS], \
         f"quarantine leftovers after {lab}: {blocks}"
