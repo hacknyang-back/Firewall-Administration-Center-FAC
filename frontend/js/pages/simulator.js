@@ -14,6 +14,8 @@ registerStrings('ko', {
   'sim.real': '실제 패킷 보내기', 'sim.realHint': '실습 랩 대상에서만 실제 패킷을 보낼 수 있습니다.', 'sim.fromHost': '실제 패킷을 보낼 랩 호스트', 'sim.custom': '직접 입력',
   'sim.presets': '예시', 'sim.pipeline': '처리 파이프라인', 'sim.pipelineSub': '단계를 누르면 상세가 바뀝니다',
   'sim.cli': '예측과 실측이 다르면 무엇이 원인일까요? 러닝 센터의 "첫 일치 우선" 레슨에서 이유를 확인하세요.',
+  'sim.notEval': '이 예측은 정책과 NAT만 계산합니다. 켜져 있는 다음 기능은 계산하지 않아서 실제 결과가 다를 수 있습니다: {list}',
+  'sim.ne.app_control': '앱 제어', 'sim.ne.dns_filter': 'DNS 필터', 'sim.ne.quarantine': '자동 격리', 'sim.ne.inline_ips': '인라인 IPS',
   'sim.realSent': '실제 패킷을 보냈습니다: {s}', 'sim.noRealSrc': '출발지 IP가 랩 호스트와 일치하지 않아 {h}에서 보냅니다.',
 });
 registerStrings('en', {
@@ -22,6 +24,8 @@ registerStrings('en', {
   'sim.real': 'Send real packet', 'sim.realHint': 'Real packets can be sent only when the target is the Practice Lab.', 'sim.fromHost': 'Lab host for the real packet', 'sim.custom': 'custom',
   'sim.presets': 'Examples', 'sim.pipeline': 'Processing pipeline', 'sim.pipelineSub': 'click a stage for details',
   'sim.cli': 'When prediction and kernel disagree, why? The "first match wins" lesson in the Learning Center explains.',
+  'sim.notEval': 'This prediction covers policies and NAT only. These enabled features are not evaluated and can change the real result: {list}',
+  'sim.ne.app_control': 'application control', 'sim.ne.dns_filter': 'DNS filter', 'sim.ne.quarantine': 'automatic quarantine', 'sim.ne.inline_ips': 'inline IPS',
   'sim.realSent': 'Real packet sent: {s}', 'sim.noRealSrc': 'The source IP is not a lab host, so the packet is sent from {h}.',
 });
 
@@ -69,6 +73,7 @@ export async function renderSimulator(el, ctx) {
   const pipe = createPipeline({ policies: cfg.policies });
   ctx.onCleanup(() => pipe.destroy());
   const cli = h('div');
+  const limits = h('div', { role: 'status' });
 
   const body = () => ({ src: c.src.getValue(), dst: c.dst.getValue(), proto: c.proto.getValue(), sport: c.sport.getValue() || 40000,
     dport: c.proto.getValue() === 'icmp' ? null : c.dport.getValue(), in_if: c.in_if.getValue(), target: tg, use_running: c.use_running.getValue() });
@@ -76,6 +81,7 @@ export async function renderSimulator(el, ctx) {
     let r;
     try { r = await api.post('/simulate', body()); } catch (e) { toast(errMsg(e), 'error'); return null; }
     pipe.setResult(r);
+    limits.replaceChildren(r.not_evaluated?.length ? callout('warn', 'alert', h('p', t('sim.notEval', { list: r.not_evaluated.map((x) => t('sim.ne.' + x)).join(', ') }))) : '');
     return r;
   }
   async function real() {
@@ -105,6 +111,7 @@ export async function renderSimulator(el, ctx) {
     h('div.row.wrap', c.use_running, h('span.grow'), !labOn ? h('span.faint', { style: { fontSize: '12px' } }, t('sim.realHint')) : null, runB, realB));
   el.append(h('div.stack', { style: { gap: '14px' } },
     panel(t('sim.packet'), form),
+    limits,
     scope(t('sim.pipeline'), pipe.el, { sub: t('sim.pipelineSub') }),
     cli,
     callout('', 'learn', h('p', t('sim.cli'), ' ', h('a', { href: '#/learn' }, t('page.learn'))))));

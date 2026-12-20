@@ -167,11 +167,10 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
         c = b.new_context(viewport={"width": 1440, "height": 1000}, ignore_https_errors=True, locale="ko-KR")
-        c.add_cookies([{"name": "fac_session", "value": TOKEN, "url": BASE}])
-        c.add_init_script("localStorage.setItem('fac.lang','ko')")
+        c.add_init_script(f"localStorage.setItem('fac.lang','ko'); sessionStorage.setItem('fac.session', {json.dumps(TOKEN)})")
 
         def api(method, path, body=None):
-            r = c.request.fetch(BASE + "/api" + path, method=method, data=body, headers={"X-FAC-Request": "1"}, timeout=180000)
+            r = c.request.fetch(BASE + "/api" + path, method=method, data=body, headers={"X-FAC-Request": "1", "X-FAC-Session": TOKEN}, timeout=180000)
             if not r.ok:
                 raise RuntimeError(f"{method} {path}: HTTP {r.status} {r.text()[:200]}")
             return r.json()

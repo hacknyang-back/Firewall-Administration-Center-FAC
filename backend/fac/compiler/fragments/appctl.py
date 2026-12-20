@@ -31,13 +31,19 @@ def _schedule(rule) -> list[str]:
     if not sc:
         return [""]
     from ...engine.appctl import DAYS
-    day = f"meta day {_join([_q(DAYS[d]) for d in sc.days])} " if sc.days else ""
-    if sc.start == "00:00" and sc.end in ("23:59", "24:00"):
-        return [day]
+    names = list(DAYS)
+
+    def day(shift: int = 0) -> str:
+        return f"meta day {_join([_q(DAYS[names[(names.index(d) + shift) % 7]]) for d in sc.days])} " if sc.days else ""
+    end = "23:59:59" if sc.end == "23:59" else sc.end
+    if sc.start == "00:00" and end == "23:59:59":
+        return [day()]
+    # Always a range with both ends: nft compares in UTC, so an open ">= 22:00" in UTC+9 also matches 00:00-09:00.
     if sc.start < sc.end:
-        return [f'{day}meta hour {_q(sc.start)}-{_q(sc.end)} ']
-    # overnight window, e.g. 22:00-06:00
-    return [f'{day}meta hour >= {_q(sc.start)} ', f'{day}meta hour < {_q(sc.end)} ']
+        return [f'{day()}meta hour {_q(sc.start)}-{_q(end)} ']
+    # overnight, e.g. Friday 22:00-06:00: Friday evening and Saturday morning
+    return [f'{day()}meta hour {_q(sc.start)}-"23:59:59" ',
+            *([f'{day(1)}meta hour "00:00"-{_q(sc.end)} '] if sc.end != "00:00" else [])]
 
 
 def fragment(cfg: FacConfig) -> dict:

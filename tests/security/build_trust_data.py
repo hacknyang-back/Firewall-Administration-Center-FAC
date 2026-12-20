@@ -326,7 +326,7 @@ def main() -> None:
     (ev / "ai-live-check.json").write_text(scrub(json.dumps(f["live"], indent=1, ensure_ascii=False)))
     for p in ev.iterdir():  # last line of defence: nothing secret-looking in public evidence
         t = p.read_text()
-        gate("fac_session=" not in t and "PRIVATE KEY" not in t and HOME not in t, f"sensitive text in {p.name}")
+        gate("fac_session=" not in t and not re.search(r"X-FAC-Session: ?[\w-]{20}", t) and "PRIVATE KEY" not in t and HOME not in t, f"sensitive text in {p.name}")
     base = f"data/evidence/{day}/"
     out = fill({k: v for k, v in a.items() if k not in ("triage", "_doc")}, f)
     out.update(schema=1, product="HackNyang FAC Aegis", version=f["version"], commit=f["commit"], commit_date=f["commit_date"],

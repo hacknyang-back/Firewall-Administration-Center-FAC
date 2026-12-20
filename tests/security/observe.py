@@ -26,7 +26,8 @@ SKIP = re.compile(r"/stream|/live|/events/tail|/capture/")  # long-lived respons
 c = httpx.Client(base_url=BASE, timeout=10)
 r = c.post("/api/login", json={"username": "admin", "password": os.environ["FAC_ADMIN_PASSWORD"]})
 r.raise_for_status()
-tok = c.cookies["fac_session"]
+tok = r.json()["token"]
+c.headers["X-FAC-Session"] = tok
 calls = []
 for path, ops in c.get("/api/openapi.json").json()["paths"].items():
     if "get" not in ops or "{" in path or SKIP.search(path):
@@ -46,7 +47,7 @@ with sync_playwright() as p:
                           args=["--no-sandbox", "--disable-background-networking", "--disable-component-update",
                                 "--no-first-run", "--disable-sync"])
     ctx = b.new_context()
-    ctx.add_cookies([{"name": "fac_session", "value": tok, "url": BASE}])
+    ctx.add_init_script(f"sessionStorage.setItem('fac.session', {json.dumps(tok)})")
     pg = ctx.new_page()
     csp = []
     pg.on("request", lambda q: external.append(q.url) if urlparse(q.url).hostname not in ("127.0.0.1", None)

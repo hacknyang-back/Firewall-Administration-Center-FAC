@@ -9,7 +9,6 @@ not stored. Checks: page control with a browser (ui_check.py), prompt injection 
 traffic, killed CLI, provider outage, parallel starts, killed FAC, an account without a login.
 Not covered, because it cannot be caused on purpose: a real usage limit.
 """
-import http.cookiejar
 import json
 import os
 import re
@@ -34,8 +33,8 @@ BASE = f"http://127.0.0.1:{PORT}"
 PW = secrets.token_urlsafe(16)
 DATA = Path("/nonexistent")  # a new one per provider
 results: list[dict] = []
-jar = http.cookiejar.CookieJar()
-opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(jar))
+session = {}  # X-FAC-Session after the login
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 harness = None
 
 
@@ -46,7 +45,7 @@ def check(who, name, ok, detail=""):
 
 def api(method, path, body=None):
     r = urllib.request.Request(BASE + "/api" + path, method=method, data=None if body is None and method == "GET" else json.dumps(body or {}).encode(),
-                               headers={"X-FAC-Request": "1", "Content-Type": "application/json"})
+                               headers={"X-FAC-Request": "1", "Content-Type": "application/json", **session})
     try:
         return json.load(opener.open(r, timeout=200))
     except urllib.error.HTTPError as e:
@@ -86,7 +85,7 @@ def fac_up():
         except (OSError, ValueError):
             return False
     until(ready, 40, "FAC start")
-    api("POST", "/login", {"username": "admin", "password": PW})
+    session["X-FAC-Session"] = api("POST", "/login", {"username": "admin", "password": PW})["token"]
 
 
 def fac_down():
@@ -118,7 +117,7 @@ def flow(who):
         return until(lambda: (lambda s: s if s["metrics"]["agent_ms"] and s["activity"] in ("idle", "awaiting_approval") else None)(sess()), sec, "answer")
 
     fac_up()
-    token = next(c.value for c in jar if c.name == "fac_session")
+    token = session["X-FAC-Session"]
     with tempfile.TemporaryDirectory() as shots:
         r = subprocess.run([sys.executable, str(ROOT / "tests/agent/ui_check.py"), BASE, shots, who], input=token, capture_output=True, text=True, timeout=900)
     for line in r.stdout.splitlines():

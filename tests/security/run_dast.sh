@@ -21,15 +21,15 @@ SRV=$!
 trap "kill $SRV 2>/dev/null; rm -rf $DATA $ZHOME" EXIT
 for i in $(seq 50); do curl -fs http://127.0.0.1:$FAC_PORT/api/session >/dev/null && break; sleep 0.2; done
 ip -br addr > "$OUT/netns.txt"
-FAC_TOKEN=$(curl -fs -c - -H "Content-Type: application/json" \
-  -d "{\"username\":\"admin\",\"password\":\"$FAC_ADMIN_PASSWORD\"}" http://127.0.0.1:$FAC_PORT/api/login | awk "/fac_session/{print \$7}")
+FAC_TOKEN=$(curl -fs -H "Content-Type: application/json" \
+  -d "{\"username\":\"admin\",\"password\":\"$FAC_ADMIN_PASSWORD\"}" http://127.0.0.1:$FAC_PORT/api/login | sed -n "s/.*\"token\":\"\([^\"]*\)\".*/\1/p")
 [ -n "$FAC_TOKEN" ] || { echo "login failed"; exit 2; }
 export FAC_TOKEN
 rc=0; PATH=$JAVA_HOME/bin:$PATH "$ZAP_DIR/zap.sh" -cmd -dir "$ZHOME" -silent \
   -config api.disablekey=true \
   -config replacer.full_list\(0\).description=session -config replacer.full_list\(0\).enabled=true \
-  -config replacer.full_list\(0\).matchtype=REQ_HEADER -config replacer.full_list\(0\).matchstr=Cookie \
-  -config replacer.full_list\(0\).regex=false -config replacer.full_list\(0\).replacement=fac_session=$FAC_TOKEN \
+  -config replacer.full_list\(0\).matchtype=REQ_HEADER -config replacer.full_list\(0\).matchstr=X-FAC-Session \
+  -config replacer.full_list\(0\).regex=false -config replacer.full_list\(0\).replacement=$FAC_TOKEN \
   -config replacer.full_list\(1\).description=csrf -config replacer.full_list\(1\).enabled=true \
   -config replacer.full_list\(1\).matchtype=REQ_HEADER -config replacer.full_list\(1\).matchstr=X-FAC-Request \
   -config replacer.full_list\(1\).regex=false -config replacer.full_list\(1\).replacement=1 \

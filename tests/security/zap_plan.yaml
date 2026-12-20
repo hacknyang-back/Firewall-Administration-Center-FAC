@@ -1,6 +1,6 @@
 # OWASP ZAP Automation Framework plan for the FAC DAST run (tests/security/run_dast.sh).
 # Target: a throwaway FAC server on 127.0.0.1 inside an isolated network namespace
-# (loopback only), synthetic data dir, authenticated admin session (cookie and
+# (loopback only), synthetic data dir, authenticated admin session (X-FAC-Session and
 # X-FAC-Request header are added by the replacer rules run_dast.sh passes with -config).
 env:
   contexts:

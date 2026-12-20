@@ -118,8 +118,7 @@ export async function renderSessions(el, ctx) {
       { key: 'kill', label: h('span.sr-only', t('ses.kill')), action: true, sort: false, render: (r) => iconBtn('kill', t('ses.kill'), () => kill(r)) },
     ],
   });
-  let all = [];
-  const MAXROWS = 800;
+  let all = [], total = 0;
   function paintChips() {
     const act = [['zone', f.zone], ['pair', f.pair], ['app', f.app], ['state', f.state]].filter(([, v]) => v);
     chips.replaceChildren(...act.map(([k, v]) => h('span.sx-chip', { dataset: { filter: k } }, h('span.faint', t('ses.f.' + k)), h('strong', v),
@@ -150,13 +149,14 @@ export async function renderSessions(el, ctx) {
     const base = all.filter(match);
     if (gk) f[gk] = saved;
     paintGroups(base);
-    table.update(list.slice(0, MAXROWS));
-    countNote.textContent = t('ses.count', { n: fmtNum(list.length), total: fmtNum(all.length) }) + (list.length > MAXROWS ? ' · ' + t('ses.capped', { n: MAXROWS }) : '');
+    table.update(list);
+    countNote.textContent = t('ses.count', { n: fmtNum(list.length), total: fmtNum(total) }) + (total > all.length ? ' · ' + t('ses.capped', { n: fmtNum(all.length) }) : '');
   }
   const srcNote = h('span.faint', { style: { fontSize: '12px' } });
   const srcErr = h('div.sx-err');
   function ingest(d) {
     all = (d.sessions || []).map(enrich);
+    total = d.count ?? all.length;
     srcNote.textContent = t('ses.source', { s: d.source || '?' });
     // a failed kernel read is not "no sessions": say so instead of showing an empty table
     srcErr.replaceChildren(...(d.error ? [callout('warn', 'alert', h('p', h('strong', t('ses.unavailable'))), h('p.mono', d.error))] : []));

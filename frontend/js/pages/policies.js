@@ -2,7 +2,7 @@
 // enable toggle, and a create/edit drawer with zone/address/service pickers.
 import { h, t, registerStrings, toast } from '../core.js';
 import { api, target } from '../api.js';
-import { pageHead, panel, chip, actionChip, tags, fmtCompact, fmtNum, fmtBytes, btn, iconBtn, errorState, empty, callout, cliBox, codeBlock, errMsg, loading } from '../components/ui.js';
+import { pageHead, panel, chip, actionChip, tags, fmtCompact, fmtNum, fmtBytes, btn, iconBtn, errorState, empty, callout, cliBox, codeBlock, errMsg, loading, keepFocus } from '../components/ui.js';
 import { icon } from '../components/icons.js';
 import { openDrawer, confirmDialog } from '../components/overlay.js';
 import { field, input, select, toggle, multiSelect, radioCards } from '../components/form.js';
@@ -198,6 +198,6 @@ export async function renderPolicies(el, ctx) {
     renderRows();
   }
   await reload();
-  const iv = setInterval(async () => { if (document.visibilityState !== 'visible') return; await loadCounters(); renderRows(); }, 4000);
+  const iv = setInterval(async () => { if (document.visibilityState !== 'visible') return; await loadCounters(); keepFocus(tbody, renderRows); }, 4000);
   ctx.onCleanup(() => clearInterval(iv));
 }

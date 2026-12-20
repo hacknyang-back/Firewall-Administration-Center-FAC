@@ -19,7 +19,7 @@ from .compiler.nft import CompileError, compile_config
 from .engine import capture as cap
 from .engine import ids, lab, network, runner, system
 from .engine.apply import ApplyManager, target_ns
-from .engine.simulator import Packet, simulate
+from .engine.simulator import Packet, not_evaluated, simulate
 from .models import FacConfig
 from .store import DRAFT, Store
 
@@ -547,7 +547,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             return None
 
         pkt = Packet(body.src, body.dst, body.proto, body.sport, body.dport if body.proto != "icmp" else None, body.in_if)
-        return simulate(cfg, pkt, route_lookup, iface_addr)
+        return simulate(cfg, pkt, route_lookup, iface_addr) | {"not_evaluated": not_evaluated(cfg)}
 
 
     @app.post("/api/capture")

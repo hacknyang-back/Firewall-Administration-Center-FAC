@@ -84,7 +84,7 @@ ui_check() {
 import json, ssl, sys, urllib.request
 r = urllib.request.Request(sys.argv[1] + "/api/login", json.dumps({"username": "admin", "password": sys.stdin.read().strip()}).encode(),
                            {"Content-Type": "application/json", "X-FAC-Request": "1"})
-try: print(urllib.request.urlopen(r, context=ssl._create_unverified_context()).headers["Set-Cookie"].split("fac_session=")[1].split(";")[0])
+try: print(json.load(urllib.request.urlopen(r, context=ssl._create_unverified_context()))["token"])
 except Exception: pass' "$URL"
   }
   [ -n "$pw" ] && token="$(login)"
@@ -99,7 +99,7 @@ except Exception: pass' "$URL"
   printf '%s' "$token" | runuser -u "$DEV" -- env HOME="$(getent passwd "$DEV" | cut -d: -f6)" "$SRC/.venv/bin/python" \
     "$SRC/tests/agent/ui_check.py" "$URL" "$D/shots" claude codex $flag 2>&1 | tee -a "$SUM"
   rc=${PIPESTATUS[1]}
-  printf 'cookie = "fac_session=%s"\n' "$token" | curl -sk -o /dev/null -K - -X POST -H "X-FAC-Request: 1" "$URL/api/logout"; token=""
+  printf 'header = "X-FAC-Session: %s"\n' "$token" | curl -sk -o /dev/null -K - -X POST -H "X-FAC-Request: 1" "$URL/api/logout"; token=""
   if [ "$rc" = 3 ]; then return; fi
   check "AI Boarding Center in the browser" "$rc"
   [ -z "$(ip netns list | grep '^fac-')" ]; check "Lab removed" $?

@@ -27,6 +27,7 @@ registerStrings('ko', {
   'ev.all': '전체', 'ev.live': '실시간', 'ev.paused': '일시정지', 'ev.none': '아직 보안 이벤트가 없습니다',
   'ev.noneText': '기본 차단이나 로그가 켜진 차단 정책에 걸린 패킷, IDS 경보가 여기에 실시간으로 쌓입니다.',
   'ev.app': '앱 탐지', 'ev.unblock': '차단 해제', 'ev.unblocked': '차단 해제: {ip}', 'ev.quarantine': '격리: {ip}', 'ev.dnsBlocked': 'DNS 차단: {name}',
+  'ev.failed': '읽지 못한 기록이 있습니다: {list}. 목록이 전부가 아닙니다.', 'ev.src.fwlog': '방화벽 로그', 'ev.src.security': 'IDS 경보', 'ev.src.response': '격리 기록', 'ev.src.dns': 'DNS 질의',
   'ev.defaultDrop': '기본 차단', 'ev.policyDrop': '정책 #{id} 차단', 'ev.policyAccept': '정책 #{id} 허용(로그)', 'ev.sev1': '심각', 'ev.sev2': '높음', 'ev.sev3': '보통',
 });
 registerStrings('en', {
@@ -34,6 +35,7 @@ registerStrings('en', {
   'ev.all': 'All', 'ev.live': 'Live', 'ev.paused': 'Paused', 'ev.none': 'No security events yet',
   'ev.noneText': 'Packets stopped by the default drop or by logged deny policies, and IDS alerts, stream in here.',
   'ev.app': 'App hit', 'ev.unblock': 'Unblock', 'ev.unblocked': 'Unblocked {ip}', 'ev.quarantine': 'Quarantined {ip}', 'ev.dnsBlocked': 'DNS blocked: {name}',
+  'ev.failed': 'Could not read: {list}. This list is not complete.', 'ev.src.fwlog': 'firewall log', 'ev.src.security': 'IDS alerts', 'ev.src.response': 'quarantine log', 'ev.src.dns': 'DNS queries',
   'ev.defaultDrop': 'Default drop', 'ev.policyDrop': 'Policy #{id} drop', 'ev.policyAccept': 'Policy #{id} accept (logged)', 'ev.sev1': 'Critical', 'ev.sev2': 'High', 'ev.sev3': 'Medium',
 });
 
@@ -124,7 +126,7 @@ async function loadSecurity(api, tg) {
 }
 
 const SOURCES = [
-  { id: 'fwlog', load: (api) => api.get('/logs/firewall?limit=300').then((d) => eventsFromFwlog(d.entries)) },
+  { id: 'fwlog', load: (api) => api.get('/logs/firewall?limit=300').then((d) => { if (d.error) throw new Error(d.error); return eventsFromFwlog(d.entries); }) },
   { id: 'security', load: loadSecurity },
   { id: 'response', load: (api, tg) => api.get(`/analytics/events?target=${tg}&kinds=block,unblock&limit=300`).then((d) => (d.events || []).map(eventFromRow)) },
   { id: 'dns', load: (api, tg) => api.get(`/dns/queries?target=${tg}&status=blocked&limit=300`).then(eventsFromDns) },
@@ -135,11 +137,13 @@ export function eventSources() { return SOURCES.map((s) => s.id); }
 export async function collectEvents(api, tg) {
   const res = await Promise.allSettled(SOURCES.map((s) => s.load(api, tg)));
   const seen = new Set();
-  return res.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((e) => {
+  const events = res.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((e) => {
     if (!e.key) return true;
     if (seen.has(e.key)) return false;
     seen.add(e.key); return true;
   }).sort((a, b) => (b.time || 0) - (a.time || 0));
+  events.failed = SOURCES.filter((_, i) => res[i].status === 'rejected').map((s) => s.id);   // "no events" and "could not look" differ
+  return events;
 }
 
 export function fmtClock(sec) {
@@ -162,16 +166,17 @@ export function eventFeed({ max = 50, onSelect, filters = true, live: liveDefaul
   const pauseBtn = h('button.ev-live', { type: 'button', 'aria-pressed': String(!paused), onclick: () => { paused = !paused; paintPause(); if (!paused) render(); } });
   function paintPause() { pauseBtn.setAttribute('aria-pressed', String(!paused)); put(pauseBtn, h('span.led', { class: paused ? null : 'ok' }), paused ? t('ev.paused') : t('ev.live')); }
   paintPause();
+  const failed = () => (events.failed?.length ? h('li.ev-empty.ev-failed', h('span', t('ev.failed', { list: events.failed.map((x) => t('ev.src.' + x)).join(', ') }))) : null);
   function render() {
     if (chips) { counts.all.textContent = events.length; KINDS.forEach((k) => { counts[k].textContent = events.filter((e) => e.kind === k).length; }); }
     if (paused) return;
     const shown = events.filter((e) => !kind || e.kind === kind).slice(0, max);
     if (!shown.length) {
-      put(list, h('li.ev-empty', h('strong', t('ev.none')), h('span', t('ev.noneText'))));
+      put(list, failed(), h('li.ev-empty', h('strong', t('ev.none')), h('span', t('ev.noneText'))));
       return;
     }
     const fresh = new Set();
-    put(list, ...shown.map((e) => {
+    put(list, failed(), ...shown.map((e) => {
       const id = e.key || `${e.time}|${e.src}|${e.dst}|${e.title}`;
       const isNew = seen.size && !seen.has(id);
       fresh.add(id);

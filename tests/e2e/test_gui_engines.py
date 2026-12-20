@@ -226,11 +226,14 @@ def test_reports_period_kpis_toplists_exports(browser, lab):
     alerts = pg.locator(".kpi[data-kpi='alerts'] .kpi-val").inner_text()
     assert alerts.strip() == str(s["totals"]["alerts"])
     assert pg.locator(".hitlist").count() >= 6
-    html_href = pg.locator("a[data-rep='html']").get_attribute("href")
-    assert "/api/reports/1h.html" in html_href and "lang=ko" in html_href
-    assert "/api/reports/1h.csv" in pg.locator("a[data-rep='csv']").get_attribute("href")
-    with urllib.request.urlopen(lab + html_href, timeout=30) as r:
-        assert r.status == 200 and b"<html" in r.read().lower()
+    with pg.expect_download() as d:
+        pg.locator("button[data-rep='csv']").click()
+    assert d.value.suggested_filename == "fac-report-lab-1h.csv" and Path(d.value.path()).stat().st_size > 50
+    with pg.context.expect_page() as tab:
+        pg.locator("button[data-rep='html']").click()
+    tab.value.wait_for_load_state()
+    assert tab.value.url.startswith("blob:") and tab.value.evaluate("document.documentElement.lang") == "ko"
+    tab.value.close()
     _shot(pg, "v2-reports.png")
     pg.locator(".subtabs button[data-tab='snapshot']").click()
     pg.wait_for_selector(".report-sheet", timeout=20000)

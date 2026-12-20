@@ -109,6 +109,18 @@ def policy_matches(p: Policy, cfg: FacConfig, pkt: Packet, in_zone, out_zone, re
     return True, "match"
 
 
+def not_evaluated(cfg: FacConfig) -> list[str]:
+    """Enabled features that can change the real result but that this prediction does not look at."""
+    return [name for name, on in (
+        ("app_control", cfg.app_control.enabled and (cfg.app_control.block_quic or any(
+            r.enabled and r.action == "block" for r in cfg.app_control.rules))),
+        ("dns_filter", cfg.dns_filter.enabled),
+        ("quarantine", cfg.ips.enabled and cfg.ips.active_response.enabled),
+        ("inline_ips", cfg.ips.enabled and cfg.ips.mode == "ips" and (
+            cfg.ips.inline_scope == "all" or any(p.ips and p.enabled for p in cfg.policies))),
+    ) if on]
+
+
 def simulate(cfg: FacConfig, pkt: Packet, route_lookup, iface_addr) -> dict:
     """route_lookup(dst) -> egress interface name or None;
     iface_addr(ifname) -> primary IPv4 of that interface (for masquerade)."""

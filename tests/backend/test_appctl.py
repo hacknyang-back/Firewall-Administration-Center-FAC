@@ -1,6 +1,8 @@
 """Application control: catalogue, nft fragment, dnsmasq nftset lines, Suricata
 app rules, visibility classification, nDPI CSV parsing (no root needed
 except the kernel dry-run test)."""
+import json
+import os
 import subprocess
 
 import pytest
@@ -129,6 +131,54 @@ def test_fragment_passes_kernel_dry_run(tmp_path):
         assert r.returncode == 0, r.stderr
     finally:
         subprocess.run(["ip", "netns", "del", ns])
+
+
+def _when(days, start, end):
+    from fac.compiler.fragments.appctl import _schedule
+    c = cfg({"enabled": True, "rules": [{"app": "streamcat", "action": "block", "schedule": {"days": days, "start": start, "end": end}}]})
+    return [x.strip() for x in _schedule(c.app_control.rules[0])]
+
+
+def test_overnight_schedule_continues_on_the_next_day():
+    assert _when(["fri"], "22:00", "06:00") == ['meta day "Friday" meta hour "22:00"-"23:59:59"', 'meta day "Saturday" meta hour "00:00"-"06:00"']
+    assert _when(["sun", "mon"], "23:00", "01:00")[1] == 'meta day { "Monday", "Tuesday" } meta hour "00:00"-"01:00"'
+    assert _when([], "22:00", "00:00") == ['meta hour "22:00"-"23:59:59"']
+    assert _when(["mon"], "00:00", "23:59") == ['meta day "Monday"']
+
+
+@pytest.mark.skipif(not NETNS, reason="needs root + nft")
+@pytest.mark.parametrize("tz", ["Asia/Seoul", "UTC", "America/New_York"])
+def test_schedule_matches_local_time_in_the_kernel(tz):
+    """nft stores hours in UTC: an overnight window must not cover the local day in zones far from UTC."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo(tz))
+    at = lambda m: (now + timedelta(minutes=m)).strftime("%H:%M")  # noqa: E731
+    rules = [(name, w) for name, (a, b) in {"in": (-600, 10), "out": (10, -10), "day_in": (-10, 10), "day_out": (120, 240)}.items()
+             for w in _when([], at(a), at(b))]
+    script = "table inet t {\n chain o {\n type filter hook output priority 0;\n" + "".join(
+        f'{w} counter comment "{n}"\n' for n, w in rules) + "}\n}\n"
+    ns = "fac-sched"
+    subprocess.run(["ip", "netns", "add", ns], check=True)
+    try:
+        run = lambda *a, **k: subprocess.run(["ip", "netns", "exec", ns, *a], capture_output=True, text=True, check=True,  # noqa: E731
+                                             env={**os.environ, "TZ": tz}, **k).stdout
+        run("ip", "link", "set", "lo", "up")
+        run("nft", "-f", "-", input=script)
+        run("ping", "-c1", "127.0.0.1")
+        hits = {"in": 0, "out": 0, "day_in": 0, "day_out": 0}
+        for x in json.loads(run("nft", "-j", "list", "table", "inet", "t"))["nftables"]:
+            if "rule" in x:
+                hits[x["rule"]["comment"]] += next(e["counter"]["packets"] for e in x["rule"]["expr"] if "counter" in e)
+        assert hits["in"] and hits["day_in"] and not hits["out"] and not hits["day_out"], (tz, at(0), hits)
+    finally:
+        subprocess.run(["ip", "netns", "del", ns])
+
+
+def test_simulator_names_what_it_does_not_evaluate():
+    from fac.engine.simulator import not_evaluated
+    assert not_evaluated(cfg({"enabled": False})) == []
+    assert not_evaluated(cfg({"enabled": True, "rules": [{"app": "streamcat", "action": "block"}]})) == ["app_control"]
 
 
 def test_app_stats_from_events_attributes_flows():

@@ -36,6 +36,10 @@ registerStrings('ko', {
   'dash.openTopo': '토폴로지 전체 보기', 'dash.more': '자세히', 'dash.openThreats': '위협 센터', 'dash.other': '기타',
   'dash.appsTitle': '앱별 트래픽', 'dash.appsSub2': 'Suricata 앱 식별 · 바이트', 'dash.eng': '보안 엔진', 'dash.engSub': '실제 프로세스·커널 상태',
   'dash.mIds': 'IDS/IPS', 'dash.mDns': 'DNS 필터', 'dash.mVpn': 'VPN', 'dash.mQos': 'QoS', 'dash.mApp': '앱 제어', 'dash.mOff': '꺼짐', 'dash.mStopped': '중지',
+  'dash.mUnknown': '확인 불가', 'dash.mUnknownS': '상태를 읽지 못했습니다', 'dash.sesPart': '목록은 바이트 상위 {n}개', 'dash.kThreatsPart': '일부 기록을 읽지 못함',
+  'dash.firstTitle': '어디서 시작할까요?', 'dash.firstText': '실습 랩은 이 기기 안에 따로 만든 연습용 네트워크라서 무엇을 해도 실제 방화벽에 영향이 없습니다. 위쪽 "적용 대상"에서 언제든 바꿀 수 있습니다.',
+  'dash.firstLab': '실습 랩에서 시작', 'dash.firstHost': '이 기기의 방화벽 관리',
+  'dash.nicTitle': '존에 연결된 네트워크 카드가 이 기기에 없습니다', 'dash.nicText': '없는 카드: {gone}. 이 기기의 카드: {have}. 존 화면에서 실제 카드로 바꿔야 호스트에 적용할 수 있습니다.',
   'dash.mIdsS': '경보 {a} · 격리 {b}', 'dash.mDnsS': '질의 {q} · 차단 {b}', 'dash.mVpnS': '피어 {c}/{n} 연결', 'dash.mQosS': '{dev} · {n}개 클래스', 'dash.mAppS': '규칙 {n}개 · 앱 {a}개 식별',
 });
 registerStrings('en', {
@@ -56,6 +60,10 @@ registerStrings('en', {
   'dash.openTopo': 'Full topology', 'dash.more': 'Details', 'dash.openThreats': 'Threat center', 'dash.other': 'Other',
   'dash.appsTitle': 'Traffic by application', 'dash.appsSub2': 'Suricata app identification · bytes', 'dash.eng': 'Security engines', 'dash.engSub': 'real process and kernel state',
   'dash.mIds': 'IDS/IPS', 'dash.mDns': 'DNS filter', 'dash.mVpn': 'VPN', 'dash.mQos': 'QoS', 'dash.mApp': 'App control', 'dash.mOff': 'off', 'dash.mStopped': 'stopped',
+  'dash.mUnknown': 'unknown', 'dash.mUnknownS': 'could not read the state', 'dash.sesPart': 'list shows the top {n} by bytes', 'dash.kThreatsPart': 'some logs could not be read',
+  'dash.firstTitle': 'Where do you want to start?', 'dash.firstText': 'The Practice Lab is a separate network inside this machine: nothing you do there touches the real firewall. You can switch any time with "Target" at the top.',
+  'dash.firstLab': 'Start in the Practice Lab', 'dash.firstHost': 'Manage this machine\'s firewall',
+  'dash.nicTitle': 'The zones name network cards this machine does not have', 'dash.nicText': 'Missing: {gone}. Cards of this machine: {have}. Assign the real cards on the Zones page before applying to the host.',
   'dash.mIdsS': '{a} alerts · {b} quarantined', 'dash.mDnsS': '{q} queries · {b} blocked', 'dash.mVpnS': '{c}/{n} peers connected', 'dash.mQosS': '{dev} · {n} classes', 'dash.mAppS': '{n} rules · {a} apps seen',
 });
 
@@ -105,7 +113,7 @@ export async function renderDashboard(el, ctx) {
     if (!ctx.isCurrent()) return;
     feed.update(evs);
     const hourAgo = Date.now() / 1000 - 3600;
-    kpis.set('evt', { value: fmtNum(evs.length), note: t('dash.kThreatsNote', { n: evs.filter((e) => (e.time || 0) > hourAgo).length }), status: evs.some((e) => e.severity === 1) ? 'bad' : evs.length ? 'warn' : 'ok' });
+    kpis.set('evt', { value: fmtNum(evs.length), note: evs.failed.length ? t('dash.kThreatsPart') : t('dash.kThreatsNote', { n: evs.filter((e) => (e.time || 0) > hourAgo).length }), status: evs.failed.length ? 'warn' : evs.some((e) => e.severity === 1) ? 'bad' : evs.length ? 'warn' : 'ok' });
     const ipsPols = cfg.policies.filter((p) => p.ips && p.enabled);
     const qd = ipsPols.reduce((a, p) => a + (lastCounters?.counters?.[`fac:pol:${p.id}`]?.packets || 0), 0);
     insp.update({ queued: fmtCompact(qd), alerts: evs.filter((e) => e.kind === 'alert').length, blocked: evs.filter((e) => e.kind !== 'alert').length,
@@ -136,15 +144,15 @@ export async function renderDashboard(el, ctx) {
   const appBytes = donut({ size: 132, thickness: 16, format: fmtBytes, ariaLabel: t('dash.appsTitle') });
   let appStats = null;   // /api/security/apps/stats: when Suricata identifies apps, the donut shows bytes per app
   const protoBox = h('div');
-  let lastSessions = [];
-  let sites = [];
+  let lastSessions = [], sesTotal = 0;
+  let sites = [], sesError = null;
   if (tg === 'lab') api.get('/lab/sites').then((s) => { sites = s.sites || []; }).catch(() => {});
   function paintSessions() {
     const ss = lastSessions;
     const zm = topoRef?.model()?.zm;
     const nat = ss.filter((s) => s.snat || s.dnat).length;
-    const hist = SESS_HIST[tg]; hist.push(ss.length); if (hist.length > 40) hist.shift();
-    kpis.set('ses', { value: fmtNum(ss.length), note: t('dash.natSessions', { n: nat }), spark: hist.slice() });
+    const hist = SESS_HIST[tg]; hist.push(sesTotal); if (hist.length > 40) hist.shift();
+    kpis.set('ses', { value: sesError ? '–' : fmtNum(sesTotal), note: sesError || (sesTotal > ss.length ? t('dash.sesPart', { n: fmtNum(ss.length) }) : t('dash.natSessions', { n: nat })), status: sesError ? 'warn' : null, spark: hist.slice() });
     if (zm) {
       const pairs = aggregatePairs(ss, zm);
       const names = [...new Set([...zm.zones.map((z) => z.name), ...pairs.flatMap((p) => [p.from, p.to])])].filter((x) => x && x !== '?');
@@ -161,7 +169,7 @@ export async function renderDashboard(el, ctx) {
       h('div', h('div.mini-h', t('ses.state')), barList(byState.slice(0, 4).map((p) => ({ label: p.key, value: p.n, color: p.key === 'ESTABLISHED' ? 'var(--ok)' : 'var(--text-3)', href: '#/sessions?state=' + p.key })), { format: fmtNum })))
       : empty(t('dash.noSessions'), '', null, { small: true }));
   }
-  ctx.onCleanup(live.subscribe('sessions', (s) => { lastSessions = s.sessions || []; paintSessions(); }));
+  ctx.onCleanup(live.subscribe('sessions', (s) => { lastSessions = s.sessions || []; sesTotal = s.count ?? lastSessions.length; sesError = s.error || null; paintSessions(); }));
 
   /* ---- counters: blocked packets */
   let lastCounters = null;
@@ -172,6 +180,7 @@ export async function renderDashboard(el, ctx) {
     const polDrops = denyPolIds.reduce((a, k) => a + (c.counters?.[k]?.packets || 0), 0);
     const dd = hist.at(-1)?.drops || 0;
     const series = hist.map((x, i) => (i ? Math.max(0, x.drops - hist[i - 1].drops) : 0)).slice(1);
+    if (!c.loaded) { kpis.set('blk', { value: '–', note: t('dash.kRuleset', { s: t('dash.notLoaded') }), status: 'warn' }); return; }   // no rules: nothing was counted, which is not "0 blocked"
     kpis.set('blk', { value: fmtCompact(dd + polDrops), note: t('dash.kBlockedNote', { d: fmtCompact(dd), p: fmtCompact(polDrops) }), spark: series.length > 1 ? series : null, status: dd + polDrops ? 'warn' : null });
   }));
 
@@ -201,14 +210,28 @@ export async function renderDashboard(el, ctx) {
     kpis.set('pol', { value: `${enabled}`, unit: `/ ${cfg.policies.length}`, note: t('dash.kPolicyNote', { e: enabled, n: cfg.policies.length, nat: cfg.nat.length }) });
   }
   function paintCommit(st) {
+    const bad = st.live && st.live.expected && st.live.state !== 'loaded';   // confirmed, but the kernel does not run it
     const state = st.pending ? 'pending' : st.dirty ? 'dirty' : 'synced';
-    kpis.set('cfg', { value: state === 'synced' ? t('dash.kSynced') : state === 'dirty' ? t('dash.kDirty') : t('dash.kPending'),
-      status: state === 'synced' ? 'ok' : 'warn', note: t('dash.kRuleset', { s: d.ruleset_loaded ? t('dash.loaded') : t('dash.notLoaded') }) + (st.running_revision ? ` · r${st.running_revision}` : '') });
+    kpis.set('cfg', { value: bad && !st.pending ? t('visor.live.' + st.live.state) : state === 'synced' ? t('dash.kSynced') : state === 'dirty' ? t('dash.kDirty') : t('dash.kPending'),
+      status: bad ? 'bad' : state === 'synced' ? 'ok' : 'warn', note: t('dash.kRuleset', { s: (st.live ? st.live.state === 'loaded' : d.ruleset_loaded) ? t('dash.loaded') : t('dash.notLoaded') }) + (st.running_revision ? ` · r${st.running_revision}` : '') });
     put(dirtyBox, st.dirty && !st.pending ? callout('warn', 'alert',
       h('div.row', h('div.grow', h('p', h('strong', t('dash.pendingTitle'))), h('p', t('dash.pendingText'))),
         btn(t('visor.validate'), { onclick: () => validateNow() }), btn(t('visor.apply'), { kind: 'primary', onclick: () => applyDialog() }))) : '');
   }
   const dirtyBox = h('div', { style: { marginBottom: '0' } });
+  const startBox = h('div');
+  if (!localStorage.getItem('fac.target')) put(startBox, callout('info', 'lab', h('div.row.wrap', { dataset: { testid: 'first-choice' } },
+    h('div.grow', h('p', h('strong', t('dash.firstTitle'))), h('p', t('dash.firstText'))),
+    btn(t('dash.firstLab'), { kind: 'primary', onclick: () => target.set('lab') }), btn(t('dash.firstHost'), { onclick: () => target.set('host') }))));
+  // a fresh install names the lab's cards (ens33...): say which cards this machine really has before anything is applied
+  const nicBox = h('div');
+  if (tg === 'host') api.get('/interfaces?target=host').then((list) => {
+    const made = new Set([...list.map((i) => i.name), ...cfg.interfaces.filter((i) => i.vlan_parent).map((i) => i.name), cfg.wireguard.interface]);
+    const gone = cfg.zones.flatMap((z) => z.interfaces.filter((i) => !made.has(i)).map((i) => `${z.name}: ${i}`));
+    if (gone.length && ctx.isCurrent()) put(nicBox, callout('warn', 'alert', h('div.row.wrap', { dataset: { testid: 'nic-missing' } },
+      h('div.grow', h('p', h('strong', t('dash.nicTitle'))), h('p', t('dash.nicText', { gone: gone.join(', '), have: list.map((i) => i.name).filter((n) => n !== 'lo').join(', ') }))),
+      btn(t('page.zones'), { kind: 'primary', onclick: () => navigate('#/zones') }))));
+  }).catch(() => {});
 
   const quick = h('div.quick3',
     h('a', { href: '#/easy' }, h('img', { src: CAT, alt: '' }), h('div', h('b', t('page.easy')), h('span', t('dash.easyText')))),
@@ -226,21 +249,22 @@ export async function renderDashboard(el, ctx) {
       g('/vpn/status?target=' + tg), g('/qos/status?target=' + tg), g('/security/apps/stats?target=' + tg)]);
     if (!ctx.isCurrent()) return;
     const eff = ids?.configured?.effective_mode || ids?.mode;
+    const asked = (r, args) => (r ? cell(...args) : cell(...args.slice(0, 4), 'warn', t('dash.mUnknown'), t('dash.mUnknownS')));   // no answer is not "off"
     insMode = ids?.running ? eff : null;
     const peers = vpn?.peers || [];
     const conn = peers.filter((p) => p.live?.connected).length;
     const qcls = (qos?.applied?.classes || cfg.qos?.classes || []).length;
     const seen = (apps?.apps || []).filter((a) => a.known && (a.bytes || a.flows || a.sessions)).length;
     put(miniEng,
-      cell('ids', '#/ids', 'ids', t('dash.mIds'), !ids?.installed ? 'bad' : ids.running ? 'ok' : ids.configured?.enabled ? 'warn' : 'off',
+      asked(ids, ['ids', '#/ids', 'ids', t('dash.mIds'), !ids?.installed ? 'bad' : ids.running ? 'ok' : ids.configured?.enabled ? 'warn' : 'off',
         ids?.running ? (eff || 'ids').toUpperCase() : ids?.installed ? t('dash.mStopped') : t('common.notInstalled'),
-        t('dash.mIdsS', { a: fmtNum(ids?.engine_stats?.alerts ?? ids?.eve_counts?.alert ?? 0), b: fmtNum(ids?.blocks_active ?? 0) })),
-      cell('dns', '#/dns', 'dns', t('dash.mDns'), !dns?.enabled ? 'off' : dns.running ? 'ok' : 'warn', dns?.enabled ? (dns.running ? Math.round((dnsS?.block_ratio || 0) * 100) + '%' : t('dash.mStopped')) : t('dash.mOff'),
-        t('dash.mDnsS', { q: fmtNum(dnsS?.queries ?? 0), b: fmtNum(dnsS?.blocked ?? 0) })),
-      cell('vpn', '#/vpn', 'vpn', t('dash.mVpn'), !vpn?.enabled ? 'off' : vpn.up ? (conn ? 'ok' : 'warn') : 'bad', vpn?.enabled ? (vpn.up ? `${conn}/${peers.length}` : 'down') : t('dash.mOff'),
-        vpn?.enabled ? `${vpn.interface} · ${vpn.mode || ''} · ` + t('dash.mVpnS', { c: conn, n: peers.length }) : ''),
-      cell('qos', '#/qos', 'qos', t('dash.mQos'), !cfg.qos?.enabled ? 'off' : qos?.applied ? 'ok' : 'warn', cfg.qos?.enabled ? `${cfg.qos.bandwidth_mbit} Mbit/s` : t('dash.mOff'),
-        cfg.qos?.enabled ? t('dash.mQosS', { dev: qos?.applied?.dev || cfg.qos.interface, n: qcls }) + (qos?.applied ? ` · ${qos.applied.leaf}` : '') : ''),
+        t('dash.mIdsS', { a: fmtNum(ids?.engine_stats?.alerts ?? ids?.eve_counts?.alert ?? 0), b: fmtNum(ids?.blocks_active ?? 0) })]),
+      asked(dns, ['dns', '#/dns', 'dns', t('dash.mDns'), !dns?.enabled ? 'off' : dns.running ? 'ok' : 'warn', dns?.enabled ? (dns.running ? Math.round((dnsS?.block_ratio || 0) * 100) + '%' : t('dash.mStopped')) : t('dash.mOff'),
+        t('dash.mDnsS', { q: fmtNum(dnsS?.queries ?? 0), b: fmtNum(dnsS?.blocked ?? 0) })]),
+      asked(vpn, ['vpn', '#/vpn', 'vpn', t('dash.mVpn'), !vpn?.enabled ? 'off' : vpn.up ? (conn ? 'ok' : 'warn') : 'bad', vpn?.enabled ? (vpn.up ? `${conn}/${peers.length}` : 'down') : t('dash.mOff'),
+        vpn?.enabled ? `${vpn.interface} · ${vpn.mode || ''} · ` + t('dash.mVpnS', { c: conn, n: peers.length }) : '']),
+      asked(qos, ['qos', '#/qos', 'qos', t('dash.mQos'), !cfg.qos?.enabled ? 'off' : qos?.applied ? 'ok' : 'warn', cfg.qos?.enabled ? `${cfg.qos.bandwidth_mbit} Mbit/s` : t('dash.mOff'),
+        cfg.qos?.enabled ? t('dash.mQosS', { dev: qos?.applied?.dev || cfg.qos.interface, n: qcls }) + (qos?.applied ? ` · ${qos.applied.leaf}` : '') : '']),
       cell('app', '#/appctrl', 'app', t('dash.mApp'), cfg.app_control?.enabled ? 'ok' : 'off', cfg.app_control?.enabled ? fmtNum(seen) : t('dash.mOff'),
         t('dash.mAppS', { n: (cfg.app_control?.rules || []).length, a: seen })));
     const list = (apps?.apps || []).filter((a) => (a.bytes || 0) > 0);
@@ -257,7 +281,7 @@ export async function renderDashboard(el, ctx) {
   const appHost = h('div', appsDonut.el);
   const appPanel = panel(t('dash.apps'), appHost, { sub: t('dash.appsSub'), tools: [h('a', { href: '#/appctrl' }, t('dash.more'))] });
   put(body,
-    dirtyBox,
+    startBox, nicBox, dirtyBox,
     kpis.el,
     h('div', { style: { margin: '0 0 16px' } }, miniEng),
     h('div.dash',

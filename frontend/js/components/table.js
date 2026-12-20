@@ -1,7 +1,7 @@
 // Data table: sortable columns, text search, optional toolbar slots, empty state, live update().
 import { h, t } from '../core.js';
 import { icon } from './icons.js';
-import { empty } from './ui.js';
+import { empty, keepFocus } from './ui.js';
 
 const PAGE_SIZES = [25, 50, 100, 250];
 
@@ -99,7 +99,7 @@ export function dataTable(opts) {
   renderHead(); renderBody();
   return {
     el, table, tbody,
-    update(newRows) { rows = newRows || []; renderBody(); },
+    update(newRows) { rows = newRows || []; keepFocus(tbody, renderBody); },
     setFilter(fn) { extraFilter = fn; page = 0; renderBody(); },
     rows: () => rows,
   };

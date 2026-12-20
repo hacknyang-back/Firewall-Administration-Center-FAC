@@ -116,7 +116,7 @@ function renderVisor(st) {
   // "running = candidate" is only true when the kernel really has FAC's rules
   const off = st.live && st.live.state !== 'loaded';
   const label = st.lost ? t('visor.lost') : st.pending ? t('visor.pending') : off && (st.live.expected || !st.dirty) ? t('visor.live.' + st.live.state) : st.dirty ? t('visor.dirty') : t('visor.synced');
-  const key = [label, !!st.pending, !!st.dirty, getLang()].join('|');
+  const key = [label, !!st.pending, !!st.dirty, target.get(), getLang()].join('|');
   if (v.dataset.key === key) return;   // unchanged: keep the buttons (and the keyboard focus on them)
   v.dataset.key = key;
   v.className = 'visor';
@@ -129,7 +129,7 @@ function renderVisor(st) {
   } else if (st.dirty) {
     v.classList.add('dirty');
     const vb = h('button.vbtn', { type: 'button', onclick: () => validateNow().catch((e) => toast(String(e.message), 'error')) }, t('visor.validate'));
-    const ab = h('button.vbtn.primary', { type: 'button', onclick: () => applyDialog().catch((e) => toast(String(e.message), 'error')) }, t('visor.apply'));
+    const ab = h('button.vbtn.primary', { type: 'button', onclick: () => applyDialog().catch((e) => toast(String(e.message), 'error')) }, `${t('visor.apply')} → ${t('target.' + target.get())}`);
     v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label), vb, ab);
   } else {
     v.classList.add(st.lost || off ? 'off' : 'synced');

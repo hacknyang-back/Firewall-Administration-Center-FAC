@@ -31,6 +31,14 @@ export function btn(label, opts = {}) {
   return b;
 }
 
+/** Re-render `box` with fn() and put the keyboard focus back on the same control (by position). */
+export function keepFocus(box, fn) {
+  const all = () => [...box.querySelectorAll('a[href],button,input,select,[tabindex]')];
+  const i = box.contains(document.activeElement) ? all().indexOf(document.activeElement) : -1;
+  fn();
+  if (i >= 0) all()[i]?.focus({ preventScroll: true });
+}
+
 export function iconBtn(ic, label, onclick, cls = 'btn ghost sm') {
   return h('button', { type: 'button', class: cls, title: label, 'aria-label': label, onclick }, icon(ic));
 }

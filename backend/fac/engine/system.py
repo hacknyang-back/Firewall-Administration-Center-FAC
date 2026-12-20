@@ -162,6 +162,9 @@ def get_sessions(ns: str | None = None, limit: int = 2000) -> dict:
         src = "/proc/net/nf_conntrack"
         text = r.stdout
     s = parse_conntrack(text)
+    if len(s) > limit:  # a cut list keeps the sessions that matter most; "count" stays the real number
+        s_top = sorted(s, key=lambda x: x["bytes"], reverse=True)[:limit]
+        return {"source": src, "count": len(s), "sessions": s_top, "error": None if r.ok else r.stderr.strip()}
     return {"source": src, "count": len(s), "sessions": s[:limit], "error": None if r.ok else r.stderr.strip()}
 
 

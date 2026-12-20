@@ -30,13 +30,14 @@ env FAC_LAB_PREFIX=abt FAC_AGENT_USER="$WHO" FAC_DATA_DIR="$D/data" FAC_HOST=127
     FAC_TLS_CERT="$D/etc/cert.pem" FAC_TLS_KEY="$D/etc/key.pem" FAC_ADMIN_PASSWORD="$PW" "$D/run.sh" --prod >"$D/fac.log" 2>&1 &
 PID=$!
 CHECK_PW="$PW" CHECK_UID="$(id -u "$WHO")" CHECK_PROVIDER="$PROVIDER" CHECK_CERT="$D/etc/cert.pem" "$D/.venv/bin/python" - <<'PY' || { tail -20 "$D/fac.log"; exit 1; }
-import http.cookiejar, json, os, ssl, sys, time, urllib.error, urllib.request
+import json, os, ssl, sys, time, urllib.error, urllib.request
 from pathlib import Path
 tls = ssl.create_default_context(cafile=os.environ["CHECK_CERT"]); tls.check_hostname = False
-op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=tls), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=tls))
+ses = {}
 def call(m, p, b=None):
     r = urllib.request.Request("https://127.0.0.1:18444/api" + p, method=m, data=None if b is None else json.dumps(b).encode(),
-                               headers={"X-FAC-Request": "1", "Content-Type": "application/json"})
+                               headers={"X-FAC-Request": "1", "Content-Type": "application/json", **ses})
     try:
         return json.load(op.open(r, timeout=120))
     except urllib.error.HTTPError as e:
@@ -62,7 +63,7 @@ for _ in range(60):
         call("GET", "/session"); break
     except OSError:
         time.sleep(0.5)
-call("POST", "/login", {"username": "admin", "password": os.environ["CHECK_PW"]})
+ses["X-FAC-Session"] = call("POST", "/login", {"username": "admin", "password": os.environ["CHECK_PW"]})["token"]
 check("lab created", call("POST", "/lab/create", {}).get("ok") is True)
 check("lab baseline applied", call("POST", "/apply", {"target": "lab", "message": "baseline", "confirm_timeout": 0}).get("state") == "committed")
 prov, uid = os.environ["CHECK_PROVIDER"], int(os.environ["CHECK_UID"])
