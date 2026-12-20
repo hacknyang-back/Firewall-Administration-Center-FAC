@@ -11,7 +11,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import needs_root
+from conftest import login, needs_root
 from fac.agent import providers, session, tools
 from fac.agent.providers import PROVIDERS, AgentError, AgentUser, Claude, Codex, Turn, classify
 from fac.app import create_app
@@ -79,7 +79,7 @@ def app(data_dir, monkeypatch, fake):
 @pytest.fixture
 def client(app):
     c = TestClient(app, headers=H)
-    assert c.post("/api/login", json={"username": "admin", "password": "hacknyang"}).status_code == 200
+    assert login(c).status_code == 200
     c.app.state.agent._api = "http://127.0.0.1:1"
     return c
 

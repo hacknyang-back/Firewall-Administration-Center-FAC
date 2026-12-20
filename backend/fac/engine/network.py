@@ -513,12 +513,13 @@ def mgmt_ips(max_age: float = 3600) -> list[str]:
     return [ip for ip, t in list(_MGMT.items()) if now - t < max_age]
 
 
-# ---------------------------------------------------------------- one-shot apply (legacy endpoint)
-
-def apply(cfg: FacConfig, ns: str | None = None) -> dict:
-    """Apply interfaces/routes immediately (no confirm window). Kept for the v0.1
-    ``/api/network/apply`` endpoint; the normal path is the ``network`` applier
-    which joins the confirm/auto-rollback flow."""
-    ops = diff(cfg, read_state(ns))
-    ok, results = run_ops(ops, ns)
-    return {"ok": ok, "results": results, "verify": verify(cfg, ns) if ok else []}
+def missing_zone_nics(cfg: FacConfig) -> list[str]:
+    """Host zones must name interfaces that exist or that this configuration creates (VLAN,
+    WireGuard); otherwise policies match nothing and "not the WAN" matches the real WAN."""
+    st = read_state(None)
+    if st["error"]:
+        return [f"cannot read the interfaces of this machine: {st['error']}"]
+    known = set(st["links"]) | {i.name for i in cfg.interfaces if i.vlan_parent} | {cfg.wireguard.interface}
+    have = ", ".join(sorted(n for n in st["links"] if n != "lo"))
+    return [f"zone {z.name}: interface {i} does not exist on this machine (available: {have}); "
+            "assign the real interfaces under Network > Zones" for z in cfg.zones for i in z.interfaces if i not in known]

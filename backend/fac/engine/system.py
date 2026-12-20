@@ -8,6 +8,7 @@ captured sample output; the ``get_*`` wrappers execute the real commands.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 
@@ -214,6 +215,25 @@ def get_ruleset(ns: str | None = None) -> dict:
         return {"text": r.stdout, "loaded": True, "error": None}
     err = r.stderr.strip()
     return {"text": "", "loaded": False, "error": None if ruleset_absent(err) else (err or f"nft exited {r.rc}")}
+
+
+def table_state(ns: str | None = None) -> dict:
+    """What the kernel really holds: loaded | lockdown | changed (not FAC's input chain any more) |
+    absent | unknown (could not be read). One short chain, so it can be polled."""
+    r = runner.run(["nft", "list", "chain", "inet", "fac", "input"], ns=ns, record=False)
+    if r.ok:
+        state = "lockdown" if "fac:sys:lockdown" in r.stdout else "loaded" if "fac:sys:in-default" in r.stdout else "changed"
+        return {"state": state, "error": None}
+    err = r.stderr.strip()
+    return {"state": "absent", "error": None} if ruleset_absent(err) else \
+        {"state": "unknown", "error": err or f"nft exited {r.rc}"}
+
+
+def gui_port() -> int:
+    try:
+        return int(os.environ.get("FAC_PORT", "8443"))
+    except ValueError:
+        return 8443
 
 
 def ruleset_absent(stderr: str) -> bool:

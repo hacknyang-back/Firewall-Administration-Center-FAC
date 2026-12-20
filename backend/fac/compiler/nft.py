@@ -253,6 +253,63 @@ def collect_fragments(cfg: FacConfig) -> dict:
     return merged
 
 
+def trusted_ifaces(cfg: FacConfig) -> list[str]:
+    """Interfaces that count as trusted management access: the chosen management zone, else every
+    zone with the role mgmt or lan (never wan, dmz or guest)."""
+    if cfg.settings.mgmt_zone != "any":
+        return _zone_ifaces(cfg, cfg.settings.mgmt_zone) or []
+    return [i for z in cfg.zones if z.role in ("mgmt", "lan") for i in z.interfaces]
+
+
+def _mgmt_scope(cfg: FacConfig) -> tuple[bool, list[str]]:
+    """(negated, interfaces) of the management-port rule."""
+    wan = [i for z in cfg.zones if z.role == "wan" for i in z.interfaces]
+    if cfg.settings.mgmt_zone == "any" and wan:
+        return True, wan
+    # no known WAN: "everything except the WAN" would mean everything, so name the trusted side instead
+    return False, trusted_ifaces(cfg)
+
+
+def mgmt_access(cfg: FacConfig, iface: str, port: int) -> bool:
+    """Would the compiled input chain accept a *new* connection to this management port from ``iface``?"""
+    negated, ifs = _mgmt_scope(cfg)
+    return port in cfg.settings.allow_mgmt_ports and (iface in ifs) != negated
+
+
+def compile_lockdown(cfg: FacConfig | None) -> str:
+    """Ruleset used while the confirmed one is not (yet) loaded: nothing is forwarded and only trusted
+    management interfaces reach the management ports. Same table as the real ruleset, so loading the
+    confirmed configuration replaces it. ``None`` = fixed minimum (deploy/fallback-min.nft), console only."""
+    inp = ['ct state established,related accept', 'iifname "lo" accept', 'meta l4proto ipv6-icmp accept',
+           'udp sport 67 udp dport 68 accept', 'udp sport 547 udp dport 546 accept']
+    if cfg is not None and (ifs := trusted_ifaces(cfg)):
+        iif = f"iifname {_set([_q(i) for i in ifs])}"
+        inp.append(f"{iif} udp dport 67 accept")
+        if cfg.settings.allow_mgmt_ports:
+            inp.append(f"{iif} tcp dport {_set([str(p) for p in cfg.settings.allow_mgmt_ports])} counter accept "
+                       'comment "fac:sys:mgmt"')
+    nl = "\n\t\t"
+    return (f"""# HackNyang FAC lockdown: the confirmed ruleset is not loaded. Generated - do not edit by hand.
+# Console recovery: nft delete table inet {TABLE}   (this host then routes WITHOUT any FAC filter)
+table inet {TABLE}
+delete table inet {TABLE}
+table inet {TABLE} {{
+\tchain input {{
+\t\ttype filter hook input priority filter; policy drop;
+\t\t{nl.join(inp)}
+\t\tcounter drop comment "fac:sys:lockdown"
+\t}}
+\tchain forward {{
+\t\ttype filter hook forward priority filter; policy drop;
+\t\tcounter drop comment "fac:sys:lockdown"
+\t}}
+\tchain output {{
+\t\ttype filter hook output priority filter; policy accept;
+\t}}
+}}
+""")
+
+
 def compile_config(cfg: FacConfig) -> CompileResult:
     res = AddressResolver(cfg.addresses)
     out = CompileResult(script="")
@@ -279,7 +336,6 @@ def compile_config(cfg: FacConfig) -> CompileResult:
     if any(n.type == "dnat" and n.enabled for n in cfg.nat) and not cfg.policies:
         out.warnings.append("DNAT rules exist but no forward policy accepts the translated traffic")
 
-    mgmt_if = _zone_ifaces(cfg, st.mgmt_zone) if st.mgmt_zone != "any" else None
     inp = [
         'ct state established,related counter accept comment "fac:sys:in-est"',
         'ct state invalid counter drop comment "fac:sys:in-invalid"',
@@ -289,15 +345,14 @@ def compile_config(cfg: FacConfig) -> CompileResult:
     ]
     if st.allow_mgmt_ports:
         ports = _set([str(p) for p in st.allow_mgmt_ports])
-        wan_ifs = [i for z in cfg.zones if z.role == "wan" for i in z.interfaces]
-        if mgmt_if:
-            pre_if = f"iifname {_set([_q(i) for i in mgmt_if])} "
-        elif wan_ifs:
-            pre_if = f"iifname != {_set([_q(i) for i in wan_ifs])} "
-            out.warnings.append("management ports are reachable from every non-WAN interface; set settings.mgmt_zone to restrict further")
+        negated, ifs = _mgmt_scope(cfg)
+        if ifs:
+            op = "!= " if negated else ""
+            inp.append(f'iifname {op}{_set([_q(i) for i in ifs])} tcp dport {ports} counter accept comment "fac:sys:mgmt"')
         else:
-            pre_if = ""
-        inp.append(f'{pre_if}tcp dport {ports} counter accept comment "fac:sys:mgmt"')
+            out.warnings.append("no WAN, LAN or management interface is assigned: the management ports stay closed on every interface")
+        if negated:
+            out.warnings.append("management ports are reachable from every non-WAN interface; set settings.mgmt_zone to restrict further")
     lan_ifs = [i for z in cfg.zones if z.role in ("lan", "dmz", "guest", "mgmt") for i in z.interfaces]
     if lan_ifs:
         inp.append(f'iifname {_set([_q(i) for i in lan_ifs])} meta l4proto {{ tcp, udp }} th dport {{ 53, 67 }} counter accept comment "fac:sys:dns-dhcp"')

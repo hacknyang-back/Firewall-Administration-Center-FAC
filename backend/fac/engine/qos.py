@@ -114,10 +114,9 @@ def snapshot(cfg_prev: FacConfig | None, cfg_new_dev: str | None, data_dir, targ
         if not d or d not in links:
             continue
         r = runner.run(["tc", "-j", "qdisc", "show", "dev", d], ns=ns, record=False)
-        try:
-            snap["devs"][d] = json.loads(r.stdout or "[]")
-        except ValueError:
-            snap["devs"][d] = []
+        if not r.ok:
+            raise RuntimeError(f"cannot read the qdiscs of {d}: {r.stderr.strip()}")
+        snap["devs"][d] = json.loads(r.stdout or "[]")
     snap["ifbs"] = sorted(l for l in links if l.startswith("ifb"))
     return snap
 

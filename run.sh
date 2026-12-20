@@ -23,7 +23,7 @@ fi
 case "$MODE" in
   --dev)
     export FAC_DATA_DIR="${FAC_DATA_DIR:-$ROOT/data}" FAC_AUTH="${FAC_AUTH:-off}"
-    exec "$PY" -m uvicorn --factory fac.app:create_app --host "${FAC_HOST:-127.0.0.1}" --port "${FAC_PORT:-8080}" --reload --reload-dir "$ROOT/backend"
+    exec "$PY" -m uvicorn --factory fac.app:create_app --host "${FAC_HOST:-127.0.0.1}" --port "${FAC_PORT:-8080}" --no-proxy-headers --reload --reload-dir "$ROOT/backend"
     ;;
   --test)
     exec "$PY" -m pytest "$ROOT/tests" -q "${@:2}"
@@ -33,12 +33,21 @@ case "$MODE" in
     ;;
   ""|--prod)
     export FAC_DATA_DIR="${FAC_DATA_DIR:-/var/lib/fac}"
-    ARGS=(--factory fac.app:create_app --host "${FAC_HOST:-0.0.0.0}" --port "${FAC_PORT:-8443}" --proxy-headers)
-    if [ -n "${FAC_TLS_CERT:-}" ] && [ -f "${FAC_TLS_CERT}" ]; then
-      export FAC_TLS=1
-      ARGS+=(--ssl-certfile "$FAC_TLS_CERT" --ssl-keyfile "$FAC_TLS_KEY")
+    HOST="${FAC_HOST:-0.0.0.0}"
+    TLS=()
+    if [ -n "${FAC_TLS_CERT:-}" ]; then
+      if [ -r "$FAC_TLS_CERT" ] && [ -r "${FAC_TLS_KEY:-}" ]; then
+        export FAC_TLS=1
+        TLS=(--ssl-certfile "$FAC_TLS_CERT" --ssl-keyfile "$FAC_TLS_KEY")
+      else
+        echo "[FAC] ERROR: TLS certificate or key not readable ($FAC_TLS_CERT, ${FAC_TLS_KEY:-FAC_TLS_KEY is not set})." \
+             "Passwords must not cross the network in clear text: listening on 127.0.0.1 only." >&2
+        HOST=127.0.0.1
+      fi
     fi
-    exec "$PY" -m uvicorn "${ARGS[@]}"
+    # no reverse proxy in front of FAC: never take the client address from a request header
+    ARGS=(--factory fac.app:create_app --host "$HOST" --no-proxy-headers --port "${FAC_PORT:-8443}")
+    exec "$PY" -m uvicorn "${ARGS[@]}" ${TLS[@]+"${TLS[@]}"}
     ;;
   *) sed -n 2,9p "$0"; exit 2 ;;
 esac

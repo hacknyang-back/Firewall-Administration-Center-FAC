@@ -39,11 +39,11 @@ def test_agent_token_is_refused_by_every_other_route(app, client):  # noqa: F811
     assert m.active
 
 
-def test_token_is_not_accepted_as_cookie_query_or_after_the_deadline(app):  # noqa: F811
+def test_token_is_not_accepted_as_session_query_or_after_the_deadline(app):  # noqa: F811
     m = start(app, minutes=1)
     tok = m.token
     c = TestClient(app, headers=H)
-    c.cookies.set("fac_session", tok)
+    c.headers["X-FAC-Session"] = tok
     assert c.get("/api/agent/tools").status_code == 401 and c.get("/api/config").status_code == 401
     assert TestClient(app).get(f"/api/agent/tools?token={tok}").status_code == 401
     m.s["started"] -= 61  # enforced on the request itself, not only by the background timer

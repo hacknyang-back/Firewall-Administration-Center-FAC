@@ -107,7 +107,7 @@ def spawn(data_dir, name: str, argv: list[str], ns: str | None = None, log: str 
     out = open(log, "ab") if log else subprocess.DEVNULL
     try:
         p = subprocess.Popen(full, stdout=out, stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
-                             start_new_session=True, env={**os.environ, **(env or {})})
+                             start_new_session=True, env={k: v for k, v in os.environ.items() if k != "FAC_ADMIN_PASSWORD"} | (env or {}))
     finally:
         if log:
             out.close()

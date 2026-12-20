@@ -361,7 +361,7 @@ def test_unconfirmed_apply_rolled_back_after_crash(env):
     am, d, store = env["am"], env["d"], env["store"]
     r = am.apply(target="lab", confirm_timeout=600, message="crash during confirm window")
     assert r["ok"] and r["state"] == "pending_confirm"
-    assert (d / "pending-apply.json").exists()
+    assert (d / "pending-apply-lab.json").exists()
     assert any(x[0] == "10.60.0.0/16" for x in _routes())
     # "crash": the process dies -> timer and in-memory snapshots are gone
     am.pending.timer.cancel()
@@ -370,7 +370,7 @@ def test_unconfirmed_apply_rolled_back_after_crash(env):
     with TestClient(app3) as c3:
         ev = c3.get("/api/apply/status?target=lab").json()["last_event"]
         assert ev and ev["type"] == "rolled_back" and ev["ok"], ev
-    assert not (d / "pending-apply.json").exists()
+    assert not (d / "pending-apply-lab.json").exists()
     assert_same(env["f1"], fingerprint(d))
     # back to the confirmed config in the candidate for the teardown
     store.save_candidate(store.running("lab"))

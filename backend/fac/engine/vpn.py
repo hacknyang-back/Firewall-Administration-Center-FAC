@@ -311,13 +311,19 @@ def validate(cfg: FacConfig, target: str, ns) -> dict:
 def snapshot(cfg_prev: FacConfig | None, cfg_new: FacConfig | None, data_dir, target: str, ns) -> dict:
     ifaces = {c.wireguard.interface for c in (cfg_prev, cfg_new) if c is not None}
     snap = {}
+    r = runner.run(["ip", "-j", "-d", "addr", "show"], ns=ns, record=False)
+    if not r.ok:
+        raise RuntimeError(r.stderr.strip() or "cannot read interfaces")
+    links = network.parse_links(json.loads(r.stdout or "[]"))
     for i in ifaces:
-        link = _link(i, ns)
+        link = links.get(i)
         if not link:
             snap[i] = None
             continue
         r = runner.run(["wg", "showconf", i], ns=ns, record=False)
-        snap[i] = {"link": link, "conf": r.stdout if r.ok else "", "routes": _routes(i, ns),
+        if not r.ok:  # restoring an empty configuration would drop every peer
+            raise RuntimeError(f"cannot read the WireGuard state of {i}: {r.stderr.strip()}")
+        snap[i] = {"link": link, "conf": r.stdout, "routes": _routes(i, ns),
                    "userspace": procs.status(data_dir, _proc_name(i), ns).get("running", False)}
     return snap
 

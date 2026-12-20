@@ -13,8 +13,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,30}$")
-IFNAME_RE = re.compile(r"^[A-Za-z0-9_.\-@]{1,15}$")
+NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,30}\Z")
+IFNAME_RE = re.compile(r"^[A-Za-z0-9_.\-@]{1,15}\Z")
 
 
 def _check_name(v: str) -> str:
@@ -27,7 +27,7 @@ def _check_name(v: str) -> str:
 # suricata.yaml, wg configs) must be *only* an address: Python's ipaddress
 # accepts IPv6 scope ids ("fe80::1%<anything>", incl. newlines and quotes), so
 # the text is checked against this charset before parsing.
-IP_TEXT_RE = re.compile(r"^[0-9A-Fa-f:.]{2,45}(/[0-9.]{1,15})?$")
+IP_TEXT_RE = re.compile(r"^[0-9A-Fa-f:.]{2,45}(/[0-9.]{1,15})?\Z")
 
 
 def _ip_text(v: str) -> str:
@@ -50,9 +50,9 @@ def _iface_addr(v: str) -> str:
 
 
 # hostnames written into client configs (wg-quick Endpoint/DNS)
-HOST_RE = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*\.?$")
+HOST_RE = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*\.?\Z")
 # free text that is rendered inside quoted rule/config text (Suricata msg:"...")
-SAFE_TEXT_RE = re.compile(r"^[^\x00-\x1f\x7f\"\\;|]{0,64}$")
+SAFE_TEXT_RE = re.compile(r"^[^\x00-\x1f\x7f\"\\;|]{0,64}\Z")
 
 
 class Zone(BaseModel):
@@ -133,7 +133,7 @@ class AddressObject(BaseModel):
         return self
 
 
-PORT_RE = re.compile(r"^\d{1,5}(-\d{1,5})?$")
+PORT_RE = re.compile(r"^\d{1,5}(-\d{1,5})?\Z")
 
 
 class ServiceObject(BaseModel):
@@ -283,8 +283,8 @@ class QosConfig(BaseModel):
         return self
 
 
-DOMAIN_NAME_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9_-]{1,63}\.)+[a-z0-9-]{2,63}$")
-LIST_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+DOMAIN_NAME_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9_-]{1,63}\.)+[a-z0-9-]{2,63}\Z")
+LIST_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}\Z")
 
 
 def _norm_domains(v: list[str]) -> list[str]:
@@ -351,7 +351,7 @@ class DnsFilter(BaseModel):
         return [_net(x) for x in v]
 
 
-WG_KEY_RE = re.compile(r"^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw480]=$")
+WG_KEY_RE = re.compile(r"^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw480]=\Z")
 
 
 class WgPeer(BaseModel):
@@ -470,8 +470,8 @@ class WireGuard(BaseModel):
 
 
 RULE_ACTIONS = ("alert", "drop", "reject", "rejectsrc", "rejectdst", "rejectboth", "pass")
-APP_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
-DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(\*\.)?([a-z0-9-]{1,63}\.)*[a-z0-9-]{1,63}$")
+APP_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}\Z")
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(\*\.)?([a-z0-9-]{1,63}\.)*[a-z0-9-]{1,63}\Z")
 
 
 def _check_cidrs(v: list[str]) -> list[str]:
@@ -536,13 +536,13 @@ class IpsConfig(BaseModel):
             # keywords that run scripts or read/write files on the firewall are refused
             if RULE_FORBIDDEN_RE.search(r):
                 raise ValueError(f"custom rule uses a forbidden keyword (lua/luajit, dataset or datarep "
-                                 f"save/load/state, filestore): {r[:60]}")
+                                 f"save/load/state, filestore, file hash lists): {r[:60]}")
             out.append(r)
         return out
 
 
 RULE_FORBIDDEN_RE = re.compile(r"(?:\b(?:lua|luajit)\s*:|\b(?:dataset|datarep)\s*:[^;]*\b(?:save|load|state)\b"
-                               r"|\bfilestore\b)", re.I)
+                               r"|\bfilestore\b|\bfile(?:md5|sha1|sha256)\s*:)", re.I)
 
 
 class AppSchedule(BaseModel):

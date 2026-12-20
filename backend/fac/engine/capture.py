@@ -7,8 +7,8 @@ from pathlib import Path
 
 from . import runner
 
-BPF_SAFE = re.compile(r"^[A-Za-z0-9 .:/()\[\]!=<>&|-]*$")
-IF_SAFE = re.compile(r"^[A-Za-z0-9_.\-@]{1,15}$|^any$")
+BPF_SAFE = re.compile(r"^[A-Za-z0-9 .:/()\[\]!=<>&|-]*\Z")
+IF_SAFE = re.compile(r"^[A-Za-z0-9_.\-@]{1,15}\Z")
 
 
 def parse_tcpdump_line(line: str) -> dict:

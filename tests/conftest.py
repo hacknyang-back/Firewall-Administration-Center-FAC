@@ -24,6 +24,14 @@ NETNS = _can_netns()
 needs_root = pytest.mark.skipif(not NETNS, reason="needs root + nftables + network namespaces")
 
 
+def login(c, pw="hacknyang"):
+    """Log a TestClient in: the session token travels in a header, never in a cookie."""
+    r = c.post("/api/login", json={"username": "admin", "password": pw})
+    if r.status_code == 200:
+        c.headers["X-FAC-Session"] = r.json()["token"]
+    return r
+
+
 @pytest.fixture
 def data_dir(tmp_path):
     return tmp_path / "data"

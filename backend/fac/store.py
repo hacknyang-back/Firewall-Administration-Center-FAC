@@ -2,6 +2,7 @@
 
 Layout (``FAC_DATA_DIR``, default /var/lib/fac):
     candidate.json      configuration being edited
+    candidate-edu.json  practice draft: what the Easy/Learning Center labs edit instead of the candidate
     running.json        last confirmed configuration
     revisions/000001.json  {"meta": {...}, "config": {...}}
     audit.log           JSON lines of every admin action
@@ -9,13 +10,19 @@ Layout (``FAC_DATA_DIR``, default /var/lib/fac):
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
+from contextvars import ContextVar
 from pathlib import Path
 
 from .defaults import default_config
 from .models import FacConfig
+
+# True while a request of a practice lab is served (header X-FAC-Draft: edu): the candidate that request reads
+# and writes is the practice draft, so a lab can neither change nor lose the administrator's configuration.
+DRAFT: ContextVar[bool] = ContextVar("fac_draft", default=False)
 
 
 class Store:
@@ -30,20 +37,33 @@ class Store:
             self.save_candidate(default_config())
 
     # ---- helpers -------------------------------------------------------
-    def _write(self, path: Path, data: dict) -> None:
+    def write_text(self, path: Path, text: str) -> None:
+        """Atomic and on disk before it counts: a power loss leaves the old or the new file, never half of one."""
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+        with open(tmp, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
 
+    def _write(self, path: Path, data: dict) -> None:
+        self.write_text(path, json.dumps(data, indent=2, ensure_ascii=False))
+
     # ---- candidate / running ------------------------------------------
+    @property
+    def draft(self) -> Path:
+        return self.dir / "candidate-edu.json"
+
     def candidate(self) -> FacConfig:
         with self.lock:
-            return FacConfig.model_validate_json((self.dir / "candidate.json").read_text())
+            # no draft yet: a lab starts from what the administrator has
+            p = self.draft if DRAFT.get() and self.draft.exists() else self.dir / "candidate.json"
+            return FacConfig.model_validate_json(p.read_text())
 
     def save_candidate(self, cfg: FacConfig) -> None:
         with self.lock:
             FacConfig.model_validate(cfg.model_dump())  # full re-validation incl. references
-            self._write(self.dir / "candidate.json", cfg.model_dump())
+            self._write(self.draft if DRAFT.get() else self.dir / "candidate.json", cfg.model_dump())
 
     def _running_path(self, target: str) -> Path:
         return self.dir / ("running.json" if target == "host" else f"running-{target}.json")
@@ -53,12 +73,20 @@ class Store:
         p = self._running_path(target)
         return FacConfig.model_validate_json(p.read_text()) if p.exists() else None
 
+    def running_or_none(self, target: str = "host") -> FacConfig | None:
+        """For readers that must keep working (status, a repairing apply) when the file is damaged;
+        ``ApplyManager.restore_confirmed`` is the place that reports the damage."""
+        try:
+            return self.running(target)
+        except (OSError, ValueError):
+            return None
+
     def set_running(self, cfg: FacConfig, target: str = "host") -> None:
         with self.lock:
             self._write(self._running_path(target), cfg.model_dump())
 
     def dirty(self, target: str = "host") -> bool:
-        r = self.running(target)
+        r = self.running_or_none(target)
         return r is None or r.model_dump() != self.candidate().model_dump()
 
     # ---- revisions -----------------------------------------------------
@@ -86,8 +114,11 @@ class Store:
         if meta:  # AI Agent Boarding: actor, provider, session, experiment, approval
             rec["meta"] = meta
         line = json.dumps(rec, ensure_ascii=False)
-        with self.lock, open(self.dir / "audit.log", "a") as f:
-            f.write(line + "\n")
+        try:
+            with self.lock, open(self.dir / "audit.log", "a") as f:
+                f.write(line + "\n")
+        except OSError as e:  # a full disk must not stop a rollback half way; the journal keeps the record
+            logging.getLogger("fac").error("audit log not writable (%s): %s", e, line)
 
     def audit_tail(self, limit: int = 200) -> list[dict]:
         p = self.dir / "audit.log"

@@ -5,10 +5,16 @@ The workflow mirrors "commit confirmed" from carrier-grade routers:
 1. ``validate()``  compile candidate, ``nft -c -f`` (kernel dry-run) and ask
                    every registered *applier* (network, QoS, DNS, VPN, IPS...)
                    to validate its part.
-2. ``apply()``     snapshot every engine, then apply in ``order``; if one step
-                   fails, everything already applied is restored (reverse order).
+2. ``apply()``     snapshot every engine and write the recovery marker, then apply
+                   in ``order``; if one step fails, everything already applied is
+                   restored (reverse order). Nothing changes without a snapshot.
 3. ``confirm()``   operator still has access -> running config + revision.
 4. ``rollback()``  restore all snapshots (timer on confirm timeout, or manual).
+
+Start-up is different (``recover``, ``ensure_running``): there is no previous state
+worth going back to, so every engine is restored on its own and the firewall table
+never depends on an auxiliary engine. When the table itself cannot be restored, the
+lockdown ruleset (``compile_lockdown``) is loaded: no forwarding, trusted management only.
 
 Appliers
 --------
@@ -20,18 +26,24 @@ nftables itself is the built-in applier ``NftApplier`` (order 50).
 from __future__ import annotations
 
 import importlib
+import json
+import logging
 import pkgutil
+import secrets
+import shutil
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..compiler.nft import CompileError, compile_config
+from ..compiler.nft import CompileError, compile_config, compile_lockdown, mgmt_access, trusted_ifaces
 from ..models import FacConfig
-from ..store import Store
-from . import runner
+from ..store import DRAFT, Store
+from . import network, runner, system
 
+log = logging.getLogger("fac")
+LOW_DISK_MB = 50  # below this, warn before an apply (snapshots, revisions and the marker need space)
 LAB_FW_NS = "fac-fw"
 
 
@@ -71,7 +83,8 @@ class Applier:
         return {"errors": [], "warnings": []}
 
     def snapshot(self, target: str, ns: str | None, ctx: ApplyContext) -> Any:
-        """Capture whatever is needed to restore the current state."""
+        """Capture whatever is needed to restore the current state. Must raise when the
+        state cannot be read: "could not read" is never "there was nothing"."""
         return None
 
     def apply(self, cfg: FacConfig, target: str, ns: str | None, ctx: ApplyContext) -> dict:
@@ -96,19 +109,19 @@ class NftApplier(Applier):
 
     def snapshot(self, target, ns, ctx):
         r = runner.run(["nft", "list", "table", "inet", "fac"], ns=ns)
-        return r.stdout if r.ok else ""
+        if r.ok:
+            return r.stdout
+        if system.ruleset_absent(r.stderr):
+            return ""
+        raise RuntimeError(r.stderr.strip() or f"nft exited {r.rc}")
 
-    def _load(self, script: str, ns, ctx) -> runner.CmdResult:
-        path = ctx.store.dir / "rulesets" / f"load-{int(time.time() * 1000)}.nft"
-        path.write_text(script)
-        try:
-            return runner.run(["nft", "-f", str(path)], ns=ns)
-        finally:
-            path.unlink(missing_ok=True)
+    def _load(self, script: str, ns) -> runner.CmdResult:
+        # from stdin: restoring the firewall must also work on a full disk
+        return runner.run(["nft", "-f", "-"], ns=ns, input=script)
 
     def apply(self, cfg, target, ns, ctx):
         script = compile_config(cfg).script
-        r = self._load(script, ns, ctx)
+        r = self._load(script, ns)
         cmds = [" ".join(r.argv)]
         if r.ok and cfg.settings.ip_forward:
             f = runner.run(["sysctl", "-w", "net.ipv4.ip_forward=1"], ns=ns)
@@ -117,7 +130,7 @@ class NftApplier(Applier):
 
     def restore(self, snap, target, ns, ctx):
         script = "table inet fac\ndelete table inet fac\n" + (snap or "")
-        r = self._load(script, ns, ctx)
+        r = self._load(script, ns)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip()}
 
 
@@ -148,6 +161,8 @@ class PendingApply:
     user: str
     message: str
     steps: list = field(default_factory=list)
+    id: str = field(default_factory=lambda: secrets.token_hex(6))  # confirm/rollback must name the apply they mean
+    expires: float = 0.0  # time.monotonic() twin of ``deadline``: a clock step must not disarm the rollback
     outcome: str | None = None  # "confirmed" | "rolled_back" | "rollback_failed" once it is no longer pending
     timer: threading.Timer | None = field(default=None, repr=False)
 
@@ -165,7 +180,7 @@ def live_config(store: Store, target: str) -> FacConfig:
     p = am.pending if am is not None else None
     if p is not None and p.target == target:
         return FacConfig.model_validate(p.config)
-    return store.running(target) or store.candidate()
+    return store.running_or_none(target) or store.candidate()
 
 
 class ApplyManager:
@@ -175,10 +190,11 @@ class ApplyManager:
         self.pending: PendingApply | None = None
         self.lock = threading.RLock()
         self.last_event: dict | None = None
+        self.alerts: dict[str, dict] = {}  # target -> a restore that did not (fully) succeed; stays until it does
         _MANAGERS[str(Path(store.dir).resolve())] = self
 
     def _ctx(self, user: str, target: str) -> ApplyContext:
-        return ApplyContext(self.store, self.store.dir, user, self.store.running(target))
+        return ApplyContext(self.store, self.store.dir, user, self.store.running_or_none(target))
 
     def _active(self, cfg: FacConfig, prev: FacConfig | None, target: str | None = None,
                 ctx: ApplyContext | None = None) -> list[Applier]:
@@ -197,22 +213,33 @@ class ApplyManager:
         return out
 
     # ------------------------------------------------------------------
-    def validate(self, cfg: FacConfig | None = None, target: str = "host") -> dict:
+    def validate(self, cfg: FacConfig | None = None, target: str = "host",
+                 confirm_timeout: int | None = None) -> dict:
         cfg = cfg or self.store.candidate()
+        if confirm_timeout is not None:  # engines judge the window that will really be used
+            cfg = cfg.model_copy(update={"settings": cfg.settings.model_copy(
+                update={"confirm_timeout_sec": confirm_timeout})})
         ns = target_ns(target)
         try:
             res = compile_config(cfg)
         except CompileError as e:
             return {"ok": False, "stage": "compile", "errors": [str(e)], "script": "", "warnings": [], "engines": []}
         path = self.store.dir / "rulesets" / "candidate.nft"
-        path.write_text(res.script)
+        argv, stdin = ["nft", "-c", "-f", str(path)], None
+        try:
+            path.write_text(res.script)
+        except OSError:  # full disk: the check itself does not need the file
+            argv, stdin = ["nft", "-c", "-f", "-"], res.script
         if not runner.which("nft"):
             return {"ok": False, "stage": "kernel", "errors": ["nft binary not found (install nftables)"],
                     "script": res.script, "warnings": res.warnings, "engines": []}
-        r = runner.run(["nft", "-c", "-f", str(path)], ns=ns)
+        r = runner.run(argv, ns=ns, input=stdin)
         errors = [] if r.ok else [r.stderr.strip()]
         warnings = list(res.warnings)
-        engines = [{"name": "nftables", "ok": r.ok, "errors": list(errors), "warnings": list(res.warnings)}]
+        if target == "host":
+            errors += network.missing_zone_nics(cfg)
+            warnings += self._host_warnings(cfg)
+        engines = [{"name": "nftables", "ok": not errors, "errors": list(errors), "warnings": list(warnings)}]
         for a in self.appliers:
             if isinstance(a, NftApplier):
                 continue
@@ -224,13 +251,35 @@ class ApplyManager:
             warnings += [f"[{a.name}] {x}" for x in v.get("warnings", [])]
             engines.append({"name": a.name, "ok": not v.get("errors"), "errors": v.get("errors", []),
                             "warnings": v.get("warnings", [])})
-        stage = "kernel" if not r.ok else ("engines" if errors else "ok")
+        stage = "kernel" if not engines[0]["ok"] else ("engines" if errors else "ok")
         return {"ok": not errors, "stage": stage, "errors": errors, "script": res.script, "warnings": warnings,
                 "rules": len(res.rules), "command": " ".join(r.argv), "engines": engines}
+
+    def _host_warnings(self, cfg: FacConfig) -> list[str]:
+        """What could cost the operator the access to this machine (shown before the apply)."""
+        out = []
+        port = system.gui_port()
+        for ip in network.mgmt_clients(120):
+            dev = (system.route_get(ip) or {}).get("dev")
+            if dev == "lo":
+                out.append("you are connected from this machine itself (local browser or SSH tunnel): Confirm cannot "
+                           "prove that new connections from outside still work")
+            if dev and dev != "lo" and not mgmt_access(cfg, dev, port):
+                out.append(f"your own connection ({ip} via {dev}) could not reconnect to port {port} with this "
+                           "configuration; it will be rolled back unless you can confirm it")
+        if any(i.addresses and i.name in trusted_ifaces(cfg) for i in cfg.interfaces):
+            out.append("FAC sets the address of a management interface: if FAC cannot start after a reboot, "
+                       "only the machine console can repair it")
+        free = shutil.disk_usage(self.store.dir).free // 2**20
+        if free < LOW_DISK_MB:
+            out.append(f"only {free} MB free in {self.store.dir}: an apply needs space for its recovery data")
+        return out
 
     # ------------------------------------------------------------------
     def apply(self, user: str = "admin", message: str = "", target: str = "host",
               confirm_timeout: int | None = None) -> dict:
+        if target == "host" and DRAFT.get():
+            return {"ok": False, "error": "a practice lab configuration is never applied to the host"}
         with self.lock:
             if self.pending:
                 return {"ok": False, "error": "another apply is waiting for confirmation"}
@@ -246,134 +295,251 @@ class ApplyManager:
             return self._apply_cfg(cfg, user, message, target, confirm_timeout, record_revision=record_revision)
 
     def _apply_cfg(self, cfg: FacConfig, user: str, message: str, target: str, confirm_timeout: int | None,
-                   record_revision: bool = True, only_drifted: bool = False, force_all: bool = False) -> dict:
-        """validate -> snapshot+apply every active applier -> pending/confirm.
+                   record_revision: bool = True) -> dict:
+        """validate -> snapshot every active engine -> marker on disk -> apply -> pending/confirm.
         Caller holds ``self.lock``."""
         t_start = time.time()
-        v = self.validate(cfg, target)
+        timeout = cfg.settings.confirm_timeout_sec if confirm_timeout is None else confirm_timeout
+        v = self.validate(cfg, target, timeout)
         if not v["ok"]:
             self.store.audit(user, "apply", f"validation failed: {v['errors']}", ok=False)
             return {"ok": False, "validation": v, "error": "; ".join(v["errors"])[:500],
                     "engines": [{"name": e["name"], "ok": e["ok"], "errors": e["errors"]} for e in v["engines"]]}
         ns = target_ns(target)
         ctx = self._ctx(user, target)
-        active = list(self.appliers) if force_all else self._active(cfg, ctx.prev, target, ctx)
-        if only_drifted:  # boot/restart restore: re-apply only engines that are not live
-            active = [a for a in active if a.always or a.drifted(cfg, target, ns, ctx)] \
-                if self._nft_loaded(ns) else active
-        snaps: list = []
-        steps: list[dict] = []
-        for a in active:
+        active = self._active(cfg, ctx.prev, target, ctx)
+        p = PendingApply(target, time.time(), None, [], ctx.prev.model_dump() if ctx.prev else None,
+                         cfg.model_dump(), user, message)
+        name = "marker"
+        try:
+            for a in active:
+                name = a.name
+                p.snapshots.append((a, a.snapshot(target, ns, ctx)))
+            name = "marker"
+            self._write_marker(p)
+        except Exception as e:
+            err = f"{name}: cannot save the current state, so nothing was changed: {e}"
+            self.store.audit(user, "apply", err, ok=False)
+            return {"ok": False, "error": err, "failed_engine": name, "steps": [], "restored": [], "validation": v}
+        for i, a in enumerate(active):
             t0 = time.time()
             try:
-                snaps.append((a, a.snapshot(target, ns, ctx)))
                 res = a.apply(cfg, target, ns, ctx)
             except Exception as e:
                 res = {"ok": False, "error": f"internal error: {e}", "commands": []}
-            steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
+            p.steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
             if not res.get("ok"):
-                restored = self._restore_all(snaps, target, ns, ctx)
+                restored = self._restore_all(p.snapshots[:i + 1], target, ns, ctx)
+                self._after_restore(target, restored, f"{a.name} failed during an apply", ctx.prev)
                 self.store.audit(user, "apply", f"{a.name} failed: {res.get('error')}", ok=False)
                 return {"ok": False, "error": f"{a.name}: {res.get('error')}", "failed_engine": a.name,
-                        "steps": steps, "restored": restored, "validation": v,
+                        "steps": p.steps, "restored": restored, "validation": v,
                         "duration_ms": int((time.time() - t_start) * 1000)}
-        timeout = cfg.settings.confirm_timeout_sec if confirm_timeout is None else confirm_timeout
-        self.pending = PendingApply(target, time.time(), time.time() + timeout if timeout else None, snaps,
-                                    ctx.prev.model_dump() if ctx.prev else None, cfg.model_dump(), user,
-                                    message, steps)
-        self.store.audit(user, "apply", f"target={target} engines={[a.name for a in active]} timeout={timeout}")
-        dur = int((time.time() - t_start) * 1000)
+        p.started = time.time()
+        self.pending = p
         if timeout:
-            self._write_marker(self.pending)
-            t = threading.Timer(timeout, self._auto_rollback, args=(self.pending,))
-            t.daemon = True
-            self.pending.timer = t
-            t.start()
-            return {"ok": True, "state": "pending_confirm", "deadline": self.pending.deadline,
-                    "warnings": v["warnings"], "steps": steps, "duration_ms": dur}
-        return self.confirm(user, record_revision=record_revision) | {"warnings": v["warnings"], "steps": steps,
-                                                                       "duration_ms": dur}
+            self._arm(p, timeout)
+        self.store.audit(user, "apply", f"target={target} engines={[a.name for a in active]} timeout={timeout}")
+        out = {"warnings": v["warnings"], "steps": p.steps, "duration_ms": int((time.time() - t_start) * 1000)}
+        if timeout:
+            return {"ok": True, "state": "pending_confirm", "id": p.id, "deadline": p.deadline, **out}
+        r = self.confirm(user, record_revision=record_revision)
+        if not r["ok"]:  # could not be saved as the running configuration: do not leave it half committed
+            self.rollback(user, "the configuration could not be saved")
+        return r | out
 
-    def _nft_loaded(self, ns) -> bool:
-        return runner.run(["nft", "list", "table", "inet", "fac"], ns=ns, record=False).ok
+    def _arm(self, p: "PendingApply", seconds: float) -> None:
+        if p.timer:
+            p.timer.cancel()
+        p.deadline, p.expires = time.time() + seconds, time.monotonic() + seconds
+        p.timer = threading.Timer(seconds, self._auto_rollback, args=(p,))
+        p.timer.daemon = True
+        p.timer.start()
 
     # ---------------------------------------------------------------- crash safety
-    # A pending (unconfirmed) apply lives in memory. If FAC stops before Confirm
-    # (crash, systemctl restart, reboot) the timer is gone; a marker file lets
-    # the next start roll back to the last *confirmed* configuration.
-    def _marker(self):
-        return self.store.dir / "pending-apply.json"
+    # Written before the first change and removed only when the apply was confirmed or the
+    # previous state is back. If FAC stops in between (crash, restart, reboot, full disk),
+    # the next start finds the marker and restores the last *confirmed* configuration.
+    def _marker(self, target: str) -> Path:
+        return self.store.dir / ("pending-apply.json" if target == "host" else f"pending-apply-{target}.json")
 
     def _write_marker(self, p: "PendingApply") -> None:
-        import json
-        try:
-            self._marker().write_text(json.dumps({"target": p.target, "started": p.started, "deadline": p.deadline,
-                                                  "user": p.user, "message": p.message}))
-        except OSError:
-            pass
+        nft = next((snap for a, snap in p.snapshots if isinstance(a, NftApplier)), None)
+        self.store._write(self._marker(p.target), {"id": p.id, "target": p.target, "started": p.started,
+                                                   "user": p.user, "message": p.message, "nft": nft})
 
-    def _clear_marker(self) -> None:
-        self._marker().unlink(missing_ok=True)
+    def _settled(self, target: str) -> None:
+        self._marker(target).unlink(missing_ok=True)
+        self.alerts.pop(target, None)
+
+    def _after_restore(self, target: str, results: list[dict], reason: str, prev: FacConfig | None) -> bool:
+        """The previous state is back -> forget the marker. Otherwise keep it, raise a lasting
+        alert and, if the firewall table itself was not restored, fall back to the lockdown."""
+        bad = [r for r in results if not r.get("ok")]
+        if not bad:
+            if target not in self.alerts:  # an older failure is still unresolved: its marker stays
+                self._marker(target).unlink(missing_ok=True)
+            return True
+        kind = "engines"
+        if any(r["engine"] == "nftables" for r in bad):
+            kind = "lockdown" if self.lockdown(target, prev)["ok"] else "unprotected"
+        self._alert(target, kind, reason, bad)
+        return False
+
+    def _alert(self, target: str, kind: str, reason: str, failed: list[dict]) -> None:
+        """kind: engines (firewall ok, others not) | lockdown | unprotected (not even the lockdown loaded)"""
+        self.alerts[target] = {"target": target, "kind": kind, "reason": reason, "time": time.time(),
+                               "failed": [{"engine": r["engine"], "error": r.get("error")} for r in failed]}
+        log.error("FAC %s on %s: %s %s", kind, target, reason, self.alerts[target]["failed"])
+
+    def lockdown(self, target: str, cfg: FacConfig | None = None) -> dict:
+        """Last resort when the confirmed ruleset cannot be loaded."""
+        scripts = []
+        try:
+            if cfg is not None:
+                scripts.append(compile_lockdown(cfg))
+            elif target == "host":
+                scripts.append((self.store.dir / "fallback.nft").read_text())
+        except (OSError, CompileError):
+            pass
+        for script in [*scripts, compile_lockdown(None)]:
+            r = runner.run(["nft", "-f", "-"], ns=target_ns(target), input=script)
+            if r.ok:
+                break
+        self.store.audit("system", "lockdown", f"target={target} {r.stderr.strip()}", ok=r.ok)
+        return {"ok": r.ok, "error": None if r.ok else r.stderr.strip()}
+
+    def save_fallback(self, cfg: FacConfig) -> None:
+        """Keep ``fallback.nft`` (loaded by fac-lockdown.service before the network comes up) in step
+        with the confirmed host configuration. A bad file never replaces a good one."""
+        try:
+            script = compile_lockdown(cfg)
+            r = runner.run(["nft", "-c", "-f", "-"], input=script, record=False)
+            if not r.ok:
+                raise RuntimeError(r.stderr.strip())
+            self.store.write_text(self.store.dir / "fallback.nft", script)
+        except Exception as e:
+            log.error("fallback.nft was not updated: %s", e)
 
     def recover(self) -> dict | None:
         """At server start: an apply that was never confirmed is rolled back by
         re-applying the last confirmed (running) configuration of its target."""
-        import json
-        m = self._marker()
-        if not m.exists():
-            return None
-        try:
-            info = json.loads(m.read_text())
-        except (OSError, ValueError):
-            info = {}
-        self._clear_marker()
-        target = info.get("target", "host")
+        out = None
+        for m in (self._marker("lab"), self._marker("host")):
+            if m.exists():
+                try:
+                    info = json.loads(m.read_text())
+                except (OSError, ValueError):
+                    info = {}
+                # releases before 0.4.0-local.3 kept the marker of both targets in one file
+                out = self._recover_one(m, info if isinstance(info, dict) else {}) or out
+        return out
+
+    def _recover_one(self, marker: Path, info: dict) -> dict | None:
+        target = info.get("target") or ("lab" if marker == self._marker("lab") else "host")
         if target not in ("host", "lab"):
             return None
         with self.lock:
             if self.pending:
                 return None
             if target == "lab" and not runner.run(["nft", "list", "tables"], ns=target_ns("lab"), record=False).ok:
+                marker.unlink(missing_ok=True)
                 self.store.audit("system", "recover", "unconfirmed lab apply; lab is gone - nothing to do")
                 return {"ok": True, "target": target, "action": "none"}
-            cfg = self.store.running(target)
-            if cfg is None:
-                r = self.disable("system", target)
-                self.store.audit("system", "recover", f"unconfirmed first apply on {target}: FAC table removed",
-                                 ok=r["ok"])
-                self.last_event = {"type": "rolled_back", "reason": "unconfirmed apply before restart",
-                                   "ok": r["ok"], "time": time.time(), "results": []}
-                return {"ok": r["ok"], "target": target, "action": "disable"}
-            # the live system holds the unconfirmed config: every engine is re-applied
-            r = self._apply_cfg(cfg, "system", "recover: rollback of an unconfirmed apply", target, 0,
-                                record_revision=False, force_all=True)
-            self.store.audit("system", "recover", f"unconfirmed apply on {target} rolled back to running config",
-                             ok=r.get("ok", False))
+            r = self.restore_confirmed("system", target, "unconfirmed apply before restart", info.get("nft"))
+            if r["ok"]:
+                marker.unlink(missing_ok=True)
             self.last_event = {"type": "rolled_back", "reason": "unconfirmed apply before restart",
-                               "ok": r.get("ok", False), "time": time.time(), "results": r.get("steps", [])}
-            return {**r, "target": target, "action": "reapply-running"}
+                               "ok": r["ok"], "time": time.time(), "results": r.get("steps", [])}
+            return r
 
     def ensure_running(self, target: str = "host") -> dict | None:
         """Boot persistence (FAC_RESTORE_ON_START=1): make the live system match
         the confirmed running config after a reboot or engine crash. Engines
         that are still live are left alone (no restarts on a plain FAC restart);
-        the nftables table is only reloaded when it is missing or something
-        else had to be re-applied (block sets are re-filled by the ips applier)."""
-        cfg = self.store.running(target)
-        if cfg is None:
+        the nftables table is only reloaded when it is missing, holds the boot
+        lockdown, or something else had to be re-applied (block sets are
+        re-filled by the ips applier)."""
+        if not self.store._running_path(target).exists():
             return None
         with self.lock:
             if self.pending:
                 return None
-            ns = target_ns(target)
-            ctx = self._ctx("system", target)
-            drift = [a.name for a in self.appliers if not isinstance(a, NftApplier) and a.drifted(cfg, target, ns, ctx)]
-            if self._nft_loaded(ns) and not drift:
-                return {"ok": True, "target": target, "action": "none"}
-            r = self._apply_cfg(cfg, "system", "restore running config at start", target, 0,
-                                record_revision=False, only_drifted=True)
-            self.store.audit("system", "boot-restore", f"target={target} drifted={drift}", ok=r.get("ok", False))
-            return {**r, "target": target, "action": "reapply", "drifted": drift}
+            return self.restore_confirmed("system", target, "restore at start", only_drifted=True)
+
+    def restore_confirmed(self, user: str, target: str, reason: str, nft_text: str | None = None,
+                          only_drifted: bool = False) -> dict:
+        """Load the last confirmed configuration. Unlike an apply, a failing engine does not
+        undo the others: the firewall and the addresses stay whatever DNS/IPS/VPN/QoS do.
+        ``nft_text``: the table saved before the interrupted apply, used if the config does not load."""
+        with self.lock:
+            if self.pending:
+                return {"ok": False, "error": "another apply is waiting for confirmation"}
+            try:
+                cfg = self.store.running(target)
+            except (OSError, ValueError) as e:
+                ld = self.lockdown(target)
+                failed = [{"engine": "nftables", "ok": False, "error": f"the confirmed configuration is unreadable: {e}"[:400]}]
+                self._alert(target, "lockdown" if ld["ok"] else "unprotected", reason, failed)
+                return {"ok": False, "target": target, "action": "lockdown", "steps": failed}
+            if cfg is None:  # nothing was ever confirmed: the state before the first apply is "no FAC table"
+                r = runner.run(["nft", "delete", "table", "inet", "fac"], ns=target_ns(target))
+                ok = r.ok or system.ruleset_absent(r.stderr)
+                steps = [{"engine": "nftables", "ok": ok, "error": None if ok else r.stderr.strip()}]
+                self.store.audit(user, "recover", f"unconfirmed first apply on {target}: FAC table removed", ok=ok)
+                if ok:
+                    self._settled(target)
+                else:
+                    self._alert(target, "unprotected", reason, steps)
+                return {"ok": ok, "target": target, "action": "disable", "steps": steps}
+            return self._restore_engines(cfg, user, target, reason, nft_text, only_drifted)
+
+    def _restore_engines(self, cfg: FacConfig, user: str, target: str, reason: str, nft_text: str | None,
+                         only_drifted: bool) -> dict:
+        ns = target_ns(target)
+        ctx = self._ctx(user, target)
+        active, drift = list(self.appliers), []
+        if only_drifted:
+            for a in self.appliers:
+                try:
+                    if not isinstance(a, NftApplier) and a.drifted(cfg, target, ns, ctx):
+                        drift.append(a.name)
+                except Exception:  # a broken probe must not keep the others from being restored
+                    drift.append(a.name)
+            if system.table_state(ns)["state"] == "loaded":
+                if not drift:
+                    return {"ok": True, "target": target, "action": "none"}
+                active = [a for a in active if a.always or a.name in drift]
+        v = self.validate(cfg, target)
+        bad = {e["name"]: "; ".join(e["errors"]) for e in v["engines"] if not e["ok"]}
+        if not v["engines"]:  # did not even compile, or nft is missing
+            bad["nftables"] = "; ".join(v["errors"])
+        steps: list[dict] = []
+        for a in active:
+            t0 = time.time()
+            try:
+                res = {"ok": False, "error": bad[a.name], "commands": []} if a.name in bad \
+                    else a.apply(cfg, target, ns, ctx)
+            except Exception as e:
+                res = {"ok": False, "error": f"internal error: {e}", "commands": []}
+            if isinstance(a, NftApplier) and not res["ok"]:
+                if nft_text and a.restore(nft_text, target, ns, ctx)["ok"]:
+                    res = {"ok": True, "error": None, "commands": ["nft -f -"],
+                           "warnings": [f"loaded the saved ruleset instead: {res['error']}"]}
+                else:
+                    res["lockdown"] = self.lockdown(target, cfg)["ok"]
+            steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
+        failed = [s for s in steps if not s["ok"]]
+        fw = next((s for s in failed if s["engine"] == "nftables"), None)
+        if failed:
+            self._alert(target, "engines" if fw is None else "lockdown" if fw["lockdown"] else "unprotected",
+                        reason, failed)
+        else:
+            self._settled(target)
+        self.store.audit(user, "restore-confirmed", f"target={target} {reason}; drifted={drift} "
+                         f"failed={[s['engine'] for s in failed]}", ok=not failed)
+        return {"ok": not failed, "target": target, "action": "reapply", "drifted": drift, "steps": steps,
+                "error": "; ".join(f"{s['engine']}: {s['error']}" for s in failed) or None}
 
     def _restore_all(self, snaps, target, ns, ctx) -> list[dict]:
         out = []
@@ -385,68 +551,77 @@ class ApplyManager:
             out.append({"engine": a.name, **r})
         return out
 
-    def confirm(self, user: str = "admin", record_revision: bool = True) -> dict:
+    def _pending(self, apply_id: str | None) -> PendingApply | dict:
+        p = self.pending
+        if not p:
+            return {"ok": False, "error": "nothing is waiting for confirmation"}
+        if apply_id is not None and apply_id != p.id:
+            return {"ok": False, "error": "another apply is pending now; reload the page and check it first"}
+        return p
+
+    def confirm(self, user: str = "admin", record_revision: bool = True, apply_id: str | None = None) -> dict:
         with self.lock:
-            p = self.pending
-            if not p:
-                return {"ok": False, "error": "nothing to confirm"}
+            p = self._pending(apply_id)
+            if isinstance(p, dict):
+                return p
+            cfg = FacConfig.model_validate(p.config)
+            try:  # still armed: if this fails, the automatic rollback runs as announced
+                self.store.set_running(cfg, p.target)
+            except OSError as e:
+                return {"ok": False, "error": f"cannot save the running configuration: {e}"}
             if p.timer:
                 p.timer.cancel()
-            cfg = FacConfig.model_validate(p.config)
-            self.store.set_running(cfg, p.target)
-            rev = self.store.add_revision(cfg, p.message or "apply", user, p.target) if record_revision else None
             p.outcome = "confirmed"
             self.pending = None
-            self._clear_marker()
+            self._settled(p.target)
+            if p.target == "host":
+                self.save_fallback(cfg)
+            try:
+                rev = self.store.add_revision(cfg, p.message or "apply", user, p.target) if record_revision else None
+            except OSError as e:  # the firewall state is committed; only its history entry is missing
+                log.error("revision was not saved: %s", e)
+                rev = None
             self.store.audit(user, "confirm", f"revision {rev}")
             self.last_event = {"type": "confirmed", "rev": rev, "time": time.time()}
             return {"ok": True, "state": "committed", "revision": rev}
 
-    def extend(self, seconds: int = 60, user: str = "admin") -> dict:
+    def extend(self, seconds: int = 60, user: str = "admin", apply_id: str | None = None) -> dict:
         """Give the operator more time before auto-rollback."""
         with self.lock:
-            p = self.pending
-            if not p or not p.deadline:
+            p = self._pending(apply_id)
+            if isinstance(p, dict):
+                return p
+            if not p.deadline:
                 return {"ok": False, "error": "nothing pending"}
-            if p.timer:
-                p.timer.cancel()
-            p.deadline = max(p.deadline, time.time()) + max(10, min(seconds, 600))
-            t = threading.Timer(p.deadline - time.time(), self._auto_rollback, args=(p,))
-            t.daemon = True
-            p.timer = t
-            t.start()
+            self._arm(p, max(p.expires - time.monotonic(), 0) + max(10, min(seconds, 600)))
             self.store.audit(user, "extend", f"+{seconds}s")
             return {"ok": True, "deadline": p.deadline}
 
-    def rollback(self, user: str = "admin", reason: str = "manual") -> dict:
+    def rollback(self, user: str = "admin", reason: str = "manual", apply_id: str | None = None) -> dict:
         with self.lock:
-            p = self.pending
-            if not p:
-                return {"ok": False, "error": "no pending apply; use revision restore instead"}
+            p = self._pending(apply_id)
+            if isinstance(p, dict):
+                return p
             if p.timer:
                 p.timer.cancel()
             ns = target_ns(p.target)
             prev = FacConfig.model_validate(p.previous_running) if p.previous_running else None
             ctx = ApplyContext(self.store, self.store.dir, user, prev)
             results = self._restore_all(p.snapshots, p.target, ns, ctx)
-            ok = all(r.get("ok") for r in results)
+            ok = self._after_restore(p.target, results, f"rollback ({reason}) failed", prev)
             p.outcome = "rolled_back" if ok else "rollback_failed"
             self.pending = None
-            self._clear_marker()
             self.store.audit(user, "rollback", f"{reason}: {results}", ok=ok)
             self.last_event = {"type": "rolled_back", "reason": reason, "ok": ok, "time": time.time(),
                                "results": results}
             err = "; ".join(f"{r['engine']}: {r.get('error')}" for r in results if not r.get("ok"))
-            return {"ok": ok, "state": "rolled_back", "results": results, "error": err or None}
+            return {"ok": ok, "state": p.outcome, "results": results, "error": err or None}
 
-    def _auto_rollback(self, pending: "PendingApply | None" = None) -> None:
+    def _auto_rollback(self, pending: PendingApply) -> None:
         with self.lock:
-            p = self.pending
             # the timer may have fired while confirm()/extend() held the lock:
             # only roll back the apply it was armed for, and only once its deadline passed
-            if p is None or (pending is not None and p is not pending):
-                return
-            if p.deadline and time.time() < p.deadline - 0.05:
+            if self.pending is not pending or time.monotonic() < pending.expires - 0.05:
                 return
             self.rollback(user="system", reason="confirm timeout expired")
 
@@ -456,10 +631,13 @@ class ApplyManager:
         return {
             "now": now,
             "target": target,
-            "pending": None if not p else {"target": p.target, "started": p.started, "deadline": p.deadline,
+            "alerts": list(self.alerts.values()),
+            "live": system.table_state(target_ns(target)) | {"expected": self.store._running_path(target).exists()},
+            "pending": None if not p else {"id": p.id, "target": p.target, "started": p.started, "deadline": p.deadline,
                                            "remaining": max(0, p.deadline - now) if p.deadline else None,
                                            "user": p.user, "message": p.message, "steps": p.steps},
             "dirty": self.store.dirty(target),
+            "draft": self.store.draft.exists(),  # a practice lab is open (its configuration is in the Lab)
             "last_event": self.last_event,
             "engines": [{"name": a.name, "order": a.order, "sections": list(a.sections)} for a in self.appliers],
         }

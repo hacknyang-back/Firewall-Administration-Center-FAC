@@ -22,14 +22,21 @@ class NetworkApplier(Applier):
     def validate(self, cfg, target, ns):
         st = network.read_state(ns)
         caps = network.kernel_caps() if any(i.vlan_parent for i in cfg.interfaces) else None
+        if st["error"]:
+            return {"errors": [f"cannot read the interface state: {st['error']}"], "warnings": []}
         return network.validate_against(cfg, st, caps, network.mgmt_ips() if target == "host" else None,
                                         cfg.settings.confirm_timeout_sec)
 
     def snapshot(self, target, ns, ctx):
-        return network.read_state(ns)
+        st = network.read_state(ns)
+        if st["error"]:
+            raise RuntimeError(st["error"])
+        return st
 
     def apply(self, cfg, target, ns, ctx):
         st = network.read_state(ns)
+        if st["error"]:
+            return {"ok": False, "error": st["error"], "commands": []}
         ops = network.diff(cfg, st)
         names = {i.name for i in cfg.interfaces}
         if ctx.prev is not None:

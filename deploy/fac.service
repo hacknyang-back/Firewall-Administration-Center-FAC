@@ -1,7 +1,7 @@
 [Unit]
 Description=HackNyang FAC - Firewall Administration Center
 Documentation=file:///opt/fac/README.md
-After=network-online.target nftables.service
+After=network-online.target nftables.service fac-lockdown.service
 Wants=network-online.target
 
 [Service]

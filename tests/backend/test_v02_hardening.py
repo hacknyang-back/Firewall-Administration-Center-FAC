@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import login
 from fastapi.routing import APIRoute
 from pydantic import ValidationError
 
@@ -201,13 +202,13 @@ def test_stale_or_early_timer_does_not_roll_back(tmp_path):
     am = applymod.ApplyManager(Store(tmp_path), appliers=[])
     calls = []
     am.rollback = lambda **k: calls.append(k)  # type: ignore[method-assign]
-    p = applymod.PendingApply("lab", time.time(), time.time() + 60, [], None, {}, "t", "")
+    p = applymod.PendingApply("lab", time.time(), time.time() + 60, [], None, {}, "t", "", expires=time.monotonic() + 60)
     am.pending = p
     am._auto_rollback(p)  # deadline not reached (timer raced with extend)
     other = applymod.PendingApply("lab", time.time(), time.time() - 1, [], None, {}, "t", "")
     am._auto_rollback(other)  # timer of an older apply
     assert calls == []
-    p.deadline = time.time() - 0.1
+    p.expires = time.monotonic() - 0.1
     am._auto_rollback(p)
     assert len(calls) == 1
 
@@ -364,7 +365,7 @@ def test_wireguard_server_key_validated_and_never_returned(data_dir):
 def test_mutating_routes_need_csrf_header(data_dir):
     from fastapi.testclient import TestClient
     c = TestClient(create_app(data_dir))
-    assert c.post("/api/login", json={"username": "admin", "password": "hacknyang"}).status_code == 200
+    assert login(c).status_code == 200
     for path, body in (("/api/config/discard", None), ("/api/dns/test", {"domain": "x.example"}),
                        ("/api/vpn/peers", {"name": "p"}), ("/api/lab/destroy", {})):
         r = c.post(path, json=body)
@@ -395,6 +396,6 @@ def test_history_newest_started_first_and_api_not_cached(data_dir):
             runner._HISTORY.remove(long)
     c = TestClient(create_app(data_dir))
     assert c.get("/api/session").headers["cache-control"] == "no-store"
-    assert c.post("/api/login", json={"username": "admin", "password": "hacknyang"}).status_code == 200
+    assert login(c).status_code == 200
     r = c.get("/api/lab")
     assert r.headers["cache-control"] == "no-store" and "core_servers" in r.json()

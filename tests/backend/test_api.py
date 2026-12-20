@@ -1,3 +1,4 @@
+import conftest
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,8 +14,7 @@ def client(data_dir, monkeypatch):
 
 
 def login(c):
-    r = c.post("/api/login", json={"username": "admin", "password": "hacknyang"})
-    assert r.status_code == 200
+    assert conftest.login(c).status_code == 200
 
 
 def test_auth_required(client):

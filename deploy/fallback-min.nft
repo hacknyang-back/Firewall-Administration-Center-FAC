@@ -1,0 +1,22 @@
+# HackNyang FAC lockdown: the confirmed ruleset is not loaded. Generated - do not edit by hand.
+# Console recovery: nft delete table inet fac   (this host then routes WITHOUT any FAC filter)
+table inet fac
+delete table inet fac
+table inet fac {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		iifname "lo" accept
+		meta l4proto ipv6-icmp accept
+		udp sport 67 udp dport 68 accept
+		udp sport 547 udp dport 546 accept
+		counter drop comment "fac:sys:lockdown"
+	}
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		counter drop comment "fac:sys:lockdown"
+	}
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+}

@@ -1,0 +1,21 @@
+# /etc/systemd/system/fac-lockdown.service - installed by HackNyang FAC install.sh
+# Loads the lockdown ruleset before the network comes up. fac.service replaces it with the confirmed
+# ruleset; if that fails or FAC does not start, nothing is forwarded and only trusted management
+# interfaces (or the console) reach this machine. Needs neither Python nor the FAC configuration.
+[Unit]
+Description=HackNyang FAC boot lockdown ruleset
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service nftables.service
+Before=network-pre.target fac.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+# only after a host configuration was confirmed at least once
+ConditionPathExists=/var/lib/fac/running.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/sbin/nft -f /var/lib/fac/fallback.nft || /usr/sbin/nft -f /opt/fac/deploy/fallback-min.nft'
+
+[Install]
+WantedBy=sysinit.target

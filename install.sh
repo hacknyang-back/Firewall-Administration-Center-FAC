@@ -52,7 +52,7 @@ MOD_CORE=/etc/modules-load.d/fac.conf
 MOD_NET=/etc/modules-load.d/fac-net.conf
 MOD_IPS=/etc/modules-load.d/fac-ips.conf
 RT_PROTOS=/etc/iproute2/rt_protos.d/fac.conf
-UNITS="fac.service fac-dnsmasq.service fac-suricata.service"
+UNITS="fac.service fac-lockdown.service fac-dnsmasq.service fac-suricata.service"
 
 # ---------------------------------------------------------------------------- uninstall
 if [ $UNINSTALL = 1 ]; then
@@ -172,7 +172,6 @@ if [ ! -f "$ETC/tls/fac.crt" ]; then
 fi
 chmod 600 "$ETC/tls/fac.key"
 if [ ! -f "$ETC/fac.env" ]; then
-  if [ -f "$DATA/users.json" ]; then PW=""; else PW="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)"; fi
   umask 077
   cat > "$ETC/fac.env" <<ENV
 FAC_DATA_DIR=$DATA
@@ -180,12 +179,18 @@ FAC_PORT=8443
 FAC_TLS_CERT=$ETC/tls/fac.crt
 FAC_TLS_KEY=$ETC/tls/fac.key
 ENV
-  if [ -n "$PW" ]; then
-    echo "FAC_ADMIN_PASSWORD=$PW" >> "$ETC/fac.env"
-    echo "$PW" > "$ETC/initial-admin-password"
-  fi
   umask 022
 fi
+# The first password creates the account here and is stored nowhere else: in fac.env every process FAC starts
+# would inherit it, and it would come back if users.json were ever deleted.
+if [ ! -f "$DATA/users.json" ]; then
+  PW="$(sed -n 's/^FAC_ADMIN_PASSWORD=//p' "$ETC/fac.env" | tail -1)"
+  [ -n "$PW" ] || PW="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)"
+  (umask 077; echo "$PW" > "$ETC/initial-admin-password")
+  FAC_ADMIN_PASSWORD="$PW" PYTHONPATH="$PREFIX/backend" "$PREFIX/.venv/bin/python" -c \
+    'import sys, pathlib; from fac.auth import Auth; Auth(pathlib.Path(sys.argv[1]))' "$DATA"
+fi
+sed -i '/^FAC_ADMIN_PASSWORD=/d' "$ETC/fac.env"
 # settings added in v0.2.0 (appended once on upgrade)
 # (systemd EnvironmentFile has no inline comments: the comment goes on its own line)
 sed -i 's/^\(FAC_RESTORE_ON_START=1\) *#.*/\1/' "$ETC/fac.env"   # fix files written by an early v0.2 build
@@ -218,8 +223,11 @@ if [ $HAVE_SYSTEMD = 1 ]; then
   # fac-suricata.service is written by FAC itself on the first IDS/IPS apply (its argv depends on the config)
   install -m 0644 "$PREFIX/deploy/fac.service" /etc/systemd/system/fac.service
   sed -i "s#/opt/fac#$PREFIX#g" /etc/systemd/system/fac.service
+  install -m 0644 "$PREFIX/deploy/fac-lockdown.service" /etc/systemd/system/fac-lockdown.service
+  sed -i -e "s#/opt/fac#$PREFIX#g" -e "s#/var/lib/fac#$DATA#g" /etc/systemd/system/fac-lockdown.service
   systemctl daemon-reload
   if [ $SERVICE = 1 ]; then
+    systemctl enable fac-lockdown.service   # acts at the next boot; starting it now would cut live traffic
     say "Enabling and (re)starting fac.service"
     systemctl enable fac.service
     systemctl restart fac.service

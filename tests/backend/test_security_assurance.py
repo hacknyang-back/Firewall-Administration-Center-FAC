@@ -8,14 +8,18 @@ import json
 import os
 import re
 import stat
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from conftest import ROOT, login
 from fastapi.testclient import TestClient
 
 import fac.app as appmod
 import fac.auth as authmod
 from fac.app import create_app
 from fac.engine import runner
+from fac.models import FacConfig
 
 H = {"X-FAC-Request": "1"}
 PUBLIC = {("post", "/api/login"), ("post", "/api/logout"), ("get", "/api/session")}
@@ -25,10 +29,6 @@ PUBLIC = {("post", "/api/login"), ("post", "/api/logout"), ("get", "/api/session
 def client(data_dir, monkeypatch):
     monkeypatch.setattr("fac.app.AUTH_DISABLED", False)
     return TestClient(create_app(data_dir))
-
-
-def login(c, pw="hacknyang"):
-    return c.post("/api/login", json={"username": "admin", "password": pw})
 
 
 def operations(c):
@@ -88,10 +88,10 @@ def test_throttle_window_expires(tmp_path, monkeypatch):
     now = [1000.0]
     monkeypatch.setattr(authmod.time, "time", lambda: now[0])
     for _ in range(authmod.LOGIN_MAX_FAILS):
-        a.note_fail("10.0.0.1")
-    assert a.throttled("10.0.0.1") > 0 and a.throttled("10.0.0.2") == 0
+        assert a.attempt("10.0.0.1") == 0
+    assert a.attempt("10.0.0.1") > 0 and a.attempt("10.0.0.2") == 0
     now[0] += authmod.LOGIN_WINDOW_SEC + 1
-    assert a.throttled("10.0.0.1") == 0
+    assert a.attempt("10.0.0.1") == 0
 
 
 def test_successful_login_clears_failures(client):
@@ -99,6 +99,96 @@ def test_successful_login_clears_failures(client):
         login(client, "wrong-password")
     assert login(client).status_code == 200
     assert login(client, "wrong-password").status_code == 401  # counter restarted, not 429
+
+
+def test_parallel_guesses_cannot_pass_the_limit(tmp_path):
+    a = authmod.Auth(tmp_path)
+    with ThreadPoolExecutor(30) as ex:
+        waits = list(ex.map(lambda _: a.attempt("10.0.0.1"), range(60)))
+    assert waits.count(0) == authmod.LOGIN_MAX_FAILS
+
+
+def test_cookie_is_neither_set_nor_accepted(client):
+    """Cookies reach every port of a host: another web server there would get the session."""
+    r = login(client)
+    assert "fac_session=\"\"" in r.headers["set-cookie"]  # only clears what older releases left
+    other = TestClient(client.app, headers=H, cookies={"fac_session": r.json()["token"]})
+    opened = [(m, p) for m, p, url in operations(client)
+              if other.request(m.upper(), url, json={}).status_code != 401 and (m, p) not in PUBLIC]
+    assert opened == [] and other.get("/api/session").json()["authenticated"] is False
+
+
+def test_password_change_needs_the_current_one_and_ends_other_sessions(client):
+    login(client)
+    other = TestClient(client.app, headers=H)
+    login(other)
+    new = {"current": "hacknyang", "password": "another-password"}
+    assert client.post("/api/password", headers=H, json=new | {"current": "wrong"}).status_code == 403
+    assert other.get("/api/me").status_code == 200
+    assert client.post("/api/password", headers=H, json=new).status_code == 200
+    assert client.get("/api/me").status_code == 200 and other.get("/api/me").status_code == 401
+    assert login(TestClient(client.app)).status_code == 401
+    f = client.app.state.auth.path
+    assert stat.S_IMODE(f.stat().st_mode) == 0o600 and not f.with_suffix(".tmp").exists()
+
+
+def test_session_has_an_absolute_end(tmp_path, monkeypatch):
+    a = authmod.Auth(tmp_path)
+    now = [1000.0]
+    monkeypatch.setattr(authmod.time, "time", lambda: now[0])
+    tok = a.login("admin", "hacknyang")
+    while now[0] < 1000 + authmod.SESSION_MAX:  # an open page polls for ever
+        assert a.check(tok) == "admin"
+        now[0] += 3600
+    now[0] += 1
+    assert a.check(tok) is None
+
+
+def test_development_mode_keeps_csrf_and_refuses_foreign_names(client):
+    client.app.state.auth_disabled = True
+    assert client.post("/api/lab/destroy").status_code == 403  # any web page could send this
+    for host, ok in (("127.0.0.1:8080", True), ("localhost:8080", True), ("[::1]:8080", True), ("192.168.0.7", True),
+                     ("evil.example", False), ("evil.example:8080", False), ("", True)):
+        assert (client.get("/api/config", headers={"Host": host}).status_code == 200) is ok, host
+
+
+def test_service_preview_never_shows_a_private_key(client):
+    login(client)
+    c = client.app.state.store.candidate().model_dump()
+    c["wireguard"].update(enabled=True, private_key="aB3" + "x" * 39 + "A=")
+    client.app.state.store.save_candidate(FacConfig.model_validate(c))
+    assert c["wireguard"]["private_key"] not in client.get("/api/compile/services").text
+
+
+@pytest.mark.parametrize("opt", ["filemd5:/etc/shadow", "filesha1: x", "filesha256:list"])
+def test_custom_rules_cannot_name_files(opt):
+    with pytest.raises(ValueError, match="forbidden"):
+        FacConfig.model_validate({"ips": {"custom_rules": [f'alert http any any -> any any (msg:"x"; {opt}; sid:1000001;)']}})
+
+
+def test_names_do_not_accept_a_trailing_newline():
+    with pytest.raises(ValueError):
+        FacConfig.model_validate({"zones": [{"name": "LAN\n", "role": "lan", "interfaces": []}]})
+
+
+def _run_prod(tmp_path, **env):
+    """The uvicorn command line run.sh --prod would start."""
+    py = tmp_path / "python3"
+    py.write_text('#!/bin/sh\necho "$@"\n')
+    py.chmod(0o755)
+    (tmp_path / "run.sh").write_text((ROOT / "run.sh").read_text())  # no .venv next to it: uses python3 from PATH
+    base = {"PATH": f"{tmp_path}:/usr/bin:/bin", "FAC_DATA_DIR": str(tmp_path)}
+    return subprocess.run(["bash", str(tmp_path / "run.sh"), "--prod"], env=base | env, capture_output=True, text=True)
+
+
+def test_unusable_tls_files_never_mean_clear_text_on_the_network(tmp_path):
+    crt, key = tmp_path / "c.pem", tmp_path / "k.pem"
+    r = _run_prod(tmp_path, FAC_TLS_CERT=str(crt), FAC_TLS_KEY=str(key))
+    assert "--host 127.0.0.1" in r.stdout and "--ssl" not in r.stdout and "ERROR" in r.stderr
+    crt.touch(), key.touch()
+    r = _run_prod(tmp_path, FAC_TLS_CERT=str(crt), FAC_TLS_KEY=str(key))
+    assert "--host 0.0.0.0" in r.stdout and f"--ssl-keyfile {key}" in r.stdout
+    assert "--no-proxy-headers" in r.stdout  # the client address is never taken from a header
 
 
 def test_no_default_admin_password(tmp_path, monkeypatch):

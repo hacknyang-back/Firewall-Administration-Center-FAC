@@ -2,17 +2,18 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
 from .auth import Auth
-from .deps import current_user
+from .deps import SESSION_HEADER, current_user
 from .compiler import services as svc
 from .compiler.nft import CompileError, compile_config
 from .engine import capture as cap
@@ -20,7 +21,7 @@ from .engine import ids, lab, network, runner, system
 from .engine.apply import ApplyManager, target_ns
 from .engine.simulator import Packet, simulate
 from .models import FacConfig
-from .store import Store
+from .store import DRAFT, Store
 
 DATA_DIR = Path(os.environ.get("FAC_DATA_DIR", "/var/lib/fac"))
 FRONTEND = Path(os.environ.get("FAC_FRONTEND", Path(__file__).resolve().parents[2] / "frontend"))
@@ -41,6 +42,7 @@ class Login(BaseModel):
 
 
 class PwChange(BaseModel):
+    current: str = ""
     password: str
 
 
@@ -52,7 +54,11 @@ class Move(BaseModel):
 class ApplyReq(BaseModel):
     target: Target = "host"
     message: str = ""
-    confirm_timeout: Optional[int] = None
+    confirm_timeout: Optional[int] = Field(default=None, ge=0, le=3600)
+
+
+class PendingReq(BaseModel):
+    id: Optional[str] = None  # the apply this answer is about (apply/status -> pending.id)
 
 
 class TargetReq(BaseModel):
@@ -95,7 +101,7 @@ class ProbeReq(BaseModel):
     timeout: float = 2.0
 
 
-class ExtendReq(BaseModel):
+class ExtendReq(PendingReq):
     seconds: int = 60
 
 
@@ -147,11 +153,32 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     # ------------------------------------------------------------ auth
     user = current_user
 
+    # client (address, port) -> [first request, last request] of its TCP connection. The server drops idle
+    # connections after seconds, so an entry that was quiet for a minute belongs to a new connection.
+    conns: dict[tuple, list[float]] = {}
+
+    def _track_connection(client) -> None:
+        now = time.time()
+        if client in conns and now - conns[client][1] < 60:
+            conns[client][1] = now
+            return
+        if len(conns) > 500:
+            for k in [k for k, v in conns.items() if now - v[1] >= 60]:
+                del conns[k]
+        conns[client] = [now, now]
+
     @app.middleware("http")
     async def _headers(request: Request, call_next):
         """API answers are live state: browsers must never reuse them from cache.
         Every answer carries the browser security headers (CSP: scripts only from FAC itself)."""
+        if request.client:
+            _track_connection(tuple(request.client))
+        DRAFT.set(request.headers.get("x-fac-draft") == "edu")
         resp = await call_next(request)
+        if am.pending and am.pending.target == "host":
+            # established connections are accepted before any rule: make every request of the confirm
+            # window open a new one, so that "the page still works" means "new access still works"
+            resp.headers["Connection"] = "close"
         if request.url.path.startswith("/api/") and "cache-control" not in resp.headers:
             resp.headers["Cache-Control"] = "no-store"
         for k, v in SECURITY_HEADERS.items():
@@ -171,33 +198,33 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.post("/api/login")
     def login(body: Login, request: Request, response: Response):
         client = request.client.host if request.client else "?"
-        wait = auth.throttled(client)
-        if wait:
-            store.audit(body.username, "login", "throttled", ok=False)
-            raise HTTPException(429, "too many failed logins, try again later", headers={"Retry-After": str(wait)})
+        _attempt(client, body.username, "login")
         tok = auth.login(body.username, body.password)
         if not tok:
-            auth.note_fail(client)
             store.audit(body.username, "login", "failed", ok=False)
             raise HTTPException(401, "invalid credentials")
-        auth.fails.pop(client, None)
+        auth.forgive(client)
         store.audit(body.username, "login")
-        response.set_cookie("fac_session", tok, httponly=True, samesite="strict",
-                            secure=os.environ.get("FAC_TLS") == "1")
-        return {"ok": True, "user": body.username}
+        response.delete_cookie("fac_session")  # left by releases that used a cookie
+        return {"ok": True, "user": body.username, "token": tok}
+
+    def _attempt(client: str, who: str, action: str) -> None:
+        wait = auth.attempt(client)
+        if wait:
+            store.audit(who, action, "throttled", ok=False)
+            raise HTTPException(429, "too many failed attempts, try again later", headers={"Retry-After": str(wait)})
 
     @app.post("/api/logout")
-    def logout(request: Request, response: Response):
+    def logout(request: Request):
         if request.headers.get("x-fac-request") != "1":
             raise HTTPException(403, "missing X-FAC-Request header")
-        auth.logout(request.cookies.get("fac_session"))
-        response.delete_cookie("fac_session")
+        auth.logout(request.headers.get(SESSION_HEADER))
         return {"ok": True}
 
     @app.get("/api/session")
     def session(request: Request):
         """Unauthenticated probe so the GUI can decide to show the login page without a 401."""
-        u = "admin" if AUTH_DISABLED else auth.check(request.cookies.get("fac_session"))
+        u = "admin" if AUTH_DISABLED else auth.check(request.headers.get(SESSION_HEADER))
         return {"authenticated": bool(u), "user": u, "auth": not AUTH_DISABLED, "version": __version__}
 
     @app.get("/api/me")
@@ -206,8 +233,13 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
 
     @app.post("/api/password")
-    def password(body: PwChange, u: str = Depends(user)):
-        auth.set_password(u, body.password)
+    def password(body: PwChange, request: Request, u: str = Depends(user)):
+        client = request.client.host if request.client else "?"
+        _attempt(client, u, "password")
+        if not auth.change_password(u, body.current, body.password, request.headers.get(SESSION_HEADER)):
+            store.audit(u, "password", "wrong current password", ok=False)
+            raise HTTPException(403, "the current password is wrong")
+        auth.forgive(client)
         store.audit(u, "password")
         return {"ok": True}
 
@@ -236,6 +268,17 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(409, f"nothing has been applied to {target} yet, so there is no running configuration to discard to")
         store.save_candidate(r)
         store.audit(u, "config.discard")
+        return {"ok": True}
+
+    @app.get("/api/config/draft")
+    def draft_state(u: str = Depends(user)):
+        return {"active": store.draft.exists()}
+
+    @app.delete("/api/config/draft")
+    def draft_drop(u: str = Depends(user)):
+        """End of a practice lab: forget its configuration. The administrator's candidate was never touched."""
+        store.draft.unlink(missing_ok=True)
+        store.audit(u, "config.draft", "practice draft removed")
         return {"ok": True}
 
     def _mutate(u: str, action: str, fn) -> dict:
@@ -329,7 +372,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return {
             "tc": [" ".join(c) for c in svc.tc_commands(cfg)],
             "dnsmasq": svc.dnsmasq_conf(cfg),
-            "wireguard": svc.wireguard_conf(cfg),
+            "wireguard": svc.wireguard_conf(cfg, "<server private key: never shown>"),
             "suricata": svc.suricata_nfq_snippet(cfg),
             "network": [" ".join(c) for c in network.plan(cfg)],
         }
@@ -337,23 +380,32 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.post("/api/validate")
     def validate(body: ApplyReq, u: str = Depends(user)):
-        return am.validate(target=body.target)
+        return am.validate(target=body.target, confirm_timeout=body.confirm_timeout)
 
     @app.post("/api/apply")
     def apply(body: ApplyReq, u: str = Depends(user)):
         return am.apply(user=u, message=body.message, target=body.target, confirm_timeout=body.confirm_timeout)
 
     @app.post("/api/confirm")
-    def confirm(u: str = Depends(user)):
-        return am.confirm(u)
+    def confirm(request: Request, body: PendingReq = PendingReq(), u: str = Depends(user)):
+        p = am.pending
+        if p and p.target == "host" and request.client and conns[tuple(request.client)][0] <= p.started:
+            return {"ok": False, "retry": True, "error": "this connection is older than the apply, so it does not prove "
+                                                         "that new connections work; try again"}
+        return am.confirm(u, apply_id=body.id)
 
     @app.post("/api/confirm/extend")
     def extend(body: ExtendReq, u: str = Depends(user)):
-        return am.extend(body.seconds, u)
+        return am.extend(body.seconds, u, body.id)
 
     @app.post("/api/rollback")
-    def rollback(u: str = Depends(user)):
-        return am.rollback(u)
+    def rollback(body: PendingReq = PendingReq(), u: str = Depends(user)):
+        return am.rollback(u, apply_id=body.id)
+
+    @app.post("/api/apply/restore")
+    def restore_confirmed(body: TargetReq, u: str = Depends(user)):
+        """Try again to load the last confirmed configuration (after a failed restore)."""
+        return am.restore_confirmed(u, body.target, "requested by the administrator")
 
     @app.get("/api/apply/status")
     def apply_status(target: Target = "host", u: str = Depends(user)):
@@ -381,12 +433,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.post("/api/disable")
     def disable(body: TargetReq, u: str = Depends(user)):
         return am.disable(u, body.target)
-
-    @app.post("/api/network/apply")
-    def net_apply(body: TargetReq, u: str = Depends(user)):
-        r = network.apply(store.candidate(), target_ns(body.target))
-        store.audit(u, "network.apply", f"target={body.target}", ok=r["ok"])
-        return r
 
     # ------------------------------------------------------------ monitoring
     @app.get("/api/system")
@@ -573,10 +619,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 log.warning("FAC recovered an unconfirmed apply: %s", {k: r.get(k) for k in ("ok", "target", "action")})
         except Exception as e:  # never prevent the GUI from starting
             log.error("pending-apply recovery failed: %s", e)
+        try:
+            cfg = store.running("host")
+            if cfg is not None:  # also creates the file on the first start after an upgrade
+                am.save_fallback(cfg)
+        except Exception as e:  # unreadable: the previous fallback.nft stays
+            log.error("fallback.nft was not updated: %s", e)
         if os.environ.get("FAC_RESTORE_ON_START") == "1":
             try:
                 r = am.ensure_running("host")
-                if r and r.get("action") != "none":
+                if r and r.get("action") != "none":  # failures also stay visible as am.alerts
                     log.warning("FAC restored the running host configuration: ok=%s drifted=%s",
                                 r.get("ok"), r.get("drifted"))
             except Exception as e:
