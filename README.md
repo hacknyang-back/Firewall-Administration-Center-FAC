@@ -122,13 +122,13 @@ flowchart LR
 
 | 네트워크 토폴로지 | 세션 (conntrack) |
 | --- | --- |
-| [![인터넷 사이트 7개와 WAN, FAC 방화벽, LAN, DMZ를 잇는 실시간 토폴로지와 존 간 세션 매트릭스](docs/screenshots/readme/topology.webp)](docs/screenshots/readme/topology.webp) | [![LAN에서 WAN으로 나간 HTTP 세션 5개의 원래 방향, 응답 방향, SNAT 변환을 보여 주는 세션 목록](docs/screenshots/readme/sessions.webp)](docs/screenshots/readme/sessions.webp) |
+| [![인터넷 사이트 7개와 WAN, FAC 방화벽, LAN, DMZ를 잇는 실시간 토폴로지와 존 간 세션 매트릭스](docs/screenshots/readme/topology.webp)](docs/screenshots/readme/topology.webp) | [![LAN에서 WAN으로 나간 HTTP 세션들의 원래 방향, 응답 방향, SNAT 변환을 보여 주는 세션 목록](docs/screenshots/readme/sessions.webp)](docs/screenshots/readme/sessions.webp) |
 
 ### 위협 대응과 실습
 
 | 위협 센터 · IDS/IPS 처리 과정 | Practice Lab에서 IDS 경보 읽기 |
 | --- | --- |
-| [![Suricata 경보 4건, 격리 2건, 수집부터 차단 집행까지 IDS/IPS 처리 단계와 실시간 카운터를 보여 주는 위협 센터](docs/screenshots/readme/threats.webp)](docs/screenshots/readme/threats.webp) | [![Easy Center 실습에서 직접 일으킨 Suricata 경보의 EVE JSON 필드를 풀이하고 실습망 지도를 함께 보여 주는 화면](docs/screenshots/readme/practice-lab.webp)](docs/screenshots/readme/practice-lab.webp) |
+| [![Suricata 경보와 격리된 주소, 수집부터 차단 집행까지 IDS/IPS 처리 단계와 실시간 카운터를 보여 주는 위협 센터](docs/screenshots/readme/threats.webp)](docs/screenshots/readme/threats.webp) | [![Easy Center 실습에서 직접 일으킨 Suricata 경보의 EVE JSON 필드를 풀이하고 실습망 지도를 함께 보여 주는 화면](docs/screenshots/readme/practice-lab.webp)](docs/screenshots/readme/practice-lab.webp) |
 
 ### 시뮬레이터와 보안 검증
 

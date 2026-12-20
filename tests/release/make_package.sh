@@ -14,7 +14,7 @@ git bundle create -q "$D/repository.bundle" refs/heads/feature/ai-agent-boarding
 cp "$D/source/docs/RESTORE.md" "$D/RESTORE.md"
 
 # runtime wheels for Ubuntu 22.04 (Python 3.10, x86_64), at the tested versions
-.venv/bin/python -m pip download -q --only-binary=:all: -d "$D/wheels" -c "$D/source/constraints.txt" -r "$D/source/requirements.txt" pip
+.venv/bin/python -m pip download -q --only-binary=:all: -d "$D/wheels" -c "$D/source/constraints.txt" -r "$D/source/requirements.txt" -r "$D/source/requirements-agent.txt" pip
 python3 - "$D/wheels" > "$D/wheels/LICENSES.txt" <<'PY'
 import email, sys, zipfile
 from pathlib import Path
