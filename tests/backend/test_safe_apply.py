@@ -439,7 +439,7 @@ def test_a_lab_cannot_touch_or_lose_the_real_configuration(data_dir):
     c.put("/api/config", headers=E, json=default_config().model_dump())
     c.delete("/api/config/policies/10", headers=E)
     c.put("/api/security/apps/rules", headers=E, json={"enabled": True, "rules": []})  # feature routers too
-    assert c.get("/api/config").json() == mine and c.app.state.am.status()["draft"]
+    assert c.get("/api/config").json() == mine and c.get("/api/me").headers["x-fac-draft"] == "open"
     lab = c.get("/api/config", headers=E).json()
     assert len(lab["policies"]) == len(mine["policies"]) - 1 and lab["app_control"]["enabled"]
     r = c.post("/api/apply", headers=E, json={"target": "host"}).json()

@@ -20,9 +20,8 @@ registerStrings('ko', {
   'if.state': '링크', 'if.kind': '종류', 'if.mac': 'MAC', 'if.addresses': '주소', 'if.zone': '존', 'if.rx': '수신', 'if.tx': '송신', 'if.errors': '오류/드롭',
   'if.add': '인터페이스 설정 추가', 'if.vlanParent': 'VLAN 부모 인터페이스', 'if.vlanId': 'VLAN ID', 'if.mtu': 'MTU', 'if.addrHint': 'CIDR 형식, 한 줄에 하나 (예: 192.168.10.1/24)',
   'if.vlanHint': 'VLAN 하위 인터페이스를 만들려면 부모와 ID를 모두 입력하세요 (예: ens34 + 20 → 이름 ens34.20).',
-  'if.applyNet': '네트워크 설정 적용', 'if.applyNetDone': '네트워크 설정을 적용했습니다', 'if.noManaged': '관리 중인 인터페이스 설정이 없습니다',
+  'if.noManaged': '관리 중인 인터페이스 설정이 없습니다',
   'if.noManagedText': '주소나 VLAN을 FAC로 관리하려면 추가하세요. 없으면 OS 설정을 그대로 사용합니다.',
-  'if.applyNetConfirm': '{target}에 ip addr/link/route 명령을 실행합니다. 계속할까요?',
   'zone.desc': '존은 인터페이스를 묶은 보안 영역입니다. 정책은 "어느 존에서 어느 존으로"를 기준으로 작성합니다.',
   'zone.ifMissing': '대상에 없음', 'zone.ifMissingHint': '현재 적용 대상에 이 인터페이스가 없습니다. 이 존의 규칙은 패킷과 일치하지 않습니다. 실제 이름(ip -br link)으로 바꾸세요.', 'zone.role': '역할', 'zone.interfaces': '인터페이스', 'zone.add': '존 추가', 'zone.empty': '존이 없습니다', 'zone.emptyText': 'WAN, LAN, DMZ처럼 인터페이스를 묶어 정책의 기준으로 삼으세요.',
   'zone.nameHint': '영문자로 시작, 최대 31자',
@@ -45,9 +44,8 @@ registerStrings('en', {
   'if.state': 'Link', 'if.kind': 'Kind', 'if.mac': 'MAC', 'if.addresses': 'Addresses', 'if.zone': 'Zone', 'if.rx': 'RX', 'if.tx': 'TX', 'if.errors': 'Err/drop',
   'if.add': 'Add interface settings', 'if.vlanParent': 'VLAN parent interface', 'if.vlanId': 'VLAN ID', 'if.mtu': 'MTU', 'if.addrHint': 'CIDR, one per line (e.g. 192.168.10.1/24)',
   'if.vlanHint': 'To create a VLAN sub-interface set both parent and ID (e.g. ens34 + 20, named ens34.20).',
-  'if.applyNet': 'Apply network settings', 'if.applyNetDone': 'Network settings applied', 'if.noManaged': 'No managed interface settings',
+  'if.noManaged': 'No managed interface settings',
   'if.noManagedText': 'Add one to manage addresses or VLANs with FAC. Otherwise the OS settings stay as they are.',
-  'if.applyNetConfirm': 'This runs ip addr/link/route commands on {target}. Continue?',
   'zone.desc': 'A zone groups interfaces into a security area. Policies are written as "from zone to zone".',
   'zone.ifMissing': 'not on target', 'zone.ifMissingHint': 'This interface does not exist on the current target, so rules for this zone match no packets. Rename it to a real interface (ip -br link).', 'zone.role': 'Role', 'zone.interfaces': 'Interfaces', 'zone.add': 'Add zone', 'zone.empty': 'No zones yet', 'zone.emptyText': 'Group interfaces into WAN, LAN, DMZ and write policies between them.',
   'zone.nameHint': 'Starts with a letter, up to 31 characters',
@@ -72,7 +70,7 @@ const nsPrefix = () => (target.get() === 'lab' ? 'ip netns exec fac-fw ' : '');
 /* ------------------------------------------------------------------ interfaces */
 export async function renderInterfaces(el, ctx) {
   el.append(pageHead(t('page.interfaces'), t('if.desc'), [
-    btn(t('if.applyNet'), { icon: 'play', onclick: applyNetwork }), btn(t('common.refresh'), { icon: 'refresh', onclick: () => loadLive() })]));
+    btn(t('common.refresh'), { icon: 'refresh', onclick: () => loadLive() })]));
   const liveWrap = h('div', loading(3));
   const cfg = await getConfig();
   const zoneOf = (n) => cfg.zones.find((z) => z.interfaces.includes(n));
@@ -131,13 +129,6 @@ export async function renderInterfaces(el, ctx) {
   const cli = h('div');
   const loadCli = async () => { try { const s = await api.get('/compile/services'); cli.replaceChildren(cliBox(s.network.map((c) => nsPrefix() + c), { note: 'network.plan()' })); } catch { /* ignore */ } };
   loadCli();
-  async function applyNetwork() {
-    const ok = await confirmDialog({ title: t('if.applyNet'), text: t('if.applyNetConfirm', { target: t('target.' + target.get()) }), confirmLabel: t('if.applyNet'), danger: target.get() === 'host' });
-    if (!ok) return;
-    const r = await api.post('/network/apply', { target: target.get() });
-    toast(r.ok ? t('if.applyNetDone') : (r.results || []).filter((x) => !x.ok).map((x) => x.err).join('; '), r.ok ? 'ok' : 'error');
-    loadLive();
-  }
   const np = netPlanPanel(ctx, { kind: 'interfaces' });
   el.append(h('div.stack', { style: { gap: '16px' } },
     panel(t('if.live'), liveWrap, { flush: true, sub: nsPrefix() + t('if.liveSub') }), crud.el, np.el, cli));

@@ -637,7 +637,6 @@ class ApplyManager:
                                            "remaining": max(0, p.deadline - now) if p.deadline else None,
                                            "user": p.user, "message": p.message, "steps": p.steps},
             "dirty": self.store.dirty(target),
-            "draft": self.store.draft.exists(),  # a practice lab is open (its configuration is in the Lab)
             "last_event": self.last_event,
             "engines": [{"name": a.name, "order": a.order, "sections": list(a.sections)} for a in self.appliers],
         }

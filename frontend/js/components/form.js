@@ -60,7 +60,7 @@ export function listInput(values = [], attrs = {}) {
 export function multiSelect(options, value = [], { any = true, placeholder, label } = {}) {
   let sel = (value || []).filter((v) => v !== 'any');
   const wrap = h('div.ms');
-  const box = h('div.ms-box', { tabindex: 0, role: 'combobox', 'aria-expanded': 'false', 'aria-haspopup': 'listbox', 'aria-label': label || placeholder || '' });
+  const box = h('div.ms-box', { tabindex: 0, role: 'combobox', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', 'aria-label': label || placeholder || '' });
   let pop = null;
   let q = '';
   function renderBox() {
@@ -73,8 +73,8 @@ export function multiSelect(options, value = [], { any = true, placeholder, labe
     const list = options.filter((o) => !q || (o.value + ' ' + (o.label || '') + ' ' + (o.desc || '')).toLowerCase().includes(q.toLowerCase()));
     const items = pop.querySelector('.ms-items');
     items.replaceChildren(...(list.length ? list.map((o) => {
-      const cb = h('input', { type: 'checkbox', checked: sel.includes(o.value), tabindex: -1 });
-      const row = h('label.ms-opt', { role: 'option', 'aria-selected': String(sel.includes(o.value)) }, cb, h('span', o.label || o.value), o.desc ? h('span.d', o.desc) : null);
+      const cb = h('input', { type: 'checkbox', checked: sel.includes(o.value) });
+      const row = h('label.ms-opt', cb, h('span', o.label || o.value), o.desc ? h('span.d', o.desc) : null);
       cb.addEventListener('change', () => { sel = cb.checked ? [...sel, o.value] : sel.filter((x) => x !== o.value); renderBox(); });
       return row;
     }) : [h('div.faint', { style: { padding: '6px' } }, t('common.noOptions'))]));
@@ -83,8 +83,11 @@ export function multiSelect(options, value = [], { any = true, placeholder, labe
     if (pop) return;
     q = '';
     const search = h('input.input.sm', { type: 'search', placeholder: t('common.search'), 'aria-label': t('common.search'), oninput: (e) => { q = e.target.value; renderPop(); } });
-    pop = h('div.ms-pop', { role: 'listbox', 'aria-multiselectable': 'true' }, search, h('div.ms-items'));
-    pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); box.focus(); } });
+    pop = h('div.ms-pop', { role: 'dialog', 'aria-label': label || placeholder || t('common.search') }, search, h('div.ms-items'));
+    pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); box.focus(); }
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) { const f = [...pop.querySelectorAll('input')]; e.preventDefault(); f[Math.min(f.length - 1, Math.max(0, f.indexOf(document.activeElement) + step))].focus(); }
+      if (e.key === 'Enter' && e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); } });
     wrap.appendChild(pop); wrap.classList.add('open'); box.setAttribute('aria-expanded', 'true');
     renderPop();
     setTimeout(() => search.focus(), 0);

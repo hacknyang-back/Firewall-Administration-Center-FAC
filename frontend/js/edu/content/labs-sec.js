@@ -885,11 +885,10 @@ export const SEC_LABS = [
         body: { ko: '`/api/reports/1h.html`은 스크립트 없는 독립 HTML입니다. 새 탭에서 열어 "인쇄 → PDF"로 공유할 수 있습니다.', en: '`/api/reports/1h.html` is self-contained HTML without scripts. Open it in a new tab and "print → PDF" to share.' },
         label: { ko: '보고서 만들기', en: 'Build the report' },
         async run(k) {
-          const url = k.eng.report.htmlUrl('1h', k.lang);
-          const r = await fetch(url, { credentials: 'same-origin' });
-          const text = await r.text();
-          return { view: stack(h('p', h('a.edu-btn.is-primary', { href: url, target: '_blank', rel: 'noopener' }, k.t({ ko: '보고서 새 탭에서 열기', en: 'Open the report in a new tab' })), ' ', h('a.edu-link', { href: k.eng.report.csvUrl('1h') }, 'CSV')),
-            h('iframe.edu-report-frame', { src: url, title: 'report', sandbox: '' })), data: { status: r.status, size: text.length, html: /<html/i.test(text) } };
+          const path = k.eng.report.htmlPath('1h', k.lang);
+          const text = await (await k.api.blob(path)).text();
+          return { view: stack(h('p', h('button.edu-btn.is-primary', { type: 'button', onclick: () => k.api.download(path) }, k.t({ ko: '보고서 새 탭에서 열기', en: 'Open the report in a new tab' })), ' ', h('button.edu-btn.is-ghost', { type: 'button', onclick: () => k.api.download(k.eng.report.csvPath('1h'), 'fac-report-lab-1h.csv') }, 'CSV')),
+            h('iframe.edu-report-frame', { srcdoc: text, title: 'report', sandbox: '' })), data: { status: 200, size: text.length, html: /<html/i.test(text) } };
         },
         verify: (d) => (d.status === 200 && d.html ? ok({ ko: `HTML 보고서 ${Math.round(d.size / 1024)} KB.`, en: `HTML report, ${Math.round(d.size / 1024)} KB.` }) : no({ ko: `HTTP ${d.status}`, en: `HTTP ${d.status}` })),
       }),

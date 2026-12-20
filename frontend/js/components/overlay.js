@@ -28,20 +28,29 @@ export function openDrawer({ title, body, footer = [], onClose, width }) {
       h('button.icon-btn.right', { type: 'button', 'aria-label': t('common.close'), onclick: () => close() }, icon('x'))),
     h('div.drawer-body', body),
     footer.length ? h('div.drawer-foot', footer) : null);
-  let restore;
+  let restore, dirty = false, asking = false;
   function close() { scrim.remove(); drawer.remove(); restore && restore(); onClose && onClose(); window.removeEventListener('hashchange', close); }
-  scrim.addEventListener('click', close);
+  // Esc or a click outside is easily an accident: typed values are only thrown away on request
+  async function leave() {
+    if (asking) return;
+    asking = true;
+    if (!dirty || await confirmDialog({ title: t('dlg.discardTitle'), text: t('dlg.discardText'), confirmLabel: t('dlg.discard'), danger: true })) close();
+    asking = false;
+  }
+  const changed = (e) => { if (e.target.type !== 'search') dirty = true; };
+  drawer.addEventListener('input', changed); drawer.addEventListener('change', changed);
+  scrim.addEventListener('click', leave);
   document.body.append(scrim, drawer);
-  restore = trap(drawer, close);
+  restore = trap(drawer, leave);
   window.addEventListener('hashchange', close);
   setTimeout(() => { const f = drawer.querySelector('.drawer-body input, .drawer-body select, .drawer-body textarea, .drawer-body button'); (f || drawer).focus(); }, 30);
   return { close, el: drawer };
 }
 
-export function openModal({ title, body, footer = [], wide = false, onClose, dismissable = true }) {
+export function openModal({ title, body, footer = [], wide = false, onClose, dismissable = true, focusSelf = false }) {
   const scrim = h('div.scrim');
   const titleId = 'md-' + Math.random().toString(36).slice(2, 8);
-  const modal = h('div.modal', { class: wide ? 'wide' : null, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+  const modal = h('div.modal', { tabindex: -1, class: wide ? 'wide' : null, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
     h('div.modal-body', h('h2', { id: titleId }, title), body),
     footer.length ? h('div.modal-foot', footer) : null);
   let restore;
@@ -49,7 +58,8 @@ export function openModal({ title, body, footer = [], wide = false, onClose, dis
   if (dismissable) scrim.addEventListener('click', close);
   document.body.append(scrim, modal);
   restore = trap(modal, dismissable ? close : () => {});
-  setTimeout(() => { const f = modal.querySelector('.modal-foot .primary, .modal-foot button, input'); (f || modal).focus(); }, 30);
+  // focusSelf: a stray Enter must not decide anything (confirm/roll back)
+  setTimeout(() => { const f = !focusSelf && modal.querySelector('.modal-foot .primary, .modal-foot button, input'); (f || modal).focus(); }, 30);
   return { close, el: modal };
 }
 

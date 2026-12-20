@@ -61,12 +61,13 @@ class Auth:
 
     def change_password(self, user: str, current: str, new: str, keep: str | None) -> bool:
         """The administrator proves who they are; every other session of the account ends."""
-        if not self.verify(user, current):
-            return False
-        self.set_password(user, new)
-        for tok in [t for t, s in list(self.sessions.items()) if s["user"] == user and t != keep]:
-            self.sessions.pop(tok, None)
-        return True
+        with self.lock:  # a login with the old password finishes before this or fails after it
+            if not self.verify(user, current):
+                return False
+            self.set_password(user, new)
+            for tok in [t for t, s in list(self.sessions.items()) if s["user"] == user and t != keep]:
+                self.sessions.pop(tok, None)
+            return True
 
     def attempt(self, client: str) -> int:
         """Count one password attempt *before* it is checked, so that parallel guesses cannot slip through.
@@ -92,14 +93,15 @@ class Auth:
         return bool(u) and hmac.compare_digest(u["hash"], h)
 
     def login(self, user: str, password: str) -> str | None:
-        if not self.verify(user, password):
-            return None
-        now = time.time()
-        for t in [t for t, s in list(self.sessions.items()) if min(s["exp"], s["end"]) < now]:
-            self.sessions.pop(t, None)
-        tok = secrets.token_urlsafe(32)
-        self.sessions[tok] = {"user": user, "exp": now + SESSION_TTL, "end": now + SESSION_MAX}
-        return tok
+        with self.lock:  # checking the password and opening the session are one step, see change_password
+            if not self.verify(user, password):
+                return None
+            now = time.time()
+            for t in [t for t, s in list(self.sessions.items()) if min(s["exp"], s["end"]) < now]:
+                self.sessions.pop(t, None)
+            tok = secrets.token_urlsafe(32)
+            self.sessions[tok] = {"user": user, "exp": now + SESSION_TTL, "end": now + SESSION_MAX}
+            return tok
 
     def check(self, tok: str | None) -> str | None:
         now = time.time()

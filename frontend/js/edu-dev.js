@@ -1,5 +1,5 @@
 // Edu dev harness (edu-dev.html): a minimal stand-in for the admin shell.
-import { api, target } from '/js/api.js';
+import { eduApi as api, target } from '/js/api.js';
 import { renderEasyCenter } from '/js/edu/easy.js';
 import { renderLearningCenter } from '/js/edu/learning.js';
 import { h } from '/js/edu/dom.js';

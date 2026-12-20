@@ -345,7 +345,7 @@ export async function renderBoarding(el, ctx) {
     records.replaceChildren(panel(t('ab.records'), r.length ? h('ul.ab-records', r.slice(0, 10).map((x) => h('li',
       h('b', x.experiment), h('span.faint', `${fmtTime(x.started)} · ${x.provider}`),
       x.rounds.map((q) => chip(t('ab.round', { n: q.round }) + ' ' + t('ab.r.' + (q.result || 'open')), q.result === 'pass' ? 'ok' : q.result === 'fail' ? 'bad' : 'info')),
-      h('a', { href: `/api/agent/experiments/${x.id}`, download: `${x.experiment_id}.json` }, t('ab.download'))))) : empty(t('ab.noRecords'), null, null, { small: true })));
+      btn(t('ab.download'), { sm: true, kind: 'ghost', onclick: () => api.download(`/agent/experiments/${x.id}`, `${x.experiment_id}.json`) })))) : empty(t('ab.noRecords'), null, null, { small: true })));
   }
 
   function tickClock() {

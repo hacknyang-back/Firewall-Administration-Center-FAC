@@ -187,8 +187,10 @@ if [ ! -f "$DATA/users.json" ]; then
   PW="$(sed -n 's/^FAC_ADMIN_PASSWORD=//p' "$ETC/fac.env" | tail -1)"
   [ -n "$PW" ] || PW="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)"
   (umask 077; echo "$PW" > "$ETC/initial-admin-password")
-  FAC_ADMIN_PASSWORD="$PW" PYTHONPATH="$PREFIX/backend" "$PREFIX/.venv/bin/python" -c \
-    'import sys, pathlib; from fac.auth import Auth; Auth(pathlib.Path(sys.argv[1]))' "$DATA"
+  # -I: never import from the folder the installer was started in
+  FAC_ADMIN_PASSWORD="$PW" "$PREFIX/.venv/bin/python" -I -c \
+    'import sys; sys.path.insert(0, sys.argv[1]); import pathlib; from fac.auth import Auth; Auth(pathlib.Path(sys.argv[2]))' \
+    "$PREFIX/backend" "$DATA"
 fi
 sed -i '/^FAC_ADMIN_PASSWORD=/d' "$ETC/fac.env"
 # settings added in v0.2.0 (appended once on upgrade)

@@ -1,10 +1,10 @@
 // HackNyang FAC admin console: shell (sidebar, top bar, banners), hash router, login.
 import { h, t, getLang, setLang, onLangChange, toast, navigate, getTheme, setTheme } from './core.js';
 import './strings.js';
-import { api, target } from './api.js';
+import { api, eduApi, isDraftOpen, session, target } from './api.js';
 import { icon } from './components/icons.js';
 import { CAT, empty, errorState, loading, btn } from './components/ui.js';
-import { onApply, startPolling, stopPolling, getApply, invalidateConfig } from './state.js';
+import { onApply, startPolling, stopPolling, getApply, invalidateConfig, refreshApply } from './state.js';
 import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, extendNow } from './components/applyflow.js';
 
 /* ------------------------------------------------------------------ routes */
@@ -112,34 +112,76 @@ function topbar() {
 function renderVisor(st) {
   const v = refs.visor;
   if (!v) return;
+  renderBanner(st);
+  // "running = candidate" is only true when the kernel really has FAC's rules
+  const off = st.live && st.live.state !== 'loaded';
+  const label = st.lost ? t('visor.lost') : st.pending ? t('visor.pending') : off && (st.live.expected || !st.dirty) ? t('visor.live.' + st.live.state) : st.dirty ? t('visor.dirty') : t('visor.synced');
+  const key = [label, !!st.pending, !!st.dirty, getLang()].join('|');
+  if (v.dataset.key === key) return;   // unchanged: keep the buttons (and the keyboard focus on them)
+  v.dataset.key = key;
   v.className = 'visor';
-  v.title = st.pending ? t('visor.pending') : st.dirty ? t('visor.dirty') : t('visor.synced');
+  v.title = label;
   const prompt = h('span.prompt', '>_');
   if (st.pending) {
     v.classList.add('pending');
-    v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', t('visor.pending')),
+    v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label),
       h('button.vbtn.primary', { type: 'button', onclick: countdownModal }, t('pending.confirm')));
   } else if (st.dirty) {
     v.classList.add('dirty');
     const vb = h('button.vbtn', { type: 'button', onclick: () => validateNow().catch((e) => toast(String(e.message), 'error')) }, t('visor.validate'));
     const ab = h('button.vbtn.primary', { type: 'button', onclick: () => applyDialog().catch((e) => toast(String(e.message), 'error')) }, t('visor.apply'));
-    v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', t('visor.dirty')), vb, ab);
+    v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label), vb, ab);
   } else {
-    v.classList.add('synced');
-    v.replaceChildren(prompt, h('span.state-dot'), h("span.vlabel", t("visor.synced")));
+    v.classList.add(st.lost || off ? 'off' : 'synced');
+    v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label));
   }
-  renderBanner(st);
+}
+
+/** A firewall that did not come back the way it was confirmed: what happened, what is open or closed now, what to do. */
+function alertBanner(a) {
+  const cmd = (a.target === 'lab' ? 'sudo ip netns exec fac-fw ' : 'sudo ') + 'nft delete table inet fac';
+  return h('div.banner.alert', { role: 'alert', dataset: { alert: a.kind } }, icon('alert'),
+    h('div.banner-text', h('strong', `${t('target.' + a.target)}: ${t('alert.' + a.kind)}`),
+      h('span', t('alert.' + a.kind + 'Text')),
+      h('span.faint', [a.reason, ...(a.failed || []).map((f) => `${f.engine}: ${f.error || ''}`)].filter(Boolean).join(' · ')),
+      a.kind === 'lockdown' ? h('details', h('summary', t('alert.console')), h('p', t('alert.consoleText')), h('code', cmd)) : null),
+    h('span.grow'),
+    btn(t('alert.retry'), { kind: 'primary', sm: true, icon: 'refresh', onclick: async () => {
+      const r = await api.post('/apply/restore', { target: a.target });
+      toast(r.ok ? t('alert.restored') : (r.error || t('alert.failed')), r.ok ? 'ok' : 'error');
+      await refreshApply();
+    } }));
+}
+
+/** End of practice from any page: the lab's configuration goes, the administrator's was never touched. */
+async function endPractice() {
+  await api.del('/config/draft');
+  toast(t('draft.ended'), 'ok');
 }
 
 function renderBanner(st) {
   const b = refs.banners;
   if (!b) return;
+  const s = st.pending ? secondsLeft(st.pending) : null;
+  // rebuild only when something other than the countdown changed: a rebuild would take the focus off its buttons
+  const key = JSON.stringify([st.pending && [st.pending.id, s == null], st.alerts, !!st.lost, staleSince && [...staleSince], target.get(), labUp, aiRunning && parseHash().page !== 'boarding', isDraftOpen(), getLang()]);
+  if (b.dataset.key === key) {
+    if (s == null) return;
+    b.querySelector('.banner.pending .ptext').textContent = t('pending.text', { target: t('target.' + st.pending.target), sec: s });
+    b.querySelector('.banner.pending .count').textContent = s + 's';
+    b.querySelector('.banner.pending .countbar > i').style.width = (s / Math.max(1, st.pending.deadline - st.pending.started)) * 100 + '%';
+    return;
+  }
+  b.dataset.key = key;
   const parts = [];
+  if (st.lost) parts.push(h('div.banner.alert', { role: 'alert' }, icon('alert'), h('span', t('conn.lost', { time: hm(st.lost) }))));
+  else if (staleSince?.size) parts.push(h('div.banner.pending', { role: 'status' }, icon('alert'),
+    h('span', t('conn.stale', { what: [...staleSince].map(([k, v]) => `${t('conn.' + k)} (${hm(v)})`).join(', ') }))));
+  (st.alerts || []).forEach((a) => parts.push(alertBanner(a)));
   if (st.pending) {
-    const s = secondsLeft(st.pending);
     const total = st.pending.deadline ? Math.max(1, st.pending.deadline - st.pending.started) : 1;
     parts.push(h('div.banner.pending', { role: 'alert' }, icon('alert'),
-      h('span', s == null ? t('pending.textNoDeadline', { target: t('target.' + st.pending.target) })
+      h('span.ptext', s == null ? t('pending.textNoDeadline', { target: t('target.' + st.pending.target) })
         : t('pending.text', { target: t('target.' + st.pending.target), sec: s })),
       s != null ? h('span.count', s + 's') : null,
       s != null ? h('div.countbar', h('i', { style: { width: (s / total) * 100 + '%' } })) : null,
@@ -150,6 +192,8 @@ function renderBanner(st) {
   }
   if (target.get() === 'lab') parts.push(h('div.banner.lab', icon('lab'), h('span', t('target.labBanner')), labUp ? null
     : h('a', { href: '#/lab', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } }, t('page.lab'))));
+  if (target.get() === 'lab' && isDraftOpen()) parts.push(h('div.banner.lab', { dataset: { testid: 'draft-banner' } }, icon('easy'), h('span', t('draft.banner')), h('span.grow'),
+    btn(t('draft.end'), { sm: true, onclick: endPractice })));
   if (aiRunning && parseHash().page !== 'boarding') parts.push(h('div.banner.lab.ai', { role: 'status' }, icon('cat'), h('span', t('shell.aiRunning')),
     h('a', { href: '#/boarding', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } }, t('shell.aiOpen'))));
   b.replaceChildren(...parts);
@@ -166,6 +210,18 @@ async function checkLab() {
   try { labUp = !!(await api.get('/lab')).up; } catch { labUp = false; }
   document.querySelectorAll('.topbar [data-target="lab"] .tgt-dot').forEach((d) => d.classList.toggle('on', labUp));
 }
+
+const hm = (ms) => new Date(ms).toLocaleTimeString();
+// live sources (sessions, counters, throughput) that stopped answering, with the time of their last good answer
+let staleSince = null;
+window.addEventListener('fac:stale', (e) => { staleSince = e.detail; renderBanner(getApply()); });
+window.addEventListener('fac:draft', () => {
+  if (showingLogin || !refs.content) return;
+  invalidateConfig();
+  refreshApply();
+  // the configuration behind an admin page was just exchanged; a lab page (the usual cause) goes on
+  if (target.get() === 'lab' && !ROUTES[parseHash().page]?.edu && !document.querySelector('.drawer, .modal')) route();
+});
 
 let pendingTick = null;
 function buildShell() {
@@ -210,7 +266,7 @@ async function route() {
   }
   el.append(loading());
   const ctx = {
-    api, target, t, lang: getLang(), h, navigate, toast, params, query,
+    api: r.edu ? eduApi : api, target, t, lang: getLang(), h, navigate, toast, params, query,
     onCleanup: (f) => cleanups.push(f),
     isCurrent: () => seq === renderSeq,
     rerender: () => route(),
@@ -290,7 +346,7 @@ function renderLogin() {
     err.textContent = '';
     submit.classList.add('busy');
     try {
-      await api.post('/login', { username: user.value.trim(), password: pass.value });
+      session.set((await api.post('/login', { username: user.value.trim(), password: pass.value })).token);
       await boot();
     } catch (ex) {
       err.textContent = ex.status === 401 ? t('login.failed') : ex.status === 429 ? t('login.throttled') : (ex.message || t('err.network'));
@@ -311,6 +367,7 @@ let showingLogin = false;
 
 async function logout() {
   try { await api.post('/logout'); } catch { /* ignore */ }
+  session.set('');
   renderLogin();
 }
 
@@ -341,8 +398,14 @@ const closeNav = () => { document.body.classList.remove('nav-open'); document.qu
 window.addEventListener('hashchange', closeNav);
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) closeNav(); });
 window.addEventListener('hashchange', () => { if (!showingLogin) route(); });
-window.addEventListener('fac:target', () => { if (!showingLogin) { buildShell(); checkLab(); } });
-window.addEventListener('fac:unauthorized', () => { if (!showingLogin && me.auth !== false) renderLogin(); });
+window.addEventListener('fac:target', () => { if (!showingLogin) { invalidateConfig(); buildShell(); refreshApply(); checkLab(); } });
+// all tabs share the target: follow at once, never show one target and act on the other
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'fac.target' || showingLogin) return;
+  window.dispatchEvent(new CustomEvent('fac:target', { detail: target.get() }));
+  toast(t('target.otherTab', { target: t('target.' + target.get()) }), 'warn');
+});
+window.addEventListener('fac:unauthorized', () => { session.set(''); if (!showingLogin && me.auth !== false) renderLogin(); });
 window.addEventListener('fac:lab', () => checkLab());
 onLangChange(() => { if (showingLogin) renderLogin(); else if (refs.content) buildShell(); });
 boot();

@@ -144,14 +144,19 @@ export function makeKit(ctx, opts = {}) {
     snapKey: 'snap.' + labId,
     hasSnapshot() { return !!store.get('snap.' + labId); },
     async snapshot() {
-      if (!store.get('snap.' + labId)) store.set('snap.' + labId, await api.get('/config'));
+      if (!store.get('snap.' + labId)) {
+        await api.del('/config/draft');                       // what an earlier lab left behind is not a starting point
+        await api.put('/config', await api.get('/config'));   // the server keeps a draft from here on; the real config stays as it is
+        store.set('snap.' + labId, 1);
+      }
       await k.eng.baseline();
     },
-    /** candidate snapshot back + engine cleanup (pending edu apply, road client, quarantine, Suricata state) */
+    /** drop the practice draft, put the real config back into the lab + engine cleanup (pending edu apply, road client, quarantine, Suricata state) */
     async restore() {
       await k.eng.preRestore();
       const snap = store.get('snap.' + labId);
-      if (snap) await api.put('/config', snap);
+      await api.del('/config/draft');
+      if (snap && snap.policies) await api.admin.put('/config', snap);   // an older release kept the real config in the browser
       const r = await k.apply('edu restore ' + labId);
       await k.eng.postRestore();
       store.del('snap.' + labId);
@@ -169,7 +174,7 @@ export function makeKit(ctx, opts = {}) {
       let next = cfg;
       if (!baselineOk(cfg)) {
         next = { ...cfg, ...BASELINE };
-        notes.push(t({ ko: '후보 설정이 실습 기본값과 달라서 기본 설정을 불러왔습니다. (실습이 끝나면 원래 설정으로 자동 복구됩니다)', en: 'Your candidate config differed from the lab baseline, so the factory baseline was loaded. (Your own config is restored automatically when the lab ends.)' }));
+        notes.push(t({ ko: '내 설정이 실습 기본값과 달라서 이 실습은 기본 설정으로 시작합니다. (내 설정은 따로 보관되며 바뀌지 않습니다)', en: 'This lab starts from the factory baseline because your config differs from it. (Your own config is kept separately and is not changed.)' }));
       }
       // engine-neutral start: every lab begins with the security/network engines off (restored at the end)
       const on = ENGINE_SECTIONS.filter((x) => next[x] && next[x].enabled);
@@ -207,6 +212,7 @@ export function makeKit(ctx, opts = {}) {
     async change(fn) { await fn(k.cfg); return k.apply(); },
     /** change config temporarily: always restores the exact previous candidate and re-applies it */
     async withTempConfig(mutate, fn) {
+      const open = (await api.get('/config/draft')).active;
       const before = await k.config();
       const own = !store.get('eng.' + labId);
       if (own) await k.eng.baseline();
@@ -216,7 +222,7 @@ export function makeKit(ctx, opts = {}) {
         return await fn();
       } finally {
         if (own) await k.eng.preRestore();
-        await api.put('/config', before);
+        await (open ? api.put('/config', before) : api.del('/config/draft'));
         await k.apply('edu temp-restore ' + labId);
         if (own) await k.eng.postRestore();
       }
@@ -251,8 +257,7 @@ export function makeKit(ctx, opts = {}) {
       let pcap = { packets: [] };
       if (cap.pcap) {
         try {
-          const r = await fetch('/api/captures/' + encodeURIComponent(cap.pcap), { credentials: 'same-origin' });
-          if (r.ok) pcap = readPcap(await r.arrayBuffer());
+          pcap = readPcap(await (await api.blob('/captures/' + encodeURIComponent(cap.pcap))).arrayBuffer());
         } catch { /* ignore */ }
       }
       return { cap, pcap, result };

@@ -5,6 +5,7 @@ const listeners = { apply: new Set(), config: new Set() };
 let cfg = null;
 let applyStatus = { pending: null, dirty: false, last_event: null };
 let pollTimer = null;
+let lastContact = 0;
 
 export const tq = (extra = '') => `?target=${target.get()}${extra}`;
 
@@ -28,11 +29,16 @@ export function getApply() { return applyStatus; }
 
 export async function refreshApply() {
   try {
-    applyStatus = await api.get('/apply/status?target=' + target.get());
+    applyStatus = await api.get('/apply/status?target=' + target.get(), { signal: AbortSignal.timeout(5000) });
+    lastContact = Date.now();
     // server clock offset, so the confirm countdown does not depend on matching clocks
     if (applyStatus && applyStatus.now) window.__facSkew = applyStatus.now - Date.now() / 1000;
     listeners.apply.forEach((f) => f(applyStatus));
-  } catch { /* login screen handles 401 */ }
+  } catch (e) {
+    if (e.status === 401) return applyStatus;   // the login screen handles it
+    applyStatus = { ...applyStatus, lost: lastContact || Date.now() };   // say so: old values must not look live
+    listeners.apply.forEach((f) => f(applyStatus));
+  }
   return applyStatus;
 }
 export function startPolling() {

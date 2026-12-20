@@ -183,6 +183,7 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 .visor .state-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(31,157,85,.25); }
 .visor.dirty .state-dot { background: var(--fac-orange); box-shadow: 0 0 0 3px rgba(232,117,50,.3); animation: blink 1.6s ease-in-out infinite; }
 .visor.pending .state-dot { background: var(--warn); }
+.visor.off .state-dot { background: var(--deny); box-shadow: none; }
 .visor .vbtn {
   border: 0; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
   background: #1E2935; color: #E6EDF3;
@@ -205,6 +206,9 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 }
 .banner.pending { background: var(--warn-soft); color: var(--text); }
 .banner.lab { background: var(--info-soft); }
+.banner.alert { background: var(--deny-soft); color: var(--text); align-items: flex-start; }
+.banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.banner-text code { user-select: all; }
 .banner .count { font-family: var(--font-mono); font-weight: 700; font-size: 15px; min-width: 3.5ch; text-align: right; }
 .countbar { height: 4px; border-radius: 2px; background: rgba(0,0,0,.08); width: 140px; overflow: hidden; }
 .countbar > i { display: block; height: 100%; background: var(--warn); transition: width 1s linear; }
@@ -391,7 +395,7 @@ svg.flip { transform: scaleX(-1); }
 }
 .ms-pop .input { margin-bottom: 4px; }
 .ms-opt { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; cursor: pointer; font-size: 13px; }
-.ms-opt:hover, .ms-opt.hl { background: var(--surface-3); }
+.ms-opt:hover, .ms-opt.hl, .ms-opt:focus-within { background: var(--surface-3); }
 .ms-opt input { accent-color: var(--accent); margin: 0; }
 .ms-opt .d { color: var(--text-3); font-size: 12px; margin-left: auto; font-family: var(--font-mono); }
 
@@ -1188,3 +1192,6 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .trust-public-bar img { width: 40px; height: 35px; }
 .trust-public-bar .grow { flex: 1; }
 .trust-stack { display: grid; gap: 16px; }
+
+.chg-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.chg-list .bad { color: var(--deny-ink); }

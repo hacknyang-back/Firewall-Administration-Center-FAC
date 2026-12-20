@@ -174,6 +174,7 @@ export async function engineLive(k, lv, t, lang, show) {
       return h('ol.edu-engines', [...st.engines].sort((a, b) => a.order - b.order).map((e) => h('li', h('b', `${e.order}`), h('code', e.name), h('span.edu-muted', (e.sections || []).join(', ') || t({ ko: '항상', en: 'always' })))));
     }
     case 'rollback-live': {
+      const open = (await k.api.get('/config/draft')).active;
       const before = await k.config();
       let res;
       try {
@@ -188,7 +189,7 @@ export async function engineLive(k, lv, t, lang, show) {
         res = { during, st, after, cd };
       } finally {
         try { const st = await k.eng.confirm.status(); if (st.pending) await k.eng.confirm.rollback(); } catch { /* ignore */ }
-        await k.api.put('/config', before);
+        await (open ? k.api.put('/config', before) : k.api.del('/config/draft'));
         await k.apply('edu temp-restore lesson');
       }
       const ev = res.st.last_event || {};

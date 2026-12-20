@@ -50,7 +50,7 @@ export async function renderCapture(el) {
     catch (e) { out.replaceChildren(errorState(e)); return; }
     if (!r.ok && r.error) { out.replaceChildren(callout('bad', 'alert', h('p', r.error))); return; }
     const tbl = dataTable({ rows: r.packets.map((p, i) => ({ n: i + 1, ...p })), search: true, emptyTitle: t('cap.none'), emptyText: t('cap.noneText'), caption: t('cap.packets'),
-      toolbar: [h('span.grow'), r.pcap ? h('a.btn.sm', { href: `api/captures/${encodeURIComponent(r.pcap)}`, download: r.pcap }, t('cap.download')) : null],
+      toolbar: [h('span.grow'), r.pcap ? btn(t('cap.download'), { sm: true, onclick: () => api.download('/captures/' + encodeURIComponent(r.pcap), r.pcap) }) : null],
       columns: [
         { key: 'n', label: '#', num: true }, { key: 'time', label: t('common.time'), render: (p) => h('span.mono', { style: { fontSize: '12px' } }, (p.time || '').split(' ').pop()) },
         { key: 'iface', label: t('cap.iface'), cls: 'mono', render: (p) => p.iface || '–' }, { key: 'dir', label: t('cap.dir'), render: (p) => p.dir || '–' },

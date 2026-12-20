@@ -184,6 +184,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         for k, v in SECURITY_HEADERS.items():
             if request.url.path != docs or k != "Content-Security-Policy":
                 resp.headers.setdefault(k, v)
+        if request.url.path.startswith("/api/"):  # the GUI edits the draft while it exists and the Lab is the target
+            resp.headers["X-FAC-Draft"] = "open" if store.draft.exists() else "none"
         return resp
 
     @app.exception_handler(ValidationError)

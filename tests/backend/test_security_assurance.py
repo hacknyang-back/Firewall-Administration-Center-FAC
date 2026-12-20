@@ -9,6 +9,8 @@ import os
 import re
 import stat
 import subprocess
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -130,6 +132,32 @@ def test_password_change_needs_the_current_one_and_ends_other_sessions(client):
     assert login(TestClient(client.app)).status_code == 401
     f = client.app.state.auth.path
     assert stat.S_IMODE(f.stat().st_mode) == 0o600 and not f.with_suffix(".tmp").exists()
+
+
+def test_login_with_the_old_password_cannot_outlive_its_change(tmp_path, monkeypatch):
+    """A login that already passed the password check must not open its session after the others were ended."""
+    a = authmod.Auth(tmp_path)
+    checked, real = threading.Event(), a.verify
+
+    def slow(user, pw):
+        ok = real(user, pw)
+        if threading.current_thread().name == "login":
+            checked.set()
+            time.sleep(0.3)  # the password change arrives here
+        return ok
+    monkeypatch.setattr(a, "verify", slow)
+    got = []
+    t = threading.Thread(target=lambda: got.append(a.login("admin", "hacknyang")), name="login")
+    t.start()
+    checked.wait(5)
+    assert a.change_password("admin", "hacknyang", "another-password", None)
+    t.join()
+    assert got[0] and a.check(got[0]) is None
+
+
+def test_installer_never_imports_from_its_start_folder():
+    for n, line in enumerate((ROOT / "install.sh").read_text().splitlines(), 1):
+        assert not re.search(r"python3?\"? +-c\b", line), f"install.sh:{n} needs -I"
 
 
 def test_session_has_an_absolute_end(tmp_path, monkeypatch):

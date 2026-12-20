@@ -69,6 +69,13 @@ const SOURCES = {
   counters: { path: '/counters', every: 5000, push: pushCounters, hist: (tg) => CNT[tg] },
 };
 
+const STALE = new Map();   // name -> time of the last good answer; the shell shows a banner while it is not empty
+function stale(name, since) {
+  if (since ? STALE.has(name) : !STALE.has(name)) return;
+  if (since) STALE.set(name, since); else STALE.delete(name);
+  window.dispatchEvent(new CustomEvent('fac:stale', { detail: new Map(STALE) }));
+}
+
 const state = {};   // name -> { subs:Set, timer, last, tg }
 function tick(name) {
   const s = state[name], src = SOURCES[name];
@@ -77,9 +84,10 @@ function tick(name) {
   api.get(src.path + '?target=' + tg).then((d) => {
     if (!state[name]) return;
     if (src.push) src.push(tg, d);
-    s.last = d; s.tg = tg;
+    s.last = d; s.tg = tg; s.ok = Date.now();
+    stale(name, null);
     s.subs.forEach((f) => { try { f(d, src.hist ? src.hist(tg) : null); } catch (e) { console.warn(e); } });
-  }).catch(() => { /* keep last value; pages show their own error states */ });
+  }).catch((e) => { if (state[name] && e.status !== 401) stale(name, s.ok || Date.now()); });   // values stay, with a notice that they are old
 }
 
 export const live = {
@@ -97,7 +105,7 @@ export const live = {
     s.subs.add(fn);
     return () => {
       s.subs.delete(fn);
-      if (!s.subs.size) { clearInterval(s.timer); delete state[name]; }
+      if (!s.subs.size) { clearInterval(s.timer); delete state[name]; stale(name, null); }
     };
   },
   last(name) { return state[name]?.last || null; },

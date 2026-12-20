@@ -110,13 +110,14 @@ export async function renderReports(el, ctx) {
   let tab = ['period', 'snapshot', 'print'].includes(ctx.query.get('tab')) ? ctx.query.get('tab') : 'period';
   let period = PERIODS.includes(ctx.query.get('period')) ? ctx.query.get('period') : '24h';
   const tabsEl = h('div.subtabs', { role: 'tablist' }), body = h('div');
-  const url = (kind) => `/api/reports/${period}.${kind}?target=${tg}${kind === 'html' ? '&lang=' + getLang() : ''}`;
+  const url = (kind) => `/reports/${period}.${kind}?target=${tg}${kind === 'html' ? '&lang=' + getLang() : ''}`;
   const actions = h('div.row', { style: { gap: '8px' } });
   const picker = rangePicker(period, (p) => { period = p; sync(); show(); }, { ranges: PERIODS });
+  const save = (kind) => api.download(url(kind), kind === 'csv' ? `fac-report-${tg}-${period}.csv` : null);
   function paintActions() {
     put(actions, picker,
-      h('a.btn', { href: url('html'), target: '_blank', rel: 'noopener', dataset: { rep: 'html' } }, t('rep.html')),
-      h('a.btn', { href: url('csv'), download: '', dataset: { rep: 'csv' } }, t('rep.csv')));
+      btn(t('rep.html'), { attrs: { 'data-rep': 'html' }, onclick: () => save('html') }),
+      btn(t('rep.csv'), { attrs: { 'data-rep': 'csv' }, onclick: () => save('csv') }));
   }
   const sync = () => { window.history.replaceState(null, '', `#/reports?tab=${tab}&period=${period}`); paintActions(); };
   el.append(pageHead(t('page.reports'), t('rep.desc'), [actions]), tabsEl, body);
@@ -131,7 +132,8 @@ export async function renderReports(el, ctx) {
     body.replaceChildren();
     picker.style.display = tab === 'snapshot' ? 'none' : '';
     if (tab === 'snapshot') return renderSnapshot(body, sub, tg);
-    if (tab === 'print') return body.append(h('iframe.rep-frame', { src: url('html'), title: t('rep.tPrint') }));
+    if (tab === 'print') return api.get(url('html')).then((html) => { if (sub.isCurrent()) body.append(h('iframe.rep-frame', { srcdoc: html, title: t('rep.tPrint') })); },
+      (e) => body.append(errorState(e, show)));
     return renderPeriod(body, sub, tg, period);
   }
   paintTabs(); paintActions(); show();

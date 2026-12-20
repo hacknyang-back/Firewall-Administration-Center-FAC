@@ -1,6 +1,6 @@
 // System: configuration workflow (validate/apply/confirm/rollback + revisions), engines, admin, about.
 import { h, t, registerStrings, toast } from '../core.js';
-import { api, target } from '../api.js';
+import { api, session, target } from '../api.js';
 import { pageHead, panel, chip, fmtTime, btn, errorState, empty, callout, cliBox, codeBlock, errMsg, loading, CAT } from '../components/ui.js';
 import { dataTable } from '../components/table.js';
 import { confirmDialog, openModal } from '../components/overlay.js';
@@ -21,7 +21,7 @@ registerStrings('ko', {
   'eng.desc': 'FAC가 사용하는 리눅스 엔진과 도구의 설치 상태입니다.', 'eng.group': '분류', 'eng.binary': '바이너리', 'eng.path': '경로', 'eng.version': '버전',
   'eng.group.core': '핵심', 'eng.group.tools': '도구', 'eng.group.security': '보안', 'eng.group.visibility': '가시성', 'eng.group.services': '서비스', 'eng.group.vpn': 'VPN',
   'adm.desc': '관리자 계정과 세션입니다.', 'adm.user': '로그인 사용자', 'adm.auth': '인증', 'adm.authOff': '꺼짐 (FAC_AUTH=off, 개발용)', 'adm.authOn': '켜짐',
-  'adm.changePw': '비밀번호 변경', 'adm.newPw': '새 비밀번호', 'adm.newPw2': '새 비밀번호 확인', 'adm.pwHint': '8자 이상', 'adm.pwMismatch': '두 비밀번호가 다릅니다', 'adm.pwShort': '8자 이상이어야 합니다',
+  'adm.changePw': '비밀번호 변경', 'adm.newPw': '새 비밀번호', 'adm.newPw2': '새 비밀번호 확인', 'adm.pwHint': '8자 이상', 'adm.pwMismatch': '두 비밀번호가 다릅니다', 'adm.pwShort': '8자 이상이어야 합니다', 'adm.curPw': '현재 비밀번호', 'adm.pwWrong': '현재 비밀번호가 다릅니다',
   'adm.pwChanged': '비밀번호를 변경했습니다', 'adm.logout': '로그아웃',
   'about.desc': 'HackNyang FAC Aegis에 대하여', 'about.tagline': '리눅스 차세대 방화벽 관리 콘솔이자, 방화벽이 실제로 어떻게 동작하는지 배우는 교육용 플랫폼입니다.',
   'about.version': '버전', 'about.engine': '데이터 플레인', 'about.credits': '만든 사람들', 'about.design': 'Product Design: HackNyang', 'about.license': '라이선스', 'about.api': 'REST API 문서',
@@ -41,7 +41,7 @@ registerStrings('en', {
   'eng.desc': 'Install state of the Linux engines and tools FAC uses.', 'eng.group': 'Group', 'eng.binary': 'Binary', 'eng.path': 'Path', 'eng.version': 'Version',
   'eng.group.core': 'Core', 'eng.group.tools': 'Tools', 'eng.group.security': 'Security', 'eng.group.visibility': 'Visibility', 'eng.group.services': 'Services', 'eng.group.vpn': 'VPN',
   'adm.desc': 'Administrator account and session.', 'adm.user': 'Signed in as', 'adm.auth': 'Authentication', 'adm.authOff': 'off (FAC_AUTH=off, development)', 'adm.authOn': 'on',
-  'adm.changePw': 'Change password', 'adm.newPw': 'New password', 'adm.newPw2': 'Repeat new password', 'adm.pwHint': 'At least 8 characters', 'adm.pwMismatch': 'The passwords differ', 'adm.pwShort': 'Use at least 8 characters',
+  'adm.changePw': 'Change password', 'adm.newPw': 'New password', 'adm.newPw2': 'Repeat new password', 'adm.pwHint': 'At least 8 characters', 'adm.pwMismatch': 'The passwords differ', 'adm.pwShort': 'Use at least 8 characters', 'adm.curPw': 'Current password', 'adm.pwWrong': 'The current password is wrong',
   'adm.pwChanged': 'Password changed', 'adm.logout': 'Sign out',
   'about.desc': 'About HackNyang FAC Aegis', 'about.tagline': 'A Linux next-generation firewall console, and a hands-on platform for learning how firewalls really work.',
   'about.version': 'Version', 'about.engine': 'Data plane', 'about.credits': 'Credits', 'about.design': 'Product Design: HackNyang', 'about.license': 'License', 'about.api': 'REST API docs',
@@ -74,7 +74,7 @@ export async function renderConfiguration(el, ctx) {
       await api.post('/config/discard?target=' + target.get()); invalidateConfig(); await refreshApply(); toast(t('cfg.discarded'), 'ok');
     } }),
     h('span.grow'),
-    h('a.btn', { href: 'api/config', download: 'fac-candidate.json' }, t('cfg.export')));
+    btn(t('cfg.export'), { onclick: () => api.download('/config', 'fac-candidate.json') }));
   const off = onApply((st) => {
     const p = st.pending;
     state.replaceChildren(h('dl.kv',
@@ -145,6 +145,7 @@ export async function renderAdmin(el) {
   el.append(pageHead(t('page.admin'), t('adm.desc')));
   let me = {};
   try { me = await api.get('/me'); } catch { /* ignore */ }
+  const p0 = input('', { type: 'password', autocomplete: 'current-password' });
   const p1 = input('', { type: 'password', autocomplete: 'new-password', minlength: 8 });
   const p2 = input('', { type: 'password', autocomplete: 'new-password', minlength: 8 });
   const err = h('div.err', { role: 'alert', style: { color: 'var(--deny-ink)', fontSize: '13px', minHeight: '18px' } });
@@ -152,12 +153,13 @@ export async function renderAdmin(el) {
     err.textContent = '';
     if (p1.value.length < 8) { err.textContent = t('adm.pwShort'); return; }
     if (p1.value !== p2.value) { err.textContent = t('adm.pwMismatch'); return; }
-    try { await api.post('/password', { password: p1.value }); toast(t('adm.pwChanged'), 'ok'); p1.value = p2.value = ''; } catch (e) { err.textContent = errMsg(e); }
+    try { await api.post('/password', { current: p0.value, password: p1.value }); toast(t('adm.pwChanged'), 'ok'); p0.value = p1.value = p2.value = ''; }
+    catch (e) { err.textContent = e.status === 403 ? t('adm.pwWrong') : e.status === 429 ? t('login.throttled') : errMsg(e); }
   } });
   el.append(h('div.grid.c2',
     panel(t('page.admin'), h('div.stack', h('dl.kv', h('dt', t('adm.user')), h('dd', h('strong', me.user || '–')), h('dt', t('adm.auth')), h('dd', me.auth ? chip(t('adm.authOn'), 'ok') : chip(t('adm.authOff'), 'warn'))),
-      me.auth ? h('div', btn(t('adm.logout'), { icon: 'logout', onclick: async () => { await api.post('/logout'); location.reload(); } })) : null)),
-    panel(t('adm.changePw'), h('div.stack', field(t('adm.newPw'), p1, { hint: t('adm.pwHint') }), field(t('adm.newPw2'), p2), err, h('div', save)))));
+      me.auth ? h('div', btn(t('adm.logout'), { icon: 'logout', onclick: async () => { await api.post('/logout').catch(() => {}); session.set(''); location.reload(); } })) : null)),
+    panel(t('adm.changePw'), h('div.stack', me.auth ? field(t('adm.curPw'), p0) : null, field(t('adm.newPw'), p1, { hint: t('adm.pwHint') }), field(t('adm.newPw2'), p2), err, h('div', save)))));
 }
 
 /* ------------------------------------------------------------------ about */

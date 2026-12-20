@@ -253,8 +253,8 @@ export function makeEngines(k) {
       summary: (period = '1h') => api.get(`/reports/summary?target=lab&period=${period}`),
       sample: () => api.post('/analytics/sample?target=lab'),
       live: () => api.get('/analytics/live?target=lab'),
-      htmlUrl: (period = '1h', lang = 'en') => `/api/reports/${period}.html?target=lab&lang=${lang}`,
-      csvUrl: (period = '1h') => `/api/reports/${period}.csv?target=lab`,
+      htmlPath: (period = '1h', lang = 'en') => `/reports/${period}.html?target=lab&lang=${lang}`,
+      csvPath: (period = '1h') => `/reports/${period}.csv?target=lab`,
     },
   };
   return e;
