@@ -89,6 +89,27 @@ def swap_status(page, handler):
     page._status_route = handler
 
 
+def test_reads_that_hang_hold_back_neither_the_next_page_nor_the_apply_dialog_nor_the_login(pg, base):
+    """What a page left unanswered is not in the way of the next one, of the apply dialog or of a new login."""
+    held = []
+    for part in ("security", "analytics", "dns", "vpn", "qos", "agent"):
+        pg.route(f"**/api/{part}/**", lambda r: held.append(r))
+    pg.goto(base + "/#/threats")
+    pg.wait_for_timeout(1500)
+    assert len(held) >= 4
+    pg.set_default_timeout(5000)      # the reads above end after 30 s only
+    pg.locator(".visor .vbtn").last.click()
+    pg.locator(".modal").wait_for()
+    pg.keyboard.press("Escape")
+    pg.goto(base + "/#/policies")
+    pg.get_by_text("LAN-to-Internet-Web").first.wait_for()
+    pg.locator(".hn-side-foot button").first.click()   # sign out
+    pg.fill("#login-pass", PW)
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".visor")
+    pg.get_by_text("LAN-to-Internet-Web").first.wait_for()
+
+
 def test_the_session_is_not_a_cookie_and_downloads_still_work(pg, base):
     assert pg.context.cookies() == []
     assert len(pg.evaluate("sessionStorage.getItem('fac.session')")) > 30
@@ -230,6 +251,7 @@ def test_an_apply_dialog_closed_with_escape_or_outside_opens_again(pg, base):
     for close in (lambda: pg.keyboard.press("Escape"), lambda: pg.locator(".scrim").click(position={"x": 5, "y": 5})):
         pg.get_by_role("button", name="Apply…").click()
         dlg.wait_for()
+        dlg.locator(":focus").wait_for()   # the dialog takes the keyboard a moment after it is drawn
         close()
         dlg.wait_for(state="detached")
     pg.get_by_role("button", name="Apply…").click()

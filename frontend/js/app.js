@@ -1,7 +1,7 @@
 // HackNyang FAC admin console: frame (HackNyang Shared Foundation), banners, hash router, login.
 import { h, t, getLang, setLang, onLangChange, toast, navigate, getTheme, setTheme } from './core.js';
 import './strings.js';
-import { api, eduApi, isDraftOpen, session, target } from './api.js';
+import { api, eduApi, isDraftOpen, leavePage, session, target } from './api.js';
 import { icon } from './components/icons.js';
 import { CAT, empty, errorState, loading, btn } from './components/ui.js';
 import { onApply, startPolling, stopPolling, getApply, invalidateConfig, refreshApply } from './state.js';
@@ -181,13 +181,14 @@ function renderBanner(st) {
 // An AI session is visible on every page, with one click to the stop controls.
 let aiRunning = false;
 // a failed read keeps the last known answer: "could not read" is not "no AI session" (the connection notice says the rest)
-async function checkAi() {
+const once = HN.createShare();   // asked by the frame, by its timer and by every page: one request at a time
+const checkAi = () => once('ai', async () => {
   if (showingLogin) return;
   try {
     const on = (await api.get('/agent/state?since=1000000')).session?.status === 'active';
     if (on !== aiRunning) { aiRunning = on; renderBanner(getApply()); }
   } catch { /* keep */ }
-}
+});
 
 let labUp = false;
 async function checkLab() {
@@ -226,13 +227,13 @@ function buildShell() {
   // the countdown of a pending change moves without the server; the AI notice is read on its own, slower clock
   shellTimers.push(HN.every(1000, () => { const st = getApply(); if (st.pending) renderBanner(st); }));
   shellTimers.push(HN.every(15000, checkAi));
-  checkAi();
   route();
+  checkAi();
 }
 let onApplyOff = null;
 
 /* ------------------------------------------------------------------ router */
-function stopPage() { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; }
+function stopPage() { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; leavePage(); }
 
 async function route() {
   if (!refs.content) return;
@@ -360,9 +361,9 @@ async function logout() {
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   try {
-    const s = await api.get('/session');   // unauthenticated probe: no 401 noise
+    const s = await api.get('/session', { urgent: true });   // unauthenticated probe: no 401 noise
     if (!s.authenticated) return renderLogin();
-    me = await api.get('/me');
+    me = await api.get('/me', { urgent: true });
   } catch (e) {
     if (e.status === 401) return renderLogin();
     root.replaceChildren(h('div', { style: { padding: '60px' } }, empty(t('err.title'), t('err.network'), btn(t('common.retry'), { icon: 'refresh', onclick: boot }), { error: true })));

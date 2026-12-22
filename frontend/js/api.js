@@ -15,15 +15,27 @@ export class ApiError extends Error {
 // limit here: an apply may take long, and its outcome is decided and kept by the server (confirm window, rollback).
 const READ_TIMEOUT_MS = 30000;
 
-// A browser opens at most six connections to one server (HTTP/1.1). Page reads take four of them, so the apply status, a confirm or a
-// rollback never waits behind reads that hang, and a tab that is shown again does not ask for everything in the same moment.
-const MAX_READS = 4;
-let reading = 0;
-const queue = [];
-async function inTurn(fn) {
-  if (reading < MAX_READS) reading += 1; else await new Promise((go) => queue.push(go));   // the slot is handed over, not freed
-  try { return await fn(); } finally { if (queue.length) queue.shift()(); else reading -= 1; }
+// A browser opens at most six connections to one server (HTTP/1.1). Page reads take five at most, so whatever hangs, one is left for the
+// apply status, a confirm or a rollback. One page takes four at most: a tab that is shown again does not ask for everything in the same
+// moment, and what the page before left unanswered is not in the way of the page on the screen. Its reads are not cancelled: a save may
+// be waiting for one.
+const MAX_READS = 5, MAX_PAGE_READS = 4;
+let reading = 0, page = { reading: 0 };
+const waiting = [];
+function next() {
+  for (let i = 0; reading < MAX_READS && i < waiting.length;) {
+    if (waiting[i].page.reading >= MAX_PAGE_READS) { i += 1; continue; }
+    const w = waiting.splice(i, 1)[0];
+    reading += 1; w.page.reading += 1; w.go();
+  }
 }
+async function inTurn(ask) {
+  const mine = page;
+  await new Promise((go) => { waiting.push({ page: mine, go }); next(); });
+  try { return await ask(); } finally { reading -= 1; mine.reading -= 1; next(); }
+}
+/** The page on the screen is left: the next one takes its own turns. */
+export function leavePage() { page = { reading: 0 }; }
 
 // The login lives in this tab only and travels in a header. A cookie would also be sent to every other
 // web server on the same host, whatever its port.
@@ -67,7 +79,7 @@ async function req(method, path, body, o) {
   return (r.headers.get('content-type') || '').includes('json') ? r.json() : r.text();
 }
 const client = (o) => ({
-  /** ``urgent``: not one of the page reads that take turns (the apply status) */
+  /** ``urgent``: not one of the page reads that take turns: the apply status, the login, the configuration and the apply dialog */
   get: (p, { urgent, ...more } = {}) => {
     const ask = req.bind(null, 'GET', p, undefined, { signal: AbortSignal.timeout(READ_TIMEOUT_MS), ...o, ...more });
     return urgent ? ask() : inTurn(ask);

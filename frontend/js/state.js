@@ -10,7 +10,7 @@ let lastContact = 0;
 export const tq = (extra = '') => `?target=${target.get()}${extra}`;
 
 export async function getConfig(force = false) {
-  if (!cfg || force) cfg = await api.get('/config');
+  if (!cfg || force) cfg = await api.get('/config', { urgent: true });
   return cfg;
 }
 export function cachedConfig() { return cfg; }

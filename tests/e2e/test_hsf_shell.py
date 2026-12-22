@@ -260,7 +260,7 @@ def test_a_short_look_away_asks_only_what_is_due(browser, server):
 
 def test_reads_without_an_answer_leave_the_way_free(browser, server):
     """A browser opens six connections to one server. Page reads that hang take four at most, so the apply status is still
-    read and a rollback is still sent; a queued read goes out when one of the four ends."""
+    read and a rollback is still sent; a queued read goes out when one of the four ends. With the page after it, five at most."""
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
     ctx.add_init_script("localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','ko')")
     now = time.time()
@@ -283,9 +283,19 @@ def test_reads_without_an_answer_leave_the_way_free(browser, server):
     pg.locator(".banner.pending .btn.danger").click()
     pg.wait_for_timeout(300)
     assert sent == [{"id": "t1"}]
-    held[0].abort()
+    next(r for r in held if "/api/security/" in r.request.url).abort()
     pg.wait_for_timeout(300)
     assert len(held) == 5
+    # the next page hangs too: it gets one read out, and one connection stays free for the status and the rollback
+    pg.goto(server + "/#/ids")
+    pg.wait_for_timeout(1000)
+    assert len(held) == 6 and "/api/security/" in held[5].request.url, [r.request.url for r in held]
+    n = len(seen)
+    pg.wait_for_timeout(4500)
+    assert len(seen) > n and len(held) == 6
+    pg.locator(".banner.pending .btn.danger").click()
+    pg.wait_for_timeout(300)
+    assert sent == [{"id": "t1"}] * 2
     ctx.close()
 
 

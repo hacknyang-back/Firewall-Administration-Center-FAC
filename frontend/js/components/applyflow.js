@@ -129,7 +129,7 @@ async function openApply(tg) {
   const to = input(timeoutDefault, { type: 'number', min: 0, max: 3600 });
   const valBox = h('div', h('p.faint.sm', t('af.checking')));
   const chgBox = h('div', h('p.faint.sm', t('common.loading')));
-  Promise.all([api.get('/config/running?target=' + tg), api.get('/config')])
+  Promise.all([api.get('/config/running?target=' + tg, { urgent: true }), api.get('/config', { urgent: true })])
     .then(([run, cand]) => chgBox.replaceChildren(changeList(run, cand)), (e) => chgBox.replaceChildren(h('p.faint.sm', errMsg(e))));
   return new Promise((resolve) => {
     let sent = false;
