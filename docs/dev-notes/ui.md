@@ -181,3 +181,26 @@ candidate followed by the validate → apply hint.
 - Before/after captures and verification: `docs/ui/README.md`.
 - Polling must not steal focus or replace unchanged parts: `keepFocus` (`ui.js`), banner/visor re-render only when their key changes.
 - A value that could not be read is shown as "–"/unknown, never as 0; `live.js` raises `fac:stale` for the banner.
+
+## HackNyang Shared Foundation (2026-12-22, not released)
+
+The console runs inside the shared frame of **HackNyang Shared Foundation 1.0.0** (HSF, Apache-2.0, release asset checked against its SHA-256).
+HSF's own documents are the rules: `ADOPTION`, `STABILITY`, `PERFORMANCE`, `DESIGN`, `ADAPTER`, `VERIFICATION` in the HSF repository.
+
+| Where | What |
+| --- | --- |
+| `frontend/hn/` | Vendored with `tools/vendor.py --no-fonts` (FAC serves the same Pretendard file and a smaller JetBrains Mono). **Never edit**: `hn-foundation.lock.json` holds the hashes, `tests/backend/test_hsf_adoption.py` checks them. Update = run the new HSF `vendor.py` on the same folder |
+| `frontend/index.html` | `hn-foundation.js` with `data-hn-auto data-hn-prefix="fac" data-hn-design="classic"` in `<head>`: stored layout and brightness before the first paint. Keys `fac.theme` (unchanged) and `fac.design`. A browser that never chose gets Classic |
+| `css/fac.brand.css` | The five `--hn-brand*` slots, from FAC's existing values. Light `--hn-brand` is orange-600 `#D0611F` because `#E87532` is 2.78:1 on the light panels (marks need 3:1). `check_contrast.py` passes in all four modes |
+| `css/fac-hsf.css` | FAC's variables as aliases of `--hn-*` (surfaces, text, lines, radius, fonts, shadows, state colours), so every page follows the four modes. Firewall colours (NAT, IPS, reject, zones, categories, the dark scope) stay FAC's. Also the layout of FAC's own top-bar parts and banners |
+| `js/app.js` | `HN.createShell(root, facAdapter(main, topParts()))`. FAC keeps the router (`shell.setActive(page)` from `route()`, no `routing` option), the target switch and commit visor (`actions`), the palette (`search`, Ctrl+K), the safety banners (pinned at the top of `<main>`) |
+| `js/core.js` | `getTheme`/`setTheme` delegate to `HN`; `onThemeChange` listeners hear `hn:theme` |
+
+Rules that came with it:
+- **Timers**: `ctx.every(ms, fn)` for page polling (HSF `every`: only while the tab is shown, at once when it is shown again, never over a read that is still running). `live.js`, the apply-status poll and the confirm countdown use it too. The server keeps the confirm deadline and the automatic rollback, so a hidden tab needs no poll.
+- **Failures**: `api.get` stops waiting after 30 s; `ApiError.kind` is `network | timeout | auth | denied | server | request` and `errorState()` titles say which. A page that keeps old values after a failed read reports it with `stale(name, lastGoodTime)` from `components/live.js` (the shell shows the notice) and clears it on success and on leaving the page.
+- **One action at a time**: `confirmNow`, `rollbackNow`, `extendNow` share one lock; `applyDialog` returns the open dialog instead of opening a second one. `btn()` already disables its own button while it runs.
+- **Motion**: no repeating animation in the frame or on live pages (the "live" dot and the unapplied-changes dot are steady). The topology particles read each lane's shape once (48 points) and draw at most 30 times a second; with no traffic the loop stops (measured 60 → 2 frames/s, the 2 come from data refreshes).
+- **Static files**: the GUI mount is wrapped in `GZipMiddleware`; `/api` never is (it carries the session token: BREACH). `no-cache` stays (upgrades must not mix old and new modules).
+- **Known deviation from HSF DESIGN rule 2**: FAC's primary buttons keep Firewall Orange (FAC brand, ADOPTION §4 "바꾸지 않는 것").
+- **Tests**: `tests/e2e/test_hsf_shell.py` (adapter, four modes, same DOM on switch, pending-change controls in 4 modes x 390/1440 px, hidden tab, failure titles, leak by detached-node count), `tests/backend/test_hsf_adoption.py`, `tests/e2e/ui_audit.py --design ember|classic`, `tests/e2e/perf_compare.py` (before/after on one machine).

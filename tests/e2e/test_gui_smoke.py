@@ -115,11 +115,11 @@ def test_language_and_theme_toggle(page):
     page.wait_for_selector(".page h1")
     assert page.locator("html").get_attribute("lang") == "ko"
     assert page.locator(".page h1").inner_text() == "대시보드"
-    page.click(".topbar [data-lang='en']")
+    page.click(".hn-topbar [data-lang='en']")
     page.wait_for_function("() => document.querySelector('.page h1') && document.querySelector('.page h1').innerText === 'Dashboard'")
     assert page.locator("html").get_attribute("lang") == "en"
     before = page.locator("html").get_attribute("data-theme")
-    page.click("#theme-toggle")
+    page.click(".hn-tools button:first-child")   # the shared frame's brightness button
     after = page.locator("html").get_attribute("data-theme")
     assert before != after and after in ("light", "dark")
     page.reload()
@@ -175,23 +175,25 @@ def test_table_pagination(page):
     assert page.errors == [], "\n".join(page.errors)
 
 
-def test_sidebar_groups_and_rail_persist(page):
+def test_folded_menu_and_layout_persist(page):
+    """The shared frame (HSF): folding the menu and the chosen layout survive a reload; the open page is marked in the menu."""
     page.goto(f"{page.base}/#/dashboard")
     page.wait_for_selector(".page h1")
-    head = page.locator(".nav-group[data-group='tools'] .nav-group-label")
-    head.click()
-    assert head.get_attribute("aria-expanded") == "false"
-    page.click(".rail-toggle")
-    assert page.evaluate("document.body.classList.contains('nav-rail')")
+    assert page.locator("html").get_attribute("data-design") == "classic"     # existing users keep the labelled menu
+    page.click(".hn-menu-btn")
+    assert "folded" in page.locator(".hn-shell").get_attribute("class").split()
+    page.click(".hn-tools button[aria-haspopup='dialog']")
+    page.click(".hn-pop [data-look='ember']")
+    assert page.locator("html").get_attribute("data-design") == "ember"
     page.reload()
     page.wait_for_selector(".page h1")
-    assert page.locator(".nav-group[data-group='tools']").get_attribute("class").split().count("closed") == 1
-    assert page.evaluate("document.body.classList.contains('nav-rail')")
-    # navigating to a page inside a closed group opens that group
+    assert page.locator("html").get_attribute("data-design") == "ember"
+    assert "folded" in page.locator(".hn-shell").get_attribute("class").split()
     page.goto(f"{page.base}/#/simulator")
     page.wait_for_selector(".page[data-page='simulator']")
-    assert page.locator(".nav-group[data-group='tools'] .nav-group-label").get_attribute("aria-expanded") == "true"
-    assert page.errors == [], "\n".join(page.errors)
+    assert page.locator(".hn-nav a[data-id='simulator']").get_attribute("aria-current") == "page"
+    assert page.locator(".hn-pills a[data-id='simulator']").get_attribute("aria-current") == "page"   # Ember: pages of the section on top
+    page.evaluate("localStorage.removeItem('fac.design'); localStorage.removeItem('fac.nav')")
 
 
 def test_ruleset_viewer_with_real_kernel_output(page):

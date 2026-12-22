@@ -1,0 +1,67 @@
+/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.0.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
+   1. FAC's own CSS variables become aliases of the --hn-* tokens, so every existing page follows the four modes
+      (Ember/Classic x light/dark). Firewall-specific colours stay FAC's: actions (NAT, IPS, reject), zones,
+      categories and the dark instrument "scope". The primary button keeps Firewall Orange (FAC brand, ADOPTION §4).
+   2. Layout of FAC's parts that live inside the shared frame: the target switch and the commit "visor" in the top bar,
+      the safety banners (pending confirm, rollback, lockdown) pinned at the top of <main>. */
+:root[data-theme] {
+  --bg: var(--hn-bg-page); --surface: var(--hn-bg-panel); --surface-2: var(--hn-bg-head); --surface-3: var(--hn-bg-muted);
+  --border: var(--hn-line); --border-strong: var(--hn-line-strong);
+  --text: var(--hn-text); --text-2: var(--hn-text-2); --text-3: var(--hn-text-3);
+  --accent-ink: var(--hn-brand-text);
+  --row-hover: var(--hn-bg-hover); --sel: var(--hn-bg-select); --grid: var(--hn-chart-grid);
+  --shadow-1: var(--hn-shadow-1); --shadow-2: var(--hn-shadow-2); --shadow-3: var(--hn-shadow-3);
+  --radius-s: var(--hn-r-chip); --radius: var(--hn-r-btn); --radius-l: var(--hn-r-panel);
+  --font-ui: var(--hn-font-sans); --font-mono: var(--hn-font-mono);
+  /* one meaning per state colour in every mode (HSF DESIGN rule 1): ok, warning, error/drop, info */
+  --ok-ink: var(--hn-ok); --warn-ink: var(--hn-warn); --deny-ink: var(--hn-err); --info-ink: var(--hn-info);
+  --ok-soft: var(--hn-ok-soft); --warn-soft: var(--hn-warn-soft); --deny-soft: var(--hn-err-soft); --info-soft: var(--hn-info-soft);
+  --ok: var(--hn-ok-dot); --warn: var(--hn-warn-dot); --deny: var(--hn-err-dot); --info: var(--hn-info);
+  --focus: 0 0 0 0 transparent;          /* the shared 2 px brand outline (.hn :focus-visible) is the focus ring */
+}
+body.hn { font-size: var(--fs-m); background: var(--hn-bg-side); }
+
+/* FAC's mascot keeps its drawn proportions in the frame of the shared brand; "HackNyang" above "FAC Aegis" fits the 236 px menu */
+.hn-brand .hn-mascot { object-fit: contain; }
+.hn-wordmark { display: grid; line-height: 1.15; }
+.hn-wordmark span { font-size: var(--hn-fs-2xs); font-weight: 600; color: var(--hn-text-2); margin: 0; letter-spacing: 0; }
+
+/* <main> holds the banners and the routed page; the router replaces only #content */
+.fac-main { padding-top: 0; }
+.fac-main > .banners { position: sticky; top: 0; z-index: 5; margin: 0 -24px 12px; }
+.fac-main > .banners:empty { display: none; }
+.fac-main > .content { padding: 0; overflow: visible; max-width: var(--hn-content-max); margin: 16px auto 0; }
+.fac-main > .banners:not(:empty) + .content { margin-top: 0; }
+
+/* top bar: target switch and commit visor (actions of the shared frame) */
+.hn-actions .fac-target { display: flex; align-items: center; gap: 6px; }
+.hn-actions .tb-label { font-size: var(--hn-fs-xs); color: var(--hn-text-3); white-space: nowrap; }
+.hn-actions .fac-lang { margin-left: 2px; }
+@media (max-width: 1180px) { .hn-actions .tb-label, .hn-actions .visor .vlabel { display: none; } }
+@media (max-width: 860px) {
+  .fac-main > .banners { margin: 0 -16px 12px; }
+  .hn-actions .fac-lang button[aria-pressed="true"] { display: none; }   /* one button: the other language */
+  .hn-actions .visor .vtgt, .hn-actions .visor .prompt { display: none; }
+}
+@media (max-width: 520px) {
+  .hn-actions .visor .vbtn:not(.primary) { display: none; }
+  .hn-actions .seg button { padding-left: 7px; padding-right: 7px; }
+}
+/* the smallest phones: brightness stays in the layout picker, so its own button gives way; no button is ever squeezed */
+.hn-topbar > .hn-menu-btn, .hn-tools > * { flex: none; }
+@media (max-width: 420px) {
+  .hn-tools > button:first-child { display: none; }
+  .hn-actions { gap: 6px; }
+  .hn-actions .visor { padding-left: 8px; gap: 6px; }
+  /* the dots repeat what the buttons already say (pressed target, Apply/Confirm shown): they give way to the language */
+  .hn-actions .tgt-dot, .hn-actions .visor .state-dot { display: none; }
+  .hn-actions .seg button { padding-left: 5px; padding-right: 5px; font-size: 12px; }
+}
+
+/* reduced motion: FAC's pages keep their 1 ms rule (end states of one-shot animations), the shared frame gets none at all:
+   a 1 ms transition still animates for a frame and a menu that just appeared missed the focus (HSF 1.0.0 CHANGELOG) */
+@media (prefers-reduced-motion: reduce) {
+  :is(.hn-side, .hn-topbar, .hn-pop, .hn-backdrop), :is(.hn-side, .hn-topbar, .hn-pop) * { animation: none !important; transition: none !important; }
+}
+/* HSF --hn-warn is 4.36:1 on the grey engine result rows in light mode: one shade darker there (amber 800) */
+:root[data-theme="light"] .eng-res .msgs .w { color: #92400E; }

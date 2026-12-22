@@ -88,7 +88,12 @@ def _shot(pg, name):
 def _loaded(pg, sel):
     """Every matching <img> decoded (an SVG with a broken path would have naturalWidth 0)."""
     pg.wait_for_selector(sel)
-    return pg.evaluate("(s) => [...document.querySelectorAll(s)].every(i => i.complete && i.naturalWidth > 0)", sel)
+    ok = "(s) => [...document.querySelectorAll(s)].every(i => i.complete && i.naturalWidth > 0)"
+    try:  # the frame inserts the image from script: give it time to decode instead of reading it at once
+        pg.wait_for_function(ok, arg=sel, timeout=5000)
+    except Exception:  # noqa: BLE001 - reported by the assert below
+        pass
+    return pg.evaluate(ok, sel)
 
 
 @pytest.mark.parametrize("lang,theme", [("ko", "dark"), ("en", "light")])
@@ -107,12 +112,13 @@ def test_login_screen(login_app, browser, lang, theme):
 def test_shell_brand_and_about(open_app, browser, lang, theme):
     ctx, pg, errors = _page(browser, lang, theme)
     pg.goto(open_app + "/#/dashboard")
-    assert _loaded(pg, ".sidebar .brand img")
-    assert pg.inner_text(".sidebar .brand-name").replace("\n", " ").strip() == "HackNyang FAC Aegis"
-    assert pg.get_attribute(".sidebar .brand", "aria-label") == NAME
-    # the brand block did not grow: name and sub stay on one line each, inside the sidebar
-    box = pg.eval_on_selector(".sidebar .brand-name", "e => { const r = e.getBoundingClientRect(); const p = e.parentElement.getBoundingClientRect(); return [r.height, e.scrollWidth, e.clientWidth, p.width]; }")
-    assert box[0] < 22 and box[1] <= box[2] + 1, box
+    assert _loaded(pg, ".hn-brand img")
+    assert pg.inner_text(".hn-wordmark").replace("\n", " ").strip() == "HackNyang FAC Aegis"
+    assert pg.get_attribute(".hn-brand", "title") == NAME
+    assert pg.get_attribute(".hn-brand img", "alt") == NAME
+    # the wordmark fits the menu: two short lines ("HackNyang" over "FAC Aegis"), nothing cut off
+    box = pg.eval_on_selector(".hn-wordmark", "e => { const r = e.getBoundingClientRect(); return [r.height, e.scrollWidth, e.clientWidth, e.closest('.hn-side').getBoundingClientRect().right - r.right]; }")
+    assert box[0] < 40 and box[1] <= box[2] + 1 and box[3] >= 0, box
     assert NAME in pg.title()
     _shot(pg, f"shell-{lang}-{theme}")
     pg.goto(open_app + "/#/about")
@@ -126,14 +132,14 @@ def test_shell_brand_and_about(open_app, browser, lang, theme):
 def test_rail_and_narrow_sidebar(open_app, browser):
     ctx, pg, errors = _page(browser, "ko", "dark", width=900)
     pg.goto(open_app + "/#/dashboard")
-    assert _loaded(pg, ".sidebar .brand img")
+    assert _loaded(pg, ".hn-brand img")
     _shot(pg, "narrow-ko-dark")
     ctx.close()
     ctx, pg, errors = _page(browser, "en", "dark")
     pg.add_init_script("localStorage.setItem('fac.navRail','true')")
     pg.goto(open_app + "/#/dashboard")
-    pg.wait_for_selector("body.nav-rail")
-    assert pg.eval_on_selector(".sidebar .brand img", "i => i.getBoundingClientRect().width") > 20
+    pg.wait_for_selector(".hn-shell.folded")      # the old icon-rail choice became the shared folded menu
+    assert pg.eval_on_selector(".hn-brand img", "i => i.getBoundingClientRect().width") > 20
     _shot(pg, "rail-en-dark")
     assert not errors, errors
     ctx.close()

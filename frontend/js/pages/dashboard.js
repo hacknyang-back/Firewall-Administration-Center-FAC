@@ -8,7 +8,7 @@ import { kpiStrip } from '../components/kpi.js';
 import { mountLiveTopology } from '../components/topology.js';
 import { eventFeed, collectEvents } from '../components/eventfeed.js';
 import { inspectionFlow } from '../components/pipeline.js';
-import { live, history, pushThroughput, totalSeries, counterHistory } from '../components/live.js';
+import { live, history, pushThroughput, totalSeries, counterHistory, stale } from '../components/live.js';
 import { aggregatePairs, appOf, groupBy } from '../components/netmodel.js';
 import { icon } from '../components/icons.js';
 import { getApply, onApply } from '../state.js';
@@ -300,11 +300,18 @@ export async function renderDashboard(el, ctx) {
       h('div.c-12', cliBox([`${tg === 'lab' ? 'ip netns exec fac-fw ' : ''}nft -j list table inet fac`, `${tg === 'lab' ? 'ip netns exec fac-fw ' : ''}conntrack -L -o extended`, `${tg === 'lab' ? 'ip netns exec fac-fw ' : ''}cat /proc/net/dev`]))));
 
 
+  let lastOk = Date.now();
   async function load() {
     try {
       [d, engines] = await Promise.all([api.get('/dashboard?target=' + tg), api.get('/engines').catch(() => engines)]);
-    } catch { return; }
+    } catch (e) {
+      // the values on screen stay, with the shell's notice that they are from the last good read (never "live" in silence)
+      if (ctx.isCurrent() && e.status !== 401) stale('dashboard', lastOk);
+      return;
+    }
     if (!ctx.isCurrent()) return;
+    lastOk = Date.now();
+    stale('dashboard', null);
     paintStatic();
     loadEvents();
   }
@@ -315,6 +322,6 @@ export async function renderDashboard(el, ctx) {
   api.get('/engines').then((e) => { engines = e; if (ctx.isCurrent()) paintStatic(); }).catch(() => {});
   poller(ctx, loadEngines, 10000);
   loadEvents();
-  const iv = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10000);
-  ctx.onCleanup(() => clearInterval(iv));
+  ctx.every(10000, load);
+  ctx.onCleanup(() => stale('dashboard', null));
 }

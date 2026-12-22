@@ -116,7 +116,13 @@ function showResult(title, ...body) {
   return m;
 }
 
-export async function applyDialog(tg = target.get()) {
+// One apply dialog at a time: a second click on "apply" while it is open brings nothing new
+let applyOpen = null;
+export function applyDialog(tg = target.get()) {
+  if (!applyOpen) applyOpen = openApply(tg).finally(() => { applyOpen = null; });
+  return applyOpen;
+}
+async function openApply(tg) {
   let timeoutDefault = 60;
   try { timeoutDefault = (await getConfig()).settings.confirm_timeout_sec; } catch { /* default */ }
   const msg = input('', { placeholder: t('apply.messagePh') });
@@ -169,7 +175,12 @@ export async function applyDialog(tg = target.get()) {
 
 let lastSteps = null;
 
-export async function confirmNow() {
+// Confirm, rollback and extend act on the one pending change: while one of them is on its way, another click (in the
+// banner, the visor or the countdown) does not send a second request; it gets the answer of the first.
+let acting = null;
+const exclusive = (fn) => (...a) => acting || (acting = fn(...a).finally(() => { acting = null; }));
+
+export const confirmNow = exclusive(async () => {
   const id = getApply().pending?.id;
   let r;
   // only a connection made after the change proves that this browser still gets in; the server closes the older ones
@@ -181,20 +192,20 @@ export async function confirmNow() {
   await refreshApply();
   if (r.ok) toast(t('apply.committed', { rev: r.revision }), 'ok'); else toast(r.error || t('err.unknown'), 'error');
   return r;
-}
-export async function rollbackNow() {
+});
+export const rollbackNow = exclusive(async () => {
   const r = await api.post('/rollback', { id: getApply().pending?.id });
   await refreshApply();
   if (r.ok) toast(t('apply.rolledBack'), 'warn'); else toast(r.error || t('err.unknown'), 'error');
   if ((r.results || []).length) showResult(t('af.rbTitle'), h('div.mini-h', t('af.rbResults')), stepTimeline(r.results));
   return r;
-}
-export async function extendNow(seconds = 60) {
+});
+export const extendNow = exclusive(async (seconds = 60) => {
   const r = await api.post('/confirm/extend', { seconds, id: getApply().pending?.id });
   await refreshApply();
   if (r.ok) toast(t('af.extended'), 'ok'); else toast(r.error || t('err.unknown'), 'error');
   return r;
-}
+});
 
 export const secondsLeft = (p) => (p && p.deadline ? Math.max(0, Math.ceil(p.deadline - (Date.now() / 1000 + (window.__facSkew || 0)))) : null);
 
@@ -225,7 +236,7 @@ export function countdownModal() {
     confirmB.disabled = false;
   } });
   const rbB = btn(t('pending.rollback'), { kind: 'danger', icon: 'refresh', onclick: async () => { close(); await rollbackNow().catch((e) => toast(errMsg(e), 'error')); } });
-  const extB = btn(t('af.extend'), { sm: true, icon: 'plus', attrs: { 'data-testid': 'confirm-extend' }, onclick: async () => { const r = await extendNow(60); if (r.ok) total = null; } });
+  const extB = btn(t('af.extend'), { sm: true, icon: 'plus', attrs: { 'data-testid': 'confirm-extend' }, onclick: async () => { try { if ((await extendNow(60)).ok) total = null; } catch (e) { toast(errMsg(e), 'error'); } } });
   const stepsBox = h('div');
   const lost = h('div', { role: 'alert' });
   let m;
@@ -247,11 +258,14 @@ export function countdownModal() {
     body: h('div', h('p.muted', { style: { margin: 0 } }, t('apply.confirmBody', { target: tName(getApply().pending?.target || target.get()) })), num,
       h('div.countbar', { style: { width: '100%' } }, bar), lost, h('div.extend-row', extB), stepsBox),
     footer: [rbB, confirmB],
-    onClose: () => { openCountdown = null; off(); clearInterval(iv); },
+    onClose: () => { openCountdown = null; off(); stop(); },
   });
   openCountdown = m;
   const off = onApply(tick);
-  const iv = setInterval(() => { tick(getApply()); refreshApply(); }, 1000);   // counts down without the server, too
+  // the seconds move every second even when the server does not answer (the tick never waits for the read);
+  // never two status reads at once, none while the tab is hidden (the server keeps the deadline)
+  let reading = null;
+  const stop = window.HN.every(1000, () => { tick(getApply()); reading ||= refreshApply().finally(() => { reading = null; }); });
   function close() { if (openCountdown) m.close(); }
 }
 export { errMsg };

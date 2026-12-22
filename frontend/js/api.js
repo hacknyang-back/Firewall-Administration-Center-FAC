@@ -1,8 +1,19 @@
 // Thin REST client for the FAC backend. Every mutating call sends X-FAC-Request
 // (CSRF guard). All functions return parsed JSON or throw ApiError.
+import { t } from './core.js';
+
+/** kind says why, so a screen never shows "could not reach the server" as "nothing there":
+ *  network (no answer) · timeout · auth (401) · denied (403) · server (5xx) · request (other 4xx) */
 export class ApiError extends Error {
-  constructor(status, detail) { super(typeof detail === 'string' ? detail : JSON.stringify(detail)); this.status = status; this.detail = detail; }
+  constructor(status, detail, kind) {
+    super(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    this.status = status; this.detail = detail;
+    this.kind = kind || (status === 401 ? 'auth' : status === 403 ? 'denied' : status >= 500 ? 'server' : 'request');
+  }
 }
+// A read that has not answered in this time is reported as such instead of leaving the screen loading. Changes have no
+// limit here: an apply may take long, and its outcome is decided and kept by the server (confirm window, rollback).
+const READ_TIMEOUT_MS = 30000;
 
 // The login lives in this tab only and travels in a header. A cookie would also be sent to every other
 // web server on the same host, whatever its port.
@@ -27,7 +38,12 @@ async function send(method, path, body, { signal, edu } = {}) {
   if (session.get()) opt.headers['X-FAC-Session'] = session.get();
   if (edu || (draftOpen && target.get() === 'lab')) opt.headers['X-FAC-Draft'] = 'edu';
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  const r = await fetch('/api' + path, opt);
+  let r;
+  try { r = await fetch('/api' + path, opt); } catch (e) {
+    if (e.name === 'TimeoutError') throw new ApiError(0, t('err.timeout'), 'timeout');
+    if (e.name === 'AbortError') throw e;   // the caller cancelled (page left): not a failure to report
+    throw new ApiError(0, t('err.network'), 'network');
+  }
   noteDraft(r);
   if (!r.ok) {
     const data = (r.headers.get('content-type') || '').includes('json') ? await r.json() : await r.text();
@@ -41,7 +57,7 @@ async function req(method, path, body, o) {
   return (r.headers.get('content-type') || '').includes('json') ? r.json() : r.text();
 }
 const client = (o) => ({
-  get: (p, more) => req('GET', p, undefined, { ...o, ...more }),
+  get: (p, more) => req('GET', p, undefined, { signal: AbortSignal.timeout(READ_TIMEOUT_MS), ...o, ...more }),
   post: (p, b = {}) => req('POST', p, b, o),
   put: (p, b) => req('PUT', p, b, o),
   del: (p) => req('DELETE', p, undefined, o),

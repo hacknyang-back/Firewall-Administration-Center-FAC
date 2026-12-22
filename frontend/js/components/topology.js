@@ -38,6 +38,8 @@ registerStrings('en', {
 const reduce = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const lw = (bps) => 1.5 + Math.min(5.5, Math.max(0, Math.log10((bps || 0) + 1) - 2) * 0.85);
 const pcount = (bps) => (bps > 800 ? Math.min(7, Math.max(1, Math.round(Math.log10(bps) - 2.4))) : 0);
+const SAMPLES = 48;              // points per lane; particles move between them
+const FRAME_MS = 1000 / 30;     // 30 drawings a second are smooth for dots; 60 doubled the work
 const pspeed = (bps) => 0.12 + Math.min(0.5, Math.max(0, Math.log10((bps || 0) + 1) - 3) * 0.07);   // path fraction / second
 
 function sig(m) {
@@ -237,7 +239,12 @@ export function createTopology({ compact = false, onSelect } = {}) {
     const want = reduce() ? 0 : pcount(bps);
     const arr = l.parts[lane] || (l.parts[lane] = []);
     const path = lane ? l.lout : l.lin;
-    if (!l.len[lane]) { try { l.len[lane] = path.getTotalLength(); } catch { l.len[lane] = 0; } }
+    if (!l.len[lane]) {
+      try { l.len[lane] = path.getTotalLength(); } catch { l.len[lane] = 0; }
+      // the lane's shape, read once: reading it in every frame forced a layout per particle (about 250 layouts a second)
+      l.pts = l.pts || [null, null];
+      l.pts[lane] = l.len[lane] ? Array.from({ length: SAMPLES + 1 }, (_, i) => { const p = path.getPointAtLength((l.len[lane] * i) / SAMPLES); return [p.x, p.y]; }) : null;
+    }
     while (arr.length < want) {
       const c = h('circle.tp-p', { r: 2.6, fill: l.color, class: lane ? 'out' : null });
       l.gParts.append(c);
@@ -250,23 +257,25 @@ export function createTopology({ compact = false, onSelect } = {}) {
   function frame(now) {
     raf = 0;
     if (destroyed || !el.isConnected) return;
+    if (now - lastT < FRAME_MS - 2) { raf = requestAnimationFrame(frame); return; }
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
+    let moving = 0;
     if (document.visibilityState !== 'hidden') {
       refs?.links.forEach((l) => [0, 1].forEach((lane) => {
-        const arr = l.parts[lane];
-        if (!arr || !arr.length) return;
-        const path = lane ? l.lout : l.lin;
-        const L = l.len[lane];
+        const arr = l.parts[lane], pts = l.pts?.[lane];
+        if (!arr || !arr.length || !pts) return;
+        moving += arr.length;
         arr.forEach((p) => {
           p.f = (p.f + dt * arr.speed) % 1;
-          const pt = path.getPointAtLength(p.f * L);
-          p.c.setAttribute('cx', pt.x.toFixed(1)); p.c.setAttribute('cy', pt.y.toFixed(1));
+          const x = p.f * SAMPLES, i = Math.floor(x), k = x - i, a = pts[i], b = pts[Math.min(SAMPLES, i + 1)];
+          p.c.setAttribute('cx', (a[0] + (b[0] - a[0]) * k).toFixed(1)); p.c.setAttribute('cy', (a[1] + (b[1] - a[1]) * k).toFixed(1));
           p.c.setAttribute('opacity', (Math.sin(p.f * Math.PI) * 0.9 + 0.1).toFixed(2));
         });
       }));
-    }
-    raf = requestAnimationFrame(frame);
+    } else moving = 1;
+    // nothing moves (no traffic): no frames at all until the next sample brings particles (paint() starts the loop again)
+    if (moving) raf = requestAnimationFrame(frame);
   }
 
   function update(patch) {

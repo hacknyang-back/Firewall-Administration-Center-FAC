@@ -2,8 +2,6 @@
    Layout: dark graphite sidebar | top bar with the "visor" commit indicator | dense content. */
 
 :root {
-  --sidebar-w: 236px;
-  --topbar-h: 56px;
   --row-h: 34px;
   --fs-xs: 11px; --fs-s: 12px; --fs-m: 13px; --fs-l: 14px; --fs-xl: 16px; --fs-xxl: 22px; --fs-kpi: 22px;
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
@@ -52,119 +50,13 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 .right { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 
-/* ------------------------------------------------------------------ shell */
-.shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); height: 100vh; }
-.sidebar {
-  background: var(--nav-bg); color: var(--nav-text); display: flex; flex-direction: column; min-height: 0;
-  border-right: 1px solid rgba(255,255,255,.04);
-}
-.brand { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; color: #fff; }
-.brand img { width: 38px; height: 34px; flex: none; }
-.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; line-height: 1.15; }
-.brand-name b { color: var(--brand-red); font-weight: 700; }
-.brand-aegis { font-weight: 500; font-size: 13px; color: #C9D1DA; }
-.brand-sub { font-size: 10.5px; white-space: nowrap; color: #7F8A96; line-height: 1.2; }
-.nav { overflow-y: auto; padding: 4px 10px 16px; flex: 1; scrollbar-width: thin; scrollbar-color: #2a323c transparent; }
-.edu-entries { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 0 6px; }
-.edu-entry {
-  display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 8px 9px; border-radius: 8px; color: #fff;
-  background: #1A212A; border: 1px solid #262E38; font-size: 12.5px; line-height: 1.25;
-}
-.edu-entry b { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
-.edu-entry span { grid-column: 1 / -1; font-weight: 400; font-size: 11px; color: #95A0AD; margin-top: 3px; }
-.edu-entry svg { width: 16px; height: 16px; color: var(--fac-orange); }
-.edu-entry:hover { text-decoration: none; border-color: #3A4450; background: #212933; }
-.edu-entry.active { border-color: var(--fac-orange); background: rgba(232,117,50,.12); }
-.nav-group { margin-top: 6px; }
-.nav-group-label {
-  display: flex; align-items: center; width: 100%; gap: 6px; border: 0; background: none; cursor: pointer; text-align: left;
-  font-size: 11.5px; color: #95A0AD; padding: 7px 8px 5px; font-weight: 600; border-radius: 6px; letter-spacing: .01em;
-}
-.nav-group-label:hover { color: #E2E8EF; }
-.nav-group-label svg { width: 14px; height: 14px; margin-left: auto; transition: transform var(--dur-2) var(--ease); opacity: .7; }
-.nav-group.closed .nav-group-label svg { transform: rotate(-90deg); }
-.nav-group.closed .nav-list { display: none; }
-.nav-list { display: grid; gap: 1px; }
-.nav a.nav-item {
-  display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; color: var(--nav-text);
-  font-size: 13px; position: relative; min-height: 32px;
-}
-.nav a.nav-item svg { width: 17px; height: 17px; flex: none; opacity: .72; }
-.nav a.nav-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav a.nav-item:hover { background: #1B222B; color: #fff; text-decoration: none; }
-.nav a.nav-item.active { background: linear-gradient(90deg, rgba(232,117,50,.16), rgba(232,117,50,.04) 70%); color: var(--nav-active); font-weight: 600; }
-.nav a.nav-item.active::before {
-  content: ""; position: absolute; left: -10px; top: 5px; bottom: 5px; width: 3px; border-radius: 0 3px 3px 0; background: var(--fac-orange);
-}
-.nav a.nav-item.active svg { opacity: 1; color: var(--fac-orange); }
-.nav-foot { padding: 8px 10px 8px 16px; border-top: 1px solid #1F262F; font-size: 11px; color: #95A0AD; display: flex; align-items: center; gap: 8px; }
-.nav-foot .nav-by { margin-left: auto; }
-.rail-toggle { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 6px; border: 1px solid #262E38; background: transparent; color: #AEB8C4; cursor: pointer; }
-.rail-toggle:hover { color: #fff; background: #1B222B; }
-.rail-toggle svg { width: 15px; height: 15px; }
-
-/* icon rail (desktop): labels hidden, every item keeps its title tooltip and aria name */
-@media (min-width: 901px) {
-  body.nav-rail { --sidebar-w: 64px; }
-  body.nav-rail .brand { justify-content: center; padding: 14px 0 12px; }
-  body.nav-rail .brand > div, body.nav-rail .nav-group-label span, body.nav-rail .nav-group-label svg,
-  body.nav-rail .nav a.nav-item span, body.nav-rail .edu-entry b, body.nav-rail .edu-entry span,
-  body.nav-rail .nav-foot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  body.nav-rail .nav { padding: 4px 8px 16px; }
-  body.nav-rail .edu-entries { grid-template-columns: 1fr; }
-  body.nav-rail .edu-entry { grid-template-columns: 1fr; justify-items: center; padding: 8px 0; }
-  body.nav-rail .nav-group-label { height: 1px; padding: 0; margin: 8px 6px; background: #232B35; pointer-events: none; }
-  body.nav-rail .nav-group.closed .nav-list { display: grid; }
-  body.nav-rail .nav a.nav-item { justify-content: center; padding: 7px 0; }
-  body.nav-rail .nav a.nav-item.active::before { left: -8px; }
-  body.nav-rail .nav-foot { justify-content: center; padding: 8px 0; }
-  body.nav-rail .rail-toggle svg { transform: scaleX(-1); }
-}
-
-.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.topbar {
-  min-height: var(--topbar-h); flex: none; display: flex; align-items: center; gap: 12px; padding: 0 20px;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-}
-.crumb { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 13px; color: var(--text-3); white-space: nowrap; }
-.crumb .crumb-sep { color: var(--text-3); }
-.crumb strong { color: var(--text); font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
-.topbar .spacer { flex: 1; }
-.tb-ops, .tb-prefs { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.tb-label { font-size: 12px; color: var(--text-3); white-space: nowrap; }
-.tb-prefs { padding-left: 12px; border-left: 1px solid var(--border); flex: none; }
-/* when the row gets short the state text gives way (full text in the tooltip), never a button */
-.tb-ops .seg, .visor > * { flex: none; }
+/* ------------------------------------------------------------------ shell
+   The frame (menu, top bar, drawer, layout and brightness modes) is HackNyang Shared Foundation (hn/dist, css/fac-hsf.css).
+   FAC keeps its own parts inside it: target switch, commit visor, safety banners, command palette. */
 .visor { min-width: 0; }
+.visor > * { flex: none; }
+/* when the row gets short the state text gives way (full text in the tooltip), never a button */
 .visor .vlabel { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-/* narrow screens: sidebar becomes a drawer opened from the top bar */
-.icon-btn.nav-toggle { display: none; }
-@media (max-width: 900px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: fixed; inset: 0 auto 0 0; width: min(280px, 85vw); z-index: 60; transform: translateX(-100%);
-    transition: transform .2s ease; box-shadow: 0 0 40px rgba(0,0,0,.35); }
-  body.nav-open .sidebar { transform: none; }
-  body.nav-open::after { content: ""; position: fixed; inset: 0; background: rgba(8,12,17,.45); z-index: 55; }
-  .icon-btn.nav-toggle { display: inline-flex; }
-  .topbar { gap: 8px; padding: 0 12px; }
-  .topbar .cmdk-btn, .topbar .tb-label, .crumb .crumb-group, .crumb .crumb-sep, .rail-toggle { display: none; }
-  .tb-prefs { padding-left: 0; border-left: 0; }
-}
-/* phones, and wherever one row is too short for all buttons: two rows - page + preferences, then target + commit state */
-@media (max-width: 1100px) {
-  .topbar { flex-wrap: wrap; row-gap: 8px; padding: 8px 12px; }
-  .topbar .spacer { display: none; }
-  .crumb { flex: 1; }
-  .tb-ops { order: 3; flex: 1 0 100%; justify-content: space-between; }
-  .tb-ops .visor .vlabel { display: inline; }
-  .tb-prefs .seg button { padding: 4px 8px; }
-}
-@media (max-width: 420px) {
-  .tb-ops .seg button { padding: 4px 8px; }
-  .tb-ops .visor { gap: 6px; padding-left: 9px; }
-  .tb-ops .visor .vlabel { display: none; }
-}
 
 /* segmented control */
 .seg { display: inline-flex; background: var(--surface-3); border-radius: 8px; padding: 2px; gap: 2px; }
@@ -184,7 +76,7 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 }
 .visor .prompt { font-family: var(--font-mono); font-weight: 700; color: #fff; letter-spacing: -.04em; }
 .visor .state-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(31,157,85,.25); }
-.visor.dirty .state-dot { background: var(--fac-orange); box-shadow: 0 0 0 3px rgba(232,117,50,.3); animation: blink 1.6s ease-in-out infinite; }
+.visor.dirty .state-dot { background: var(--fac-orange); box-shadow: 0 0 0 3px rgba(232,117,50,.3); }   /* no blinking: the label says it (HSF DESIGN rule 5) */
 .visor.pending .state-dot { background: var(--warn); }
 .visor.off .state-dot { background: var(--deny); box-shadow: none; }
 .visor .vbtn {
@@ -195,7 +87,6 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 .visor .vbtn.primary { background: var(--fac-orange); color: #111; }
 .visor .vbtn.primary:hover { background: var(--fac-orange-600); }
 .visor.synced { padding-right: 12px; }
-@keyframes blink { 50% { opacity: .45; } }
 
 .icon-btn {
   width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--border);
@@ -213,11 +104,16 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 .banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .banner-text code { user-select: all; }
 .banner .count { font-family: var(--font-mono); font-weight: 700; font-size: 15px; min-width: 3.5ch; text-align: right; }
+/* narrow screens: the text takes its own row and the buttons wrap below it, never off the edge (Confirm must stay reachable) */
+@media (max-width: 860px) {
+  .banner { flex-wrap: wrap; row-gap: 8px; padding: 9px 16px; }
+  .banner .ptext, .banner .banner-text { flex: 1 1 calc(100% - 40px); }
+  .banner .grow { display: none; }
+}
 .countbar { height: 4px; border-radius: 2px; background: rgba(0,0,0,.08); width: 140px; overflow: hidden; }
 .countbar > i { display: block; height: 100%; background: var(--warn); transition: width 1s linear; }
 
-.content { flex: 1; overflow-y: auto; min-height: 0; }
-.page { padding: 18px 24px 48px; max-width: 1680px; }
+.page { padding: 0 0 24px; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .page-head h1 { font-size: var(--fs-xxl); line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.015em; }
 .page-head p { margin: 4px 0 0; color: var(--text-2); max-width: 86ch; font-size: 13px; }
@@ -620,10 +516,8 @@ details.cli .cmd button:hover { color: #fff; }
 .login-form .row.opts { justify-content: space-between; }
 @media (max-width: 900px) { .login-wrap { grid-template-columns: 1fr; } .login-art { display: none; } }
 
-/* small screens: collapse sidebar text width a little */
+/* smaller screens: the commit state keeps its dot and buttons, the label goes to the tooltip */
 @media (max-width: 1100px) {
-  :root { --sidebar-w: 208px; }
-  .page { padding: 18px 18px 40px; }
   .visor .vlabel { display: none; }
 }
 .banner > svg { width: 16px; height: 16px; flex: none; }
@@ -653,8 +547,7 @@ details.cli .cmd button:hover { color: #fff; }
 .led.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
 .led.warn { background: var(--warn); border-radius: 2px; transform: rotate(45deg) scale(.85); }
 .led.bad { background: var(--deny); border-radius: 2px; }
-.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; animation: livepulse 2s ease-in-out infinite; }
-@keyframes livepulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }   /* steady: a repeating pulse cost frames on every live page */
 
 /* ---------- Scope: the dark instrument window (cat visor), same in both themes */
 .scope {
@@ -1025,8 +918,9 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .report-sheet h2 { margin: 0 0 4px; font-size: 18px; }
 .report-sheet h3 { margin: 22px 0 8px; font-size: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 @media print {
-  .sidebar, .topbar, .banners, .page-head .actions, .no-print { display: none !important; }
-  .shell { display: block; height: auto; } .content { overflow: visible; } .report-sheet { border: 0; box-shadow: none; }
+  .hn-side, .hn-topbar, .hn-backdrop, .hn-skip, .banners, .page-head .actions, .no-print { display: none !important; }
+  .hn-shell, .hn-frame { display: block; height: auto; margin: 0; background: none; } .hn-main { overflow: visible; padding: 0; }
+  .report-sheet { border: 0; box-shadow: none; }
 }
 
 /* ---------- Page head: icon + live marker */

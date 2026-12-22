@@ -1,0 +1,277 @@
+"""HackNyang Shared Foundation (HSF 1.0.0) in the FAC console: the shared frame, its four modes, and the stability and
+"doing less" rules of HSF docs/STABILITY.md and docs/PERFORMANCE.md as they apply to FAC.
+
+Starts the real backend (temp data dir, FAC_AUTH=off). Applies nothing: the pending change of the safety test is a
+pretended /api/apply/status answer, and its Confirm/Rollback answers are pretended too.
+Run: pytest -q tests/e2e/test_hsf_shell.py
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+BACKEND = ROOT / "backend"
+CHROME = next((p for p in (os.environ.get("FAC_CHROME"), "/usr/bin/google-chrome", shutil.which("google-chrome"),
+                            shutil.which("chromium"), shutil.which("chromium-browser")) if p and os.path.exists(p)), None)
+sync_api = pytest.importorskip("playwright.sync_api")
+if not CHROME:
+    pytest.skip("Chrome/Chromium not available", allow_module_level=True)
+
+MODES = [(d, t) for d in ("classic", "ember") for t in ("light", "dark")]
+HIDDEN = ("v => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); Object.defineProperty(document, "
+          "'visibilityState', { value: v ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }")
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def server():
+    port = _free_port()
+    data = tempfile.mkdtemp(prefix="fac-hsf-")
+    env = dict(os.environ, FAC_DATA_DIR=data, FAC_AUTH="off", FAC_LAB_PREFIX="hs")
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "--factory", "fac.app:create_app", "--host", "127.0.0.1",
+                             "--port", str(port)], cwd=BACKEND, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(150):
+        try:
+            urllib.request.urlopen(base + "/api/me", timeout=1)
+            break
+        except Exception:
+            if proc.poll() is not None:
+                pytest.fail("backend exited during startup")
+            time.sleep(0.1)
+    yield base
+    proc.terminate()
+    try:
+        proc.wait(5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    shutil.rmtree(data, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        yield b
+        b.close()
+
+
+def _open(browser, base, route="dashboard", design="classic", theme="light", width=1440, target="host"):
+    ctx = browser.new_context(viewport={"width": width, "height": 844 if width < 500 else 900})
+    ctx.add_init_script(f"localStorage.setItem('fac.design','{design}'); localStorage.setItem('fac.theme','{theme}');"
+                        f"localStorage.setItem('fac.target','{target}'); localStorage.setItem('fac.lang','ko');")
+    pg = ctx.new_page()
+    pg.problems = []
+    pg.on("pageerror", lambda e: pg.problems.append(f"pageerror: {e}"))
+    pg.on("console", lambda m: (m.type == "error" or "[hn-shell]" in m.text) and pg.problems.append(f"console: {m.text}"))
+    pg.goto(f"{base}/#/{route}")
+    pg.wait_for_selector(f".page[data-page='{route}'] h1")
+    return ctx, pg
+
+
+def test_adapter_valid_and_modes_applied(browser, server):
+    """HSF validateAdapter() runs inside createShell and warns '[hn-shell] …' for every problem: there must be none.
+    Every FAC page is in the menu, each mode is applied before the first paint, and the default stays Classic."""
+    for design, theme in MODES:
+        ctx, pg = _open(browser, server, design=design, theme=theme)
+        assert pg.evaluate("[document.documentElement.dataset.design, document.documentElement.dataset.theme]") == [design, theme]
+        ids = pg.evaluate("[...document.querySelectorAll('.hn-nav a[data-id]')].map(a => a.dataset.id)")
+        for page in ("easy", "learn", "dashboard", "boarding", "policies", "nat", "sessions", "threats", "ids", "vpn", "qos",
+                     "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "trust", "about", "lab", "topology"):
+            assert page in ids, page
+        assert len(ids) == len(set(ids)) == 33   # 31 console pages + Easy Center + Learning Center
+        assert pg.locator(".hn-nav a[data-id='dashboard']").get_attribute("aria-current") == "page"
+        assert not pg.problems, pg.problems
+        ctx.close()
+    ctx = browser.new_context()
+    pg = ctx.new_page()
+    pg.goto(server + "/#/dashboard")
+    pg.wait_for_selector(".page h1")
+    assert pg.evaluate("document.documentElement.dataset.design") == "classic"   # a browser that never chose keeps FAC's layout
+    ctx.close()
+
+
+def test_mode_switch_keeps_the_page(browser, server):
+    """Same DOM in both layouts: switching the mode does not rebuild <main> or lose what is being typed."""
+    ctx, pg = _open(browser, server, route="addresses")
+    pg.evaluate("window.__main = document.querySelector('main'); window.__page = document.querySelector('.page')")
+    for design, theme in (("ember", "dark"), ("classic", "dark"), ("ember", "light")):
+        pg.evaluate(f"HN.setDesign('{design}'); HN.setTheme('{theme}')")
+        assert pg.evaluate("window.__main === document.querySelector('main') && window.__page.isConnected")
+    assert pg.evaluate("localStorage.getItem('fac.design')") == "ember"
+    assert not pg.problems, pg.problems
+    ctx.close()
+
+
+@pytest.mark.parametrize("design,theme", MODES)
+@pytest.mark.parametrize("width", [390, 1440])
+def test_pending_change_controls_reachable(browser, server, design, theme, width):
+    """Firewall safety kept inside the shared frame: with a change waiting for confirmation, Confirm, Rollback and the
+    countdown are visible and on top (not covered) in every mode and width, also after scrolling the page."""
+    ctx = browser.new_context(viewport={"width": width, "height": 844 if width < 500 else 900})
+    ctx.add_init_script(f"localStorage.setItem('fac.design','{design}'); localStorage.setItem('fac.theme','{theme}'); localStorage.setItem('fac.target','lab')")
+    now = time.time()
+    status = ('{"pending": {"id": "t1", "target": "lab", "started": %f, "deadline": %f, "steps": []}, "dirty": false, "now": %f,'
+              ' "last_event": null, "alerts": [], "live": {"state": "loaded", "expected": true}}') % (now, now + 600, now)
+    ctx.route("**/api/apply/status*", lambda r: r.fulfill(status=200, content_type="application/json", body=status))
+    ctx.route("**/api/confirm", lambda r: r.fulfill(status=200, content_type="application/json", body='{"ok": true, "revision": 1}'))
+    pg = ctx.new_page()
+    pg.goto(server + "/#/policies")
+    pg.wait_for_selector(".banner.pending .btn.primary")
+    pg.evaluate("document.querySelector('main').scrollTop = 10000")
+    pg.wait_for_timeout(200)
+    hidden = pg.evaluate("""() => [...document.querySelectorAll('.banner.pending .btn, .banner.pending .count')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        if (!r.width || r.bottom < 0 || r.top > innerHeight) return true;
+        const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        return !b.contains(hit);
+      }).map((b) => b.innerText)""")
+    assert not hidden, hidden
+    assert pg.locator(".banner.pending .btn").count() >= 3      # extend, rollback, confirm
+    pg.locator(".banner.pending .btn.primary").click()          # confirm: one request, answered by the pretend server
+    pg.wait_for_timeout(300)
+    ctx.close()
+
+
+def test_countdown_moves_while_the_server_is_silent(browser, server):
+    """The confirm countdown (dialog and banner) keeps falling when status reads hang: the timers never wait for a read."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.target','lab')")
+    now = time.time()
+    status = ('{"pending": {"id": "t1", "target": "lab", "started": %f, "deadline": %f, "steps": []}, "dirty": false, "now": %f,'
+              ' "last_event": null, "alerts": [], "live": {"state": "loaded", "expected": true}}') % (now, now + 600, now)
+    silent = []
+
+    def answer(r):      # once silent, the request is never answered (it hangs until the page closes)
+        if not silent:
+            r.fulfill(status=200, content_type="application/json", body=status)
+
+    ctx.route("**/api/apply/status*", answer)
+    pg = ctx.new_page()
+    pg.goto(server + "/#/policies")
+    pg.wait_for_selector(".banner.pending .btn.primary")
+    pg.locator(".hn-topbar .visor .vbtn.primary").click()
+    pg.wait_for_selector(".big-count")
+    silent.append(True)                                          # from here on no status read is answered
+    secs = lambda: (int(pg.inner_text(".big-count").rstrip("s")), int(pg.inner_text(".banner.pending .count").rstrip("s")))
+    pg.wait_for_timeout(1500)
+    a = secs()
+    pg.wait_for_timeout(4000)
+    b = secs()
+    assert a[0] - b[0] >= 3 and a[1] - b[1] >= 3, (a, b)
+    ctx.close()
+
+
+
+def test_hidden_tab_asks_nothing(browser, server):
+    """HSF PERFORMANCE: a hidden tab makes no requests; shown again, it reads at once."""
+    for route in ("dashboard", "traffic", "policies", "threats"):
+        ctx, pg = _open(browser, server, route=route)
+        asked = []
+        pg.on("request", lambda r: "/api/" in r.url and asked.append(r.url))
+        pg.wait_for_timeout(1500)
+        pg.evaluate(HIDDEN, True)
+        pg.wait_for_timeout(600)         # what was already on its way may arrive
+        asked.clear()
+        pg.wait_for_timeout(9000)
+        assert not asked, (route, asked)
+        pg.evaluate(HIDDEN, False)
+        pg.wait_for_timeout(1200)
+        assert any("/api/apply/status" in u for u in asked), (route, asked)     # back: current at once, not after a tick
+        ctx.close()
+
+
+def test_failed_read_is_named(browser, server):
+    """A read that fails is shown as a failure with its kind, never as an empty list."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','ko')")
+    pg = ctx.new_page()
+    pg.goto(server + "/#/dashboard")
+    pg.wait_for_selector(".page h1")
+    ctx.route("**/api/cli/history*", lambda r: r.abort())
+    pg.goto(server + "/#/cli")
+    pg.wait_for_selector(".page .empty.error h3")
+    assert pg.inner_text(".page .empty.error h3") == "서버에 연결할 수 없습니다"
+    ctx.unroute("**/api/cli/history*")
+    ctx.route("**/api/cli/history*", lambda r: r.fulfill(status=500, content_type="application/json", body='{"detail": "boom"}'))
+    pg.reload()
+    pg.wait_for_selector(".page .empty.error h3")
+    assert pg.inner_text(".page .empty.error h3") == "서버에서 오류가 났습니다"
+    ctx.close()
+
+
+def test_dashboard_failure_is_not_shown_as_live(browser, server):
+    """The dashboard keeps its values when its reader fails, and the frame says they are not current."""
+    ctx, pg = _open(browser, server)
+    pg.wait_for_timeout(500)
+    pg.context.route("**/api/dashboard*", lambda r: r.abort())
+    pg.wait_for_selector(".banner.pending", timeout=15000)       # the next 10 s read fails
+    assert "대시보드 요약" in pg.inner_text(".banners")
+    pg.context.unroute("**/api/dashboard*")
+    pg.wait_for_function("() => !document.querySelector('.banners').innerText.includes('대시보드 요약')", timeout=15000)
+    pg.goto(server + "/#/policies")                               # a stale notice of a page does not outlive the page
+    pg.wait_for_selector(".page[data-page='policies'] h1")
+    assert "대시보드 요약" not in pg.inner_text(".banners")
+    ctx.close()
+
+
+DETACHED = """function () {
+  let n = 0;
+  for (const e of this) { try { if (!e.isConnected && e.ownerDocument === document) n++; } catch (x) { /* a prototype */ } }
+  return n; }"""
+
+
+def test_frame_leaves_nothing_behind(browser, server):
+    """Rounds through pages, languages and targets (a target or language change rebuilds the whole frame): detached
+    DOM nodes that are still reachable (Runtime.queryObjects), all DOM nodes and all event listeners do not grow. The
+    counters are read after the queried objects are released and garbage is collected, or the query itself keeps nodes."""
+    ctx, pg = _open(browser, server)
+    cdp = ctx.new_cdp_session(pg)
+    cdp.send("Performance.enable")
+    rounds = ["location.hash = '#/policies'", "location.hash = '#/sessions'", "document.querySelector(\".hn-topbar [data-lang='en']\").click()",
+              "location.hash = '#/threats'", "document.querySelector(\".hn-topbar [data-lang='ko']\").click()",
+              "document.querySelector(\".hn-topbar [data-target='lab']\").click()", "location.hash = '#/dashboard'",
+              "document.querySelector(\".hn-topbar [data-target='host']\").click()"]
+
+    def go(n):
+        for _ in range(n):
+            for s in rounds:
+                pg.evaluate(s)
+                pg.wait_for_timeout(300)
+
+    def detached():
+        pg.wait_for_timeout(1500)
+        for _ in range(3):
+            cdp.send("HeapProfiler.collectGarbage")
+        proto = cdp.send("Runtime.evaluate", {"expression": "Node.prototype", "objectGroup": "leak"})["result"]["objectId"]
+        arr = cdp.send("Runtime.queryObjects", {"prototypeObjectId": proto, "objectGroup": "leak"})["objects"]["objectId"]
+        n = cdp.send("Runtime.callFunctionOn", {"objectId": arr, "functionDeclaration": DETACHED, "returnByValue": True})["result"]["value"]
+        cdp.send("Runtime.releaseObjectGroup", {"objectGroup": "leak"})
+        for _ in range(3):
+            cdp.send("HeapProfiler.collectGarbage")
+        m = {x["name"]: x["value"] for x in cdp.send("Performance.getMetrics")["metrics"]}
+        return n, int(m["Nodes"]), int(m["JSEventListeners"])
+
+    go(2)
+    a = detached()
+    go(8)
+    b = detached()
+    assert b[0] - a[0] <= 40 and b[0] < 400, (a, b)      # 8 more rounds rebuild the frame 32 times; one kept frame alone is > 400 nodes
+    assert b[1] - a[1] <= 60 and b[2] - a[2] <= 9, (a, b)  # all nodes and listeners, read after a collection
+    assert not [p for p in pg.problems if "[hn-shell]" in p or "pageerror" in p], pg.problems
+    ctx.close()

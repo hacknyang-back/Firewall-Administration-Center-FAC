@@ -1,0 +1,14 @@
+/* HackNyang FAC Aegis brand file for HackNyang Shared Foundation (copied from hn/dist/brands/_template.css).
+   The five --hn-brand* slots only, filled with FAC's existing official values (css/tokens.css):
+   Firewall Orange #E87532 is the UI accent; the red #EE4B54 stays on the logo lockup and is not a UI colour.
+   Checked with HSF tools/check_contrast.py (all four modes). */
+:root, [data-theme="light"] {
+  --hn-brand: #D0611F;          /* orange-600: #E87532 itself is 2.78:1 on the light panels, marks need 3:1 */
+  --hn-brand-strong: #A94B14;
+  --hn-brand-soft: #FDEBDD;
+  --hn-brand-text: #A94B14;
+  --hn-brand-ring: rgba(232, 117, 50, .32);
+}
+[data-theme="dark"] {
+  --hn-brand: #F08A4B; --hn-brand-strong: #E87532; --hn-brand-soft: #34221A; --hn-brand-text: #F08A4B; --hn-brand-ring: rgba(240, 138, 75, .36);
+}

@@ -41,10 +41,12 @@ export async function refreshApply() {
   }
   return applyStatus;
 }
+// Every 4 s while the tab is shown: a hidden tab asks nothing and reads at once when it is shown again, and a slow server is
+// never asked twice at the same time. The confirm deadline and the automatic rollback are kept by the server, not by this poll.
 export function startPolling() {
-  clearInterval(pollTimer);
+  stopPolling();
   refreshApply();
-  pollTimer = setInterval(refreshApply, 4000);
+  pollTimer = window.HN.every(4000, refreshApply);
 }
-export function stopPolling() { clearInterval(pollTimer); }
+export function stopPolling() { if (pollTimer) pollTimer(); pollTimer = null; }
 export function invalidateConfig() { cfg = null; }

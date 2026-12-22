@@ -98,8 +98,7 @@ export async function renderCli(el, ctx) {
     catch (e) { wrap.replaceChildren(errorState(e, load)); }
   }
   await load();
-  const iv = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 5000);
-  ctx.onCleanup(() => clearInterval(iv));
+  ctx.every(5000, load);
 }
 
 /* ------------------------------------------------------------------ ruleset viewer */

@@ -37,7 +37,7 @@ def test_user_mode_is_default_and_start_needs_consent(page):
 
 @pytest.mark.parametrize("lang", ["en", "ko"])
 def test_no_untranslated_keys(page, lang):
-    page.click(f'.topbar [data-lang="{lang}"]')
+    page.click(f'.hn-topbar [data-lang="{lang}"]')
     page.wait_for_selector(".ab-provider")
     text = page.inner_text("#content")
     assert not re.search(r"\bab\.[a-z]", text)

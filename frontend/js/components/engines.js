@@ -62,8 +62,7 @@ export function poller(ctx, fn, ms) {
     try { await fn(); } catch (e) { console.warn('poll', e); } finally { busyRun = false; }
   };
   run();
-  const iv = setInterval(() => { if (document.visibilityState === 'visible') run(); }, ms);
-  ctx.onCleanup(() => clearInterval(iv));
+  ctx.every(ms, run);   // run() itself skips while the previous read is on its way
   return run;
 }
 

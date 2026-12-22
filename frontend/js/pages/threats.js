@@ -192,8 +192,7 @@ export async function renderThreats(el, ctx) {
   poller(ctx, loadEngine, 4000);
   poller(ctx, loadEvents, 5000);
   poller(ctx, loadAgg, 15000);
-  const qi = setInterval(() => { if (document.visibilityState === 'visible') quar.reload(); }, 8000);
-  ctx.onCleanup(() => clearInterval(qi));
+  ctx.every(8000, () => quar.reload());
 }
 
 export { eventFromRow, KIND_COLOR };

@@ -70,7 +70,8 @@ const SOURCES = {
 };
 
 const STALE = new Map();   // name -> time of the last good answer; the shell shows a banner while it is not empty
-function stale(name, since) {
+/** A page's own reader reports here too: stale(name, timeOfLastGoodAnswer) when a read failed, stale(name, null) when it worked. */
+export function stale(name, since) {
   if (since ? STALE.has(name) : !STALE.has(name)) return;
   if (since) STALE.set(name, since); else STALE.delete(name);
   window.dispatchEvent(new CustomEvent('fac:stale', { detail: new Map(STALE) }));
@@ -80,8 +81,7 @@ const state = {};   // name -> { subs:Set, timer, last, tg }
 function tick(name) {
   const s = state[name], src = SOURCES[name];
   const tg = target.get();
-  if (document.visibilityState === 'hidden') return;
-  api.get(src.path + '?target=' + tg).then((d) => {
+  return api.get(src.path + '?target=' + tg).then((d) => {
     if (!state[name]) return;
     if (src.push) src.push(tg, d);
     s.last = d; s.tg = tg; s.ok = Date.now();
@@ -97,7 +97,8 @@ export const live = {
     let s = state[name];
     if (!s) {
       s = state[name] = { subs: new Set(), timer: null, last: null };
-      s.timer = setInterval(() => tick(name), every || src.every);
+      // runs only while the tab is shown, reads at once when it is shown again, skips a tick while the last read is on its way
+      s.timer = window.HN.every(every || src.every, () => tick(name));
       tick(name);
     } else if (s.last && s.tg === target.get()) {
       setTimeout(() => fn(s.last, src.hist ? src.hist(target.get()) : null), 0);
@@ -105,7 +106,7 @@ export const live = {
     s.subs.add(fn);
     return () => {
       s.subs.delete(fn);
-      if (!s.subs.size) { clearInterval(s.timer); delete state[name]; stale(name, null); }
+      if (!s.subs.size) { s.timer(); delete state[name]; stale(name, null); }
     };
   },
   last(name) { return state[name]?.last || null; },

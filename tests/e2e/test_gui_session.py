@@ -97,7 +97,7 @@ def test_the_session_is_not_a_cookie_and_downloads_still_work(pg, base):
     pg.get_by_role("button", name="Change password").click()
     pg.get_by_text("The current password is wrong").wait_for()
     tok = pg.evaluate("sessionStorage.getItem('fac.session')")
-    pg.locator(".topbar [aria-label='Sign out'], .topbar [title*='admin']").first.click()
+    pg.locator(".hn-side-foot button").first.click()   # sign out, next to the user name
     pg.wait_for_selector("#login-pass")
     assert pg.evaluate("sessionStorage.getItem('fac.session')") is None
     r = pg.request.get(base + "/api/me", headers={"X-FAC-Session": tok})
@@ -112,6 +112,8 @@ def test_typed_values_are_not_lost_by_accident_and_lists_work_by_keyboard(pg, ba
     pg.keyboard.press("Escape")  # nothing typed: closes at once
     pg.wait_for_selector(".drawer", state="detached")
     pg.get_by_role("button", name="Add policy").first.click()
+    # the drawer puts focus on its first field 30 ms after opening: wait for that, or it takes the focus back from the box
+    pg.wait_for_function("() => document.activeElement && document.activeElement.closest('.drawer-body')")
     box = pg.locator(".drawer .ms-box").first
     box.focus()
     pg.keyboard.press("Enter")
@@ -137,11 +139,11 @@ def test_tabs_never_disagree_about_the_target(pg, base):
     two = pg.context.new_page()
     sign_in(two, base)
     assert two.get_by_test_id("first-choice").count() == 0
-    two.locator(".topbar [data-target='lab']").click()
-    pg.wait_for_selector(".topbar [data-target='lab'][aria-pressed='true']")
+    two.locator(".hn-topbar [data-target='lab']").click()
+    pg.wait_for_selector(".hn-topbar [data-target='lab'][aria-pressed='true']")
     pg.locator(".banner.lab").first.wait_for()
-    pg.locator(".topbar [data-target='host']").click()
-    two.wait_for_selector(".topbar [data-target='host'][aria-pressed='true']")
+    pg.locator(".hn-topbar [data-target='host']").click()
+    two.wait_for_selector(".hn-topbar [data-target='host'][aria-pressed='true']")
 
 
 def test_cards_that_do_not_exist_are_named_before_anything_is_applied(pg):
@@ -160,10 +162,10 @@ def test_practice_configuration_is_marked_and_ends_anywhere(pg, base):
     pg.reload()
     pg.get_by_test_id("draft-banner").wait_for()
     pg.get_by_text("Practice-Only").first.wait_for()
-    pg.locator(".topbar [data-target='host']").click()   # the host never sees practice rules
+    pg.locator(".hn-topbar [data-target='host']").click()   # the host never sees practice rules
     pg.get_by_text(first).first.wait_for()
     assert pg.get_by_text("Practice-Only").count() == 0 and pg.get_by_test_id("draft-banner").count() == 0
-    pg.locator(".topbar [data-target='lab']").click()
+    pg.locator(".hn-topbar [data-target='lab']").click()
     pg.get_by_test_id("draft-banner").get_by_role("button").click()
     pg.get_by_text(first).first.wait_for()
     assert call(pg, "GET", "/config")["body"] == cfg
@@ -222,15 +224,22 @@ def test_old_values_are_not_shown_as_live(pg, base):
     assert "unknown" in pg.locator(".mini-eng [data-eng=dns]").inner_text()
 
 
-def test_no_top_bar_button_is_covered_at_any_width(pg, base):
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_no_top_bar_button_is_covered_at_any_width(pg, base, lang):
+    """Every top bar button, the language switch included (one button for the other language on narrow screens), is
+    whole and on top at every width, in both languages (English labels are longer)."""
     pg.evaluate("localStorage.setItem('fac.target', 'lab')")
     pg.reload()
+    pg.locator(f".hn-topbar [data-lang='{lang}']").click()     # the fixture starts every page in English
+    pg.wait_for_selector(f".hn-topbar [data-lang='{lang}'][aria-pressed='true']")
     pg.wait_for_selector(".visor .vbtn.primary")
     bad = []
     for w in (360, 390, 600, 660, 700, 768, 820, 901, 960, 1024, 1101, 1180, 1281, 1366, 1401, 1440, 1920):
         pg.set_viewport_size({"width": w, "height": 900})
         pg.wait_for_timeout(250)  # the side bar slides away below 900 px
-        bad += [(w, x) for x in pg.evaluate("""() => [...document.querySelectorAll('.topbar button')].filter((b) => b.offsetParent).filter((b) => {
+        other = "en" if lang == "ko" else "ko"
+        assert pg.locator(f".hn-topbar [data-lang='{other}']").is_visible(), (w, "language switch")
+        bad += [(w, x) for x in pg.evaluate("""() => [...document.querySelectorAll('.hn-topbar button')].filter((b) => b.offsetParent).filter((b) => {
           const r = b.getBoundingClientRect();
           return [r.left + 3, r.right - 3].some((x) => !b.contains(document.elementFromPoint(x, (r.top + r.bottom) / 2)));
         }).map((b) => b.ariaLabel || b.innerText)""")]

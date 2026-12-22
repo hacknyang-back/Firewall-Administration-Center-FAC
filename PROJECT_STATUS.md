@@ -9,6 +9,7 @@
 | **호스트 적용·자동 복구·재부팅·실제 NIC** | **미검증** (폐기용 VM에서 `tests/vmware/verify_host_rollback.py`) |
 | 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.2에서 미검증 |
 | 이전 버전 사용자 | 업데이트 안내 게시 (`SECURITY.md`) |
+| HackNyang 공통셋(HSF 1.0.0) | 작업본에 적용·검증, 커밋·릴리스 전 (`VERIFICATION.md` 공통셋 절) |
 | 향후 검토 | 라이선스, AI 제공자 정책, v0.3.0 별도 패치 (`docs/ROADMAP.md`) |
 
 이전 기록: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.

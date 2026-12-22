@@ -6,13 +6,18 @@
   <title>HackNyang FAC Aegis</title>
   <meta name="description" content="HackNyang FAC Aegis - Firewall Administration Center">
   <link rel="icon" href="img/hacknyang-cat.svg" type="image/svg+xml">
+  <!-- HackNyang Shared Foundation: applies the stored layout and brightness before the first paint (keys fac.design, fac.theme) -->
+  <script src="hn/dist/hn-foundation.js" data-hn-auto data-hn-prefix="fac" data-hn-design="classic"></script>
   <script src="js/theme-init.js"></script>
   <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="hn/dist/hn-foundation.css">
+  <link rel="stylesheet" href="css/fac.brand.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/engines.css">
   <link rel="stylesheet" href="css/edu.css">
+  <link rel="stylesheet" href="css/fac-hsf.css">
 </head>
-<body>
+<body class="hn">
   <div id="app" aria-live="off"></div>
   <noscript>HackNyang FAC Aegis requires JavaScript.</noscript>
   <script type="module" src="js/app.js"></script>

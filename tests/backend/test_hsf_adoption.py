@@ -1,0 +1,53 @@
+"""HackNyang Shared Foundation in FAC: the vendored copy is unchanged, the brand file stays in its five slots,
+and only the GUI files are compressed (never an API answer: it can carry the session token)."""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from fac.app import create_app
+
+ROOT = Path(__file__).resolve().parents[2]
+HN = ROOT / "frontend" / "hn"
+
+
+def test_vendored_foundation_is_unchanged():
+    lock = json.loads((HN / "hn-foundation.lock.json").read_text())
+    assert lock["package"] == "hacknyang-shared-foundation" and lock["version"] == "1.0.0"
+    for rel, digest in lock["files"].items():
+        assert hashlib.sha256((HN / rel).read_bytes()).hexdigest() == digest, f"{rel} was edited: change css/fac-hsf.css instead"
+    assert not (HN / "fonts").exists()            # FAC serves its own copies of the two fonts (--no-fonts)
+
+
+def test_brand_file_sets_only_the_brand_slots():
+    css = re.sub(r"/\*.*?\*/", "", (ROOT / "frontend/css/fac.brand.css").read_text(), flags=re.S)
+    names = set(re.findall(r"--([\w-]+)\s*:", css))
+    assert names == {"hn-brand", "hn-brand-strong", "hn-brand-soft", "hn-brand-text", "hn-brand-ring"}
+
+
+def test_index_loads_the_foundation_before_the_page():
+    html = (ROOT / "frontend/index.html").read_text()
+    order = [html.index(x) for x in ('src="hn/dist/hn-foundation.js"', 'href="hn/dist/hn-foundation.css"', 'href="css/fac.brand.css"',
+                                      'href="css/app.css"', 'href="css/fac-hsf.css"', 'src="js/app.js"')]
+    assert order == sorted(order)
+    assert 'data-hn-prefix="fac"' in html and 'data-hn-design="classic"' in html
+
+
+def test_only_gui_files_are_compressed(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAC_AUTH", "off")
+    c = TestClient(create_app(tmp_path))
+    gz = {"Accept-Encoding": "gzip"}
+    r = c.get("/js/app.js", headers=gz)
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
+    assert r.headers["cache-control"] == "no-cache" and "content-security-policy" in r.headers
+    r = c.get("/hn/dist/hn-foundation.css", headers=gz)
+    assert r.headers.get("content-encoding") == "gzip"
+    r = c.get("/fonts/PretendardVariable.woff2", headers=gz)
+    assert r.status_code == 200 and "content-encoding" not in r.headers      # already compressed
+    for path in ("/api/session", "/api/me", "/api/config"):
+        r = c.get(path, headers=gz)
+        assert "content-encoding" not in r.headers, path
+    r = c.post("/api/login", json={"username": "admin", "password": "x" * 12}, headers={**gz, "X-FAC-Request": "1"})
+    assert "content-encoding" not in r.headers

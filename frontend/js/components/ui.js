@@ -68,8 +68,10 @@ export function empty(title, text, action, { error = false, small = false } = {}
     h('span.empty-art', h('img', { src: CAT, alt: '' }), error ? h('span.empty-badge', icon('alert')) : null),
     h('h3', title), text ? h(error ? 'p.err-detail' : 'p', text) : null, action || null);
 }
+const ERR_TITLE = { network: 'err.netTitle', timeout: 'err.timeoutTitle', denied: 'err.deniedTitle', server: 'err.serverTitle' };
+/** A read that failed, never shown as an empty result: the title says which failure it was (no connection, timeout, no permission, server error). */
 export function errorState(e, retry) {
-  return empty(t('err.title'), errMsg(e), retry ? btn(t('common.retry'), { icon: 'refresh', onclick: retry }) : null, { error: true });
+  return empty(t(ERR_TITLE[e?.kind] || 'err.title'), errMsg(e), retry ? btn(t('common.retry'), { icon: 'refresh', onclick: retry }) : null, { error: true });
 }
 export function loading(lines = 4) {
   return h('div.loading', { 'aria-busy': 'true', 'aria-label': t('common.loading') },

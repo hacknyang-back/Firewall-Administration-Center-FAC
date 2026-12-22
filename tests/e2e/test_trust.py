@@ -103,7 +103,7 @@ def test_console_trust_page_after_sign_in(page, server):
     page.goto(server + "/")
     page.fill("#login-pass", PW)
     page.click("form button[type=submit]")
-    page.wait_for_selector(".nav [data-path='trust']")
+    page.wait_for_selector(".hn-nav a[data-id='trust']")
     page.goto(server + "/#/trust")
     _check_record(page, d)
     assert page.errors == []

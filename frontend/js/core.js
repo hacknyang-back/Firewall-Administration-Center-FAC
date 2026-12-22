@@ -97,7 +97,12 @@ export function t(key, vars) {
 
 /* ---------- theme ---------- */
 const themeListeners = new Set();
+// The console loads HackNyang Shared Foundation (window.HN), which owns brightness and layout (key fac.theme, fac.design);
+// pages without it (trust.html) keep this module's own handling.
+const HN = window.HN;
+if (HN) window.addEventListener('hn:theme', () => { const th = HN.getTheme(); themeListeners.forEach((cb) => { try { cb(th); } catch (e) { console.warn(e); } }); });
 export function getTheme() {
+  if (HN) return HN.getTheme();
   let saved = null;
   try { saved = localStorage.getItem('fac.theme'); } catch { /* ignore */ }
   if (saved === 'light' || saved === 'dark') return saved;
@@ -105,6 +110,7 @@ export function getTheme() {
 }
 export function setTheme(th, persist = true) {
   th = th === 'dark' ? 'dark' : 'light';
+  if (HN) return HN.setTheme(th, { store: persist });   // fires hn:theme -> themeListeners
   document.documentElement.dataset.theme = th;
   if (persist) { try { localStorage.setItem('fac.theme', th); } catch { /* ignore */ } }
   themeListeners.forEach((cb) => { try { cb(th); } catch (e) { console.warn(e); } });

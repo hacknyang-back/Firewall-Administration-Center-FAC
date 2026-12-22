@@ -53,8 +53,7 @@ const tuple = (o, chgSrc, chgDst) => h('span.mono', { style: { fontSize: '12px',
 
 function autoRefresh(ctx, fn, ms, label) {
   const tg = toggle(label || t('common.autoRefresh'), true);
-  const iv = setInterval(() => { if (tg.getValue() && document.visibilityState === 'visible') fn(); }, ms);
-  ctx.onCleanup(() => clearInterval(iv));
+  ctx.every(ms, () => (tg.getValue() ? fn() : undefined));
   return tg;
 }
 
@@ -242,8 +241,7 @@ export async function renderTraffic(el, ctx) {
     totals.update(Object.entries(d.totals).map(([name, v]) => ({ name, ...v })));
   }
   await poll();
-  const iv = setInterval(poll, 2000);
-  ctx.onCleanup(() => clearInterval(iv));
+  ctx.every(2000, poll);
 }
 
 /* ------------------------------------------------------------------ firewall log */

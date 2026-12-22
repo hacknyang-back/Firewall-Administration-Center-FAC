@@ -1,10 +1,11 @@
-"""UI audit (not a pytest file): every route x ko/en x light/dark x viewport, then the states that only
-appear after an action: drawers, the apply dialog, the Lab as target and a server that does not answer.
+"""UI audit (not a pytest file): every route x ko/en x light/dark x viewport in the Classic layout, and in the Ember layout
+for ko-light and en-dark (HackNyang Shared Foundation: the two layouts share one DOM, so the content is the same), then the
+states that only appear after an action: drawers, the apply dialog, the Lab as target and a server that does not answer.
 
 Reports console errors, failed API calls, horizontally clipped text, low-contrast
 text (WCAG 2.x ratio < 4.5 for normal / 3.0 for large text) and page-level
 horizontal overflow. Usage:
-    python tests/e2e/ui_audit.py http://127.0.0.1:8090 out_dir [--quick]
+    python tests/e2e/ui_audit.py http://127.0.0.1:8090 out_dir [--quick] [--design classic|ember]
 Exits with 1 when anything was found. FAC_CHROME selects the browser.
 """
 from __future__ import annotations
@@ -43,7 +44,10 @@ PROBE = r"""() => {
   const label = (el) => (el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '') + ' "' + (el.innerText || '').trim().slice(0, 40) + '"');
   const out = { clipped: [], contrast: [], overflowX: document.documentElement.scrollWidth - window.innerWidth };
   for (const el of document.querySelectorAll('body *')) {
-    if (!vis(el) || el.closest('svg,.sr-only') || el.classList.contains('sr-only')) continue;
+    // screen-reader-only text (FAC .sr-only, HSF .hn-sr and the Ember rail's 1 px clipped labels) is not drawn
+    const srOnly = (e) => { for (; e && e !== document.body; e = e.parentElement) { const r = e.getBoundingClientRect();
+      if (r.width <= 1 && r.height <= 1 && getComputedStyle(e).overflow !== 'visible' || getComputedStyle(e).clipPath === 'inset(50%)') return true; } return false; };
+    if (!vis(el) || el.closest('svg,.sr-only,.hn-sr') || srOnly(el)) continue;
     const s = getComputedStyle(el);
     const ownText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (ownText && s.textOverflow !== 'ellipsis' && (s.overflow === 'hidden' || s.overflowX === 'hidden')
@@ -61,17 +65,19 @@ PROBE = r"""() => {
 }"""
 
 
-def main(base: str, out: Path, quick: bool) -> int:
+def main(base: str, out: Path, quick: bool, only: str | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     report = []
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("FAC_CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
-        combos = [(l, th, vp) for l in ("ko", "en") for th in ("light", "dark") for vp in VIEWPORTS]
+        combos = [("classic", l, th, vp) for l in ("ko", "en") for th in ("light", "dark") for vp in VIEWPORTS]
+        combos += [("ember", l, th, vp) for l, th in (("ko", "light"), ("en", "dark")) for vp in VIEWPORTS]
         if quick:
-            combos = [("ko", "light", "desktop"), ("en", "dark", "mobile")]
-        for lang, theme, vp in combos:
+            combos = [("classic", "ko", "light", "desktop"), ("classic", "en", "dark", "mobile"), ("ember", "ko", "dark", "desktop")]
+        combos = [c for c in combos if not only or c[0] == only]
+        for design, lang, theme, vp in combos:
             ctx = b.new_context(viewport=dict(zip(("width", "height"), VIEWPORTS[vp])), ignore_https_errors=True)
-            ctx.add_init_script(f"localStorage.setItem('fac.lang','{lang}');localStorage.setItem('fac.theme','{theme}')")
+            ctx.add_init_script(f"localStorage.setItem('fac.lang','{lang}');localStorage.setItem('fac.theme','{theme}');localStorage.setItem('fac.design','{design}')")
             pg = ctx.new_page()
             errs: list[str] = []
             pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
@@ -82,9 +88,9 @@ def main(base: str, out: Path, quick: bool) -> int:
                 pg.goto(f"{base}/#/{r}")
                 pg.wait_for_timeout(1200)
                 res = pg.evaluate(PROBE)
-                res.update(route=r, lang=lang, theme=theme, vp=vp, errors=list(errs))
+                res.update(route=r, design=design, lang=lang, theme=theme, vp=vp, errors=list(errs))
                 if vp != "laptop":
-                    pg.screenshot(path=str(out / f"{r}-{lang}-{theme}-{vp}.png"), full_page=False)
+                    pg.screenshot(path=str(out / f"{r}-{design}-{lang}-{theme}-{vp}.png"), full_page=False)
                 report.append(res)
             for name, (route, target, press, offline) in STATES.items():
                 pg.evaluate("(t) => localStorage.setItem('fac.target', t)", target)
@@ -101,8 +107,8 @@ def main(base: str, out: Path, quick: bool) -> int:
                     pg.wait_for_selector("[role=dialog]")
                     pg.wait_for_timeout(600)
                 res = pg.evaluate(PROBE)
-                res.update(route=name, lang=lang, theme=theme, vp=vp, errors=list(errs))
-                pg.screenshot(path=str(out / f"{name}-{lang}-{theme}-{vp}.png"), full_page=False)
+                res.update(route=name, design=design, lang=lang, theme=theme, vp=vp, errors=list(errs))
+                pg.screenshot(path=str(out / f"{name}-{design}-{lang}-{theme}-{vp}.png"), full_page=False)
                 report.append(res)
                 ctx.unroute("**/api/**")
             ctx.close()
@@ -110,11 +116,12 @@ def main(base: str, out: Path, quick: bool) -> int:
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
     bad = [x for x in report if x["errors"] or x["clipped"] or x["contrast"] or x["overflowX"] > 2]
     for x in bad:
-        print(f"{x['route']:14} {x['lang']} {x['theme']:5} {x['vp']:7} ovX={x['overflowX']} err={x['errors'][:2]} "
+        print(f"{x['route']:14} {x['design']:7} {x['lang']} {x['theme']:5} {x['vp']:7} ovX={x['overflowX']} err={x['errors'][:2]} "
               f"clip={x['clipped'][:3]} contrast={x['contrast'][:3]}")
     print(f"{len(report)} views, {len(bad)} with findings")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], Path(sys.argv[2]), "--quick" in sys.argv))
+    only = sys.argv[sys.argv.index("--design") + 1] if "--design" in sys.argv else None
+    sys.exit(main(sys.argv[1], Path(sys.argv[2]), "--quick" in sys.argv, only))

@@ -198,6 +198,5 @@ export async function renderPolicies(el, ctx) {
     renderRows();
   }
   await reload();
-  const iv = setInterval(async () => { if (document.visibilityState !== 'visible') return; await loadCounters(); keepFocus(tbody, renderRows); }, 4000);
-  ctx.onCleanup(() => clearInterval(iv));
+  ctx.every(4000, async () => { await loadCounters(); if (ctx.isCurrent()) keepFocus(tbody, renderRows); });
 }
