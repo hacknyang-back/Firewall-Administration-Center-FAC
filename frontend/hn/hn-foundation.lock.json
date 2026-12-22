@@ -1,18 +1,22 @@
 {
  "package": "hacknyang-shared-foundation",
- "version": "1.0.0",
- "commit": null,
+ "version": "1.1.0",
+ "commit": "3c766492d20960faf4d4300eb3c789b4494f5ab8",
+ "fonts": "none",
+ "only": null,
  "files": {
-  "dist/SHA256SUMS": "26f6e64e0490779184229ea580fed80fbd1b6d6ac5e29b25b05a3d276a679adf",
-  "dist/VERSION": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
+  "dist/VERSION": "1575e1af4a95f12f70b4ee6a6adce8160953d93ea17dc2611b90883ccc3ad3b8",
   "dist/brands/_template.css": "0c89454910bee991a0a54e364ec75aa4fd82c2021cbac7d867d8cf385f609c9b",
+  "dist/hn-boot.js": "3667142c3ce867e0611103a91d38444b8742c2be8e39268589f638d60fd90ee1",
   "dist/hn-fonts.css": "0f1f68ffe858792ec56b0c16c71edde1dbf011621870fede8e94f4406e009a2b",
-  "dist/hn-foundation.css": "53cd720d0b79619580bb224dbbe2a7697c16cbf3fee5e4ab58fe13101ba28d3a",
-  "dist/hn-foundation.esm.js": "ac2aeb0e5e22a8bd36dade88801bf1925dcb39bc7d5d6dc8435915b598f7efb1",
-  "dist/hn-foundation.js": "ea584a8e6a6ab792ca71f7d3f8f8e30435357693cbcf238242c899e61911225f",
-  "dist/hn-tokens.css": "47ce513f0b1c7c20460b08757b62a8cb5b4e2614ff6f28e66c88446df9b4ad4a",
-  "dist/tokens.json": "22c7baa0105bf52652a9a56eda8de45d772d5fb9c012d1d3f6b0cbd977e93860",
+  "dist/hn-foundation.css": "62b2fe2486d03ea21ef6f7110726fa1ca23ce63f5cd58445c7efc6bb4cfdc45c",
+  "dist/hn-foundation.esm.d.ts": "37845a96fc941a447f81d41d256f668932d3b65d4cf984c7ebb9044282912ff6",
+  "dist/hn-foundation.esm.js": "d6b16ce145ee68e27480669a8568be32b85e4e012e8b562351d3b6de230e3a9e",
+  "dist/hn-foundation.js": "3c6f9ca85e6a6789120b97b01152b2a5962174e63060634d10004ed2b6d02df9",
+  "dist/hn-tokens.css": "3246ee57f4eec2fea813f48ab9f2f0a159bcaeaf4f9758809f1f71c09110633b",
+  "dist/tokens.json": "d4cdedf07d68a7f3b9acea6e86312a419bff5511607f66a2bdba2701c637ad1c",
+  "dist/SHA256SUMS": "645cc4c105b8d270a284e09161a95ccd38be2ea491679c824176dd23a7dcd3f5",
   "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-  "NOTICE": "2c112dd49f354b551980cc223b127d817fa936b69fcc3c7aa35b00c538d4cba8"
+  "NOTICE": "67a28bcd87b6b2112e12cbdbe5a288dbabb6f18f62bc31be872b0b8159d38a33"
  }
 }
