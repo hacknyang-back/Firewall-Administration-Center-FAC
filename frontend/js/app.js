@@ -372,6 +372,7 @@ async function boot() {
   invalidateConfig();
   startPolling();   // before the frame and the page: a tab that is shown again asks in the order in which its timers were started
   buildShell();
+  refreshApply();
   checkLab();
 }
 

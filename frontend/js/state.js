@@ -43,10 +43,10 @@ export async function refreshApply() {
 }
 // Every 4 s while the tab is shown; a slow server is never asked twice at the same time. A hidden tab asks nothing. Shown again it reads
 // at once, however short the absence was (an own onShow: HSF would keep a value younger than 4 s), and before every other timer, because
-// this one is started first (boot()). The confirm deadline and the automatic rollback are kept by the server, not by this poll.
+// this one is started first (boot(), which also asks for the first status). The confirm deadline and the automatic rollback are kept by
+// the server, not by this poll.
 export function startPolling() {
   stopPolling();
-  refreshApply();
   pollTimer = window.HN.every(4000, refreshApply, { onShow: () => refreshApply() });
 }
 export function stopPolling() { if (pollTimer) pollTimer(); pollTimer = null; }
