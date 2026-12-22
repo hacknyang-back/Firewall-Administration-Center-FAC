@@ -28,7 +28,7 @@ network:
 ## 2. 설치
 
 ```bash
-git clone --branch v0.4.2 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.4.3 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh                # 핵심 엔진 + 서비스
 # 또는 전체 엔진:  sudo ./install.sh --with-all

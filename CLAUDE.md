@@ -59,7 +59,7 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - Keep architecture flat: no DB/daemon/queue unless clearly needed.
 
 ## Next priorities (from PROJECT_STATUS)
-1. v0.4.2 (2026-12-21) is the current release; development is closed, read `NEXT.md` first. Public docs, commits and issues never say how to reproduce a security problem (`SECURITY.md`). v0.3.0 (tag) is the baseline before AI Agent Boarding and builds on v0.2.1, verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply (`tests/vmware/verify_host_rollback.py`, disposable VM only), V5–V8, V18, V19, V20 real client, V23.
+1. v0.4.3 (2026-12-23, the HSF frame) is the current release; feature development is closed, read `NEXT.md` first. Public docs, commits and issues never say how to reproduce a security problem (`SECURITY.md`). v0.3.0 (tag) is the baseline before AI Agent Boarding and builds on v0.2.1, verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply (`tests/vmware/verify_host_rollback.py`, disposable VM only), V5–V8, V18, V19, V20 real client, V23.
 2. The VM has only `ens32` (management, 192.168.111.100): never apply to target host from automation.
 3. Role separation (SYS-05 admin/learner), HA/config sync remain out of scope so far.
 4. Packaging: .deb / OVA for classroom distribution.

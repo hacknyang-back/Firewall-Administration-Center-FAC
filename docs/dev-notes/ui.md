@@ -182,7 +182,7 @@ candidate followed by the validate → apply hint.
 - Polling must not steal focus or replace unchanged parts: `keepFocus` (`ui.js`), banner/visor re-render only when their key changes.
 - A value that could not be read is shown as "–"/unknown, never as 0; `live.js` raises `fac:stale` for the banner.
 
-## HackNyang Shared Foundation (2026-12-22, not released)
+## HackNyang Shared Foundation (v0.4.3, 2026-12-22)
 
 The console runs inside the shared frame of **HackNyang Shared Foundation 1.0.0** (HSF, Apache-2.0, release asset checked against its SHA-256).
 HSF's own documents are the rules: `ADOPTION`, `STABILITY`, `PERFORMANCE`, `DESIGN`, `ADAPTER`, `VERIFICATION` in the HSF repository.
@@ -199,7 +199,7 @@ HSF's own documents are the rules: `ADOPTION`, `STABILITY`, `PERFORMANCE`, `DESI
 Rules that came with it:
 - **Timers**: `ctx.every(ms, fn)` for page polling (HSF `every`: only while the tab is shown, at once when it is shown again, never over a read that is still running). `live.js`, the apply-status poll and the confirm countdown use it too. The server keeps the confirm deadline and the automatic rollback, so a hidden tab needs no poll.
 - **Failures**: `api.get` stops waiting after 30 s; `ApiError.kind` is `network | timeout | auth | denied | server | request` and `errorState()` titles say which. A page that keeps old values after a failed read reports it with `stale(name, lastGoodTime)` from `components/live.js` (the shell shows the notice) and clears it on success and on leaving the page.
-- **One action at a time**: `confirmNow`, `rollbackNow`, `extendNow` share one lock; `applyDialog` returns the open dialog instead of opening a second one. `btn()` already disables its own button while it runs.
+- **One action at a time**: `confirmNow`, `rollbackNow`, `extendNow` run one after another (`exclusive` in `applyflow.js`): a second click on the same action gets the first answer, a different action waits and then runs on what is pending by then (never answered by the other action). `applyDialog` returns the open dialog instead of opening a second one, and the lock is released however the dialog closes (Esc, outside click). `btn()` already disables its own button while it runs.
 - **Motion**: no repeating animation in the frame or on live pages (the "live" dot and the unapplied-changes dot are steady). The topology particles read each lane's shape once (48 points) and draw at most 30 times a second; with no traffic the loop stops (measured 60 → 2 frames/s, the 2 come from data refreshes).
 - **Static files**: the GUI mount is wrapped in `GZipMiddleware`; `/api` never is (it carries the session token: BREACH). `no-cache` stays (upgrades must not mix old and new modules).
 - **Known deviation from HSF DESIGN rule 2**: FAC's primary buttons keep Firewall Orange (FAC brand, ADOPTION §4 "바꾸지 않는 것").

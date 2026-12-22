@@ -1,15 +1,16 @@
-# PROJECT STATUS — HackNyang FAC Aegis v0.4.2
+# PROJECT STATUS — HackNyang FAC Aegis v0.4.3
 
-최종 갱신: 2026-12-21. **v0.4.2 정식 릴리스** (v0.4.1 공개 뒤 확인한 결함 두 가지 수정). 개발은 끝났고 다음은 실제 VM 검증입니다([NEXT.md](NEXT.md), [ROADMAP](docs/ROADMAP.md)).
+최종 갱신: 2026-12-23. **v0.4.3 정식 릴리스** (HackNyang 공통 화면 틀 HSF 1.0.0 적용, 보안 동작은 v0.4.2와 같음). 개발은 끝났고 다음은 실제 VM 검증입니다([NEXT.md](NEXT.md), [ROADMAP](docs/ROADMAP.md)).
 
 | 구분 | 상태 |
 |---|---|
-| 자동 테스트, 격리 네임스페이스의 실제 엔진, 화면 감사 | 통과 (`VERIFICATION.md` v0.4.2 절) |
-| 새 설치, v0.3.0·v0.4.1에서 업그레이드 | 격리 환경에서 통과 (apt·systemd 단계 제외) |
+| 자동 테스트, 격리 네임스페이스의 실제 엔진, 화면 감사 | 통과 (`VERIFICATION.md` v0.4.3 절) |
+| 새 설치, v0.4.2에서 업그레이드 | 격리 환경에서 통과 (apt·systemd 단계 제외) |
 | **호스트 적용·자동 복구·재부팅·실제 NIC** | **미검증** (폐기용 VM에서 `tests/vmware/verify_host_rollback.py`) |
-| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.2에서 미검증 |
+| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.3에서 미검증 |
+| Safari·Firefox·실제 휴대폰, 다른 장비의 성능 | 미검증 (헤드리스 Chromium, 개발 VM 한 대) |
 | 이전 버전 사용자 | 업데이트 안내 게시 (`SECURITY.md`) |
-| HackNyang 공통셋(HSF 1.0.0) | 작업본에 적용·검증, 커밋·릴리스 전 (`VERIFICATION.md` 공통셋 절) |
+| HackNyang 공통셋(HSF 1.0.0) | v0.4.3에 포함. 첫 화면 약 60~76 ms 느려짐 등 남은 한계는 `NEXT.md` N7 |
 | 향후 검토 | 라이선스, AI 제공자 정책, v0.3.0 별도 패치 (`docs/ROADMAP.md`) |
 
 이전 기록: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
@@ -30,7 +31,7 @@
 | 09-A | Standalone AI Security & Regression | Completed (2026-12-11, A3 포함) |
 | 10-A | Local AI Research Release | Completed: 로컬 릴리스 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (2026-12-12, `docs/LOCAL_RELEASE.md`) |
 | 10-B | GitHub Backup | Completed: 브랜치, 태그, 복구 패키지 보관 (2026-12-11). 이 저장소가 지금의 공식 공개 저장소 |
-| 10-C | Aegis Hardening · v0.4.1, v0.4.2 정식 릴리스 (안정성·정직한 화면·실습 분리) | Completed (2026-12-21). 호스트·재부팅 검증 대기 |
+| 10-C | Aegis Hardening · v0.4.1, v0.4.2, v0.4.3 정식 릴리스 (안정성·정직한 화면·실습 분리, v0.4.3 공통 화면 틀) | Completed (2026-12-23). 호스트·재부팅 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -145,7 +146,8 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 
 ## 6. 알려진 제한
 
-- (v0.4.2) 호스트 적용, 자동 복구, 재부팅은 실제 장비에서 확인하지 않았습니다.
+- (v0.4.3) 호스트 적용, 자동 롤백, 재부팅, 실제 NIC는 실제 장비에서 확인하지 않았습니다.
+- (v0.4.3) 첫 화면이 v0.4.2보다 약 60~76 ms 늦게 그려지고, 숨겼던 탭이 다시 보이면 요청이 한꺼번에 몰립니다(개발 VM 측정).
 - (v0.4.2) 브라우저 탭마다 로그인해야 합니다. 새로고침은 화면 파일을 매번 확인하므로 이전보다 느립니다.
 - (v0.4.2) FAC가 관리 NIC의 주소를 직접 설정한 장비에서 FAC가 뜨지 않으면 콘솔로만 복구할 수 있습니다(적용 전에 경고).
 - (v0.4.2) 서머타임이 있는 지역에서는 전환 뒤 다음 적용까지 시간 규칙이 1시간 어긋납니다.

@@ -13,7 +13,7 @@
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.4.2 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.4.3 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all            # 엔진 전체 + /opt/fac + fac.service
 sudo /opt/fac/run.sh --doctor           # "실패 0" 확인
@@ -74,7 +74,7 @@ GitHub Release의 복구 패키지에는 소스, Git 이력, 검증한 버전의
 새 Ubuntu 22.04 VM (x86_64, 2 vCPU·RAM 4 GB 이상, apt용 인터넷 연결):
 
 ```bash
-TAG=v0.4.2
+TAG=v0.4.3
 for f in "fac-aegis-$TAG.tar.gz" "fac-aegis-$TAG.tar.gz.sha256"; do
   curl -fLO "https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/$TAG/$f"
 done
