@@ -77,8 +77,16 @@ def status(page, **over):
     def h(route):
         r = route.fetch()
         route.fulfill(response=r, json=r.json() | over)
-    page.unroute("**/api/apply/status*")
-    page.route("**/api/apply/status*", h)
+    swap_status(page, h)
+
+
+def swap_status(page, handler):
+    """Answer /api/apply/status with ``handler``: the new one first, then the old one out, so no read slips through to the real server in between."""
+    old = getattr(page, "_status_route", None)
+    page.route("**/api/apply/status*", handler)
+    if old:
+        page.unroute("**/api/apply/status*", old)
+    page._status_route = handler
 
 
 def test_the_session_is_not_a_cookie_and_downloads_still_work(pg, base):
@@ -196,8 +204,7 @@ def test_confirm_names_its_apply_retries_on_a_new_connection_and_counts_down_alo
     dlg = pg.get_by_role("dialog")
     pg.wait_for_timeout(100)
     assert pg.evaluate("document.activeElement.classList.contains('modal')")  # a stray Enter decides nothing
-    pg.unroute("**/api/apply/status*")
-    pg.route("**/api/apply/status*", lambda r: r.abort())
+    swap_status(pg, lambda r: r.abort())
     dlg.get_by_text("The connection to the firewall is lost").wait_for()
     left = lambda: int(dlg.locator(".big-count").inner_text().rstrip("s"))  # noqa: E731
     a = left()
@@ -214,6 +221,38 @@ def test_confirm_names_its_apply_retries_on_a_new_connection_and_counts_down_alo
     dlg.get_by_role("button", name="Confirm (commit)").click()
     pg.get_by_text("Committed as revision 7").wait_for()
     assert sent == [{"id": "abc"}] * 3
+
+
+def test_an_apply_dialog_closed_with_escape_or_outside_opens_again(pg, base):
+    """One apply dialog at a time must not become none at all once it was closed without Cancel."""
+    pg.goto(base + "/#/configuration")
+    dlg = pg.get_by_role("dialog", name="Apply configuration")
+    for close in (lambda: pg.keyboard.press("Escape"), lambda: pg.locator(".scrim").click(position={"x": 5, "y": 5})):
+        pg.get_by_role("button", name="Apply…").click()
+        dlg.wait_for()
+        close()
+        dlg.wait_for(state="detached")
+    pg.get_by_role("button", name="Apply…").click()
+    dlg.wait_for()
+
+
+def test_a_confirm_clicked_while_an_extension_is_on_its_way_is_still_sent(pg, base):
+    """Confirm, extend and roll back run one at a time, and a second action is never swallowed by the first."""
+    now = time.time()
+    status(pg, pending={"id": "abc", "target": "host", "started": now, "deadline": now + 40, "remaining": 40, "user": "admin", "message": "", "steps": []}, now=now)
+    pg.get_by_role("button", name="Confirm (commit)").first.wait_for()
+    pg.locator(".visor .vbtn").click()
+    dlg = pg.get_by_role("dialog")
+    sent, held = [], []
+    pg.route("**/api/confirm/extend", lambda r: (sent.append("extend"), held.append(r)))
+    pg.route("**/api/confirm", lambda r: (sent.append(("confirm", r.request.post_data_json)), r.fulfill(json={"ok": True, "revision": 8})))
+    dlg.get_by_test_id("confirm-extend").click()
+    dlg.get_by_role("button", name="Confirm (commit)").click()
+    pg.wait_for_timeout(500)
+    assert sent == ["extend"]                 # the confirm waits for the extension ...
+    held[0].fulfill(json={"ok": True})
+    pg.get_by_text("Committed as revision 8").wait_for()
+    assert sent == ["extend", ("confirm", {"id": "abc"})]    # ... and is then sent, not answered by it
 
 
 def test_old_values_are_not_shown_as_live(pg, base):

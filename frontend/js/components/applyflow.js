@@ -132,12 +132,14 @@ async function openApply(tg) {
   Promise.all([api.get('/config/running?target=' + tg), api.get('/config')])
     .then(([run, cand]) => chgBox.replaceChildren(changeList(run, cand)), (e) => chgBox.replaceChildren(h('p.faint.sm', errMsg(e))));
   return new Promise((resolve) => {
+    let sent = false;
     const go = btn(t('apply.go') + ' → ' + tName(tg), {
       kind: tg === 'host' ? 'danger solid' : 'primary',
       onclick: async () => {
         go.disabled = true;
         let r;
         try { r = await api.post('/apply', { target: tg, message: msg.getValue(), confirm_timeout: to.getValue() }); } catch (e) { toast(errMsg(e), 'error'); go.disabled = false; return; }
+        sent = true;
         m.close();
         await refreshApply();
         if (!r.ok) {
@@ -157,6 +159,8 @@ async function openApply(tg) {
     });
     const m = openModal({
       title: t('apply.dialogTitle'), wide: true,
+      // Esc or a click outside closes it too; without this the "one dialog at a time" lock would stay
+      onClose: () => { if (!sent) resolve(null); },
       body: h('div.stack',
         tg === 'host' ? callout('warn', 'alert', h('p', h('strong', t('apply.hostWarnTitle'))), h('p', t('apply.hostWarn'))) : callout('info', 'lab', h('p', t('target.labBanner'))),
         h('div', h('div.mini-h', t('af.changes')), chgBox),
@@ -175,10 +179,17 @@ async function openApply(tg) {
 
 let lastSteps = null;
 
-// Confirm, rollback and extend act on the one pending change: while one of them is on its way, another click (in the
-// banner, the visor or the countdown) does not send a second request; it gets the answer of the first.
-let acting = null;
-const exclusive = (fn) => (...a) => acting || (acting = fn(...a).finally(() => { acting = null; }));
+// Confirm, rollback and extend act on the one pending change, one at a time. A second click on the same action (in the
+// banner, the visor or the countdown) gets the answer of the first; another action waits for it, then runs on what is
+// pending by then (the server refuses a rollback or extend when nothing is pending any more).
+let acting = null, actingFn = null;
+const exclusive = (fn) => (...a) => {
+  if (acting && actingFn === fn) return acting;
+  const run = (acting || Promise.resolve()).catch(() => {}).then(() => fn(...a));
+  acting = run; actingFn = fn;
+  run.catch(() => {}).finally(() => { if (acting === run) { acting = null; actingFn = null; } });
+  return run;
+};
 
 export const confirmNow = exclusive(async () => {
   const id = getApply().pending?.id;
