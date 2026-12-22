@@ -1,10 +1,13 @@
 """Before/after measurement of the GUI on ONE machine (not a pytest file). Opens and reads pages, never presses a button.
 
-    python tests/e2e/perf_compare.py out.json before=http://127.0.0.1:8091 after=http://127.0.0.1:8092 [--only startup,polling,cpu,leak]
+    python tests/e2e/perf_compare.py out.json before=http://127.0.0.1:8091 after=http://127.0.0.1:8092 [--only=startup,polling,back,cpu,leak]
 
 startup  5 cold loads per server, alternating: navigation timing, first paint, the moment the dashboard shows its first
          real value (data), requests and bytes on the wire
 polling  API requests per route while the tab is shown (12 s each) and on the dashboard while it is hidden (12 s)
+back     the tab is hidden for 3 s and for 17 s (longer than every timer) and shown again: how many API requests start in the
+         first 50 ms, in the busiest 100 ms and in 1.5 s, how many are on their way at once, when the apply status is asked
+         and when the last answer is there
 cpu      3 alternating rounds of 6 s on dashboard, traffic, topology: renderer busy time, and the load-proof counts
          (animation frames, layouts, style recalculations per second), JS heap
 leak     ten rounds through the routes: DOM nodes, event listeners, JS heap after garbage collection
@@ -94,6 +97,43 @@ def polling(browser, url, seconds=12):
     return out
 
 
+BACK = """() => { const f = window.fetch; window.__req = []; window.fetch = (u, o) => {
+  const r = { path: String(u).split('/api/')[1]?.split('?')[0], at: performance.now(), end: null }; if (r.path) window.__req.push(r);
+  const p = f(u, o), done = () => { r.end = performance.now(); }; p.then(done, done); return p; }; }"""
+
+
+AWAY = """([away, after]) => new Promise((ok) => setTimeout(() => { const set = %s;
+  set(true); setTimeout(() => { window.__req.length = 0; const t0 = performance.now(); set(false);
+    setTimeout(() => ok(window.__req.map((r) => [r.at - t0, (r.end ?? 1e9) - t0, r.path])), 2000); }, away); }, after))""" % HIDDEN
+
+
+def back(browser, url):
+    """Every route in its own page. Each is away for exactly the same time; they come back 2 s apart, so one does not load the other."""
+    pages = {}
+    for r in POLL_ROUTES:
+        ctx = context(browser)
+        p = pages[r] = ctx.new_page()
+        p.add_init_script(f"({BACK})()")
+        p.goto(url + "/#/" + r)
+        p.wait_for_selector(f".page[data-page='{r}'] h1")
+    pages[r].wait_for_timeout(3000)
+    out = {}
+    for away in (3, 17):
+        for i, p in enumerate(pages.values()):
+            p.evaluate("([f, a]) => { window.__back = eval(f)(a); }", [AWAY, [away * 1000, i * 2000]])
+        for r, p in pages.items():
+            q = p.evaluate("window.__back")
+            first = [x for x in q if x[0] < 1500]
+            out[f"{r}_{away}s"] = {
+                "first_50ms": sum(a < 50 for a, _, _ in q), "busiest_100ms": max([sum(a <= b < a + 100 for b, _, _ in q) for a, _, _ in q] or [0]),
+                "at_once": max([sum(b <= a < e for b, e, _ in q) for a, _, _ in q] or [0]), "in_1500ms": len(first),
+                "status_at_ms": next((round(a) for a, _, x in q if x == "apply/status"), None), "all_answered_ms": round(max([e for _, e, _ in first] or [0])),
+                "order": [f"{round(a)} {x}" for a, _, x in first]}
+    for p in pages.values():
+        p.context.close()
+    return out
+
+
 RAF = "window.__raf = 0; const o = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { window.__raf++; return o(f); };"
 CPU_ROUTES = ["dashboard", "traffic", "topology"]
 
@@ -165,7 +205,7 @@ def main(argv):
         elif "=" in a:
             k, v = a.split("=", 1)
             servers[k] = v.rstrip("/")
-    phases = only or {"startup", "polling", "cpu", "leak"}
+    phases = only or {"startup", "polling", "back", "cpu", "leak"}
     res = {}
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
@@ -173,7 +213,7 @@ def main(argv):
             res["startup"] = startup(b, servers, rounds=int(os.environ.get("PERF_ROUNDS", "5")))
         if "cpu" in phases:
             res["cpu"] = cpu(b, servers, rounds=int(os.environ.get("PERF_ROUNDS", "3")))
-        for ph, fn in (("polling", polling), ("leak", leak)):
+        for ph, fn in (("polling", polling), ("back", back), ("leak", leak)):
             if ph in phases:
                 res[ph] = {k: fn(b, u) for k, u in servers.items()}
         b.close()

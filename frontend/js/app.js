@@ -254,7 +254,8 @@ async function route() {
   const ctx = {
     api: r.edu ? eduApi : api, target, t, lang: getLang(), h, navigate, toast, params, query,
     onCleanup: (f) => cleanups.push(f),
-    // a page timer: only while the tab is shown, at once when it is shown again, never over a read that is still on its way
+    // a page timer: only while the tab is shown, never over a read that is still on its way; shown again, the timers whose value is
+    // older than their interval read one after another (100 ms apart), the others when they are due
     every: (ms, fn, opts) => { const stop = window.HN.every(ms, fn, opts); cleanups.push(stop); return stop; },
     isCurrent: () => seq === renderSeq,
     rerender: () => route(),
@@ -369,8 +370,8 @@ async function boot() {
   }
   showingLogin = false;
   invalidateConfig();
+  startPolling();   // before the frame and the page: a tab that is shown again asks in the order in which its timers were started
   buildShell();
-  startPolling();
   checkLab();
 }
 

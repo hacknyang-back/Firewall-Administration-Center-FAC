@@ -97,7 +97,7 @@ export const live = {
     let s = state[name];
     if (!s) {
       s = state[name] = { subs: new Set(), timer: null, last: null };
-      // runs only while the tab is shown, reads at once when it is shown again, skips a tick while the last read is on its way
+      // runs only while the tab is shown, reads when it is shown again and the value is old, skips a tick while the last read is on its way
       s.timer = window.HN.every(every || src.every, () => tick(name));
       tick(name);
     } else if (s.last && s.tg === target.get()) {

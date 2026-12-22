@@ -1,4 +1,4 @@
-"""HackNyang Shared Foundation (HSF 1.0.0) in the FAC console: the shared frame, its four modes, and the stability and
+"""HackNyang Shared Foundation (HSF 1.1.0) in the FAC console: the shared frame, its four modes, and the stability and
 "doing less" rules of HSF docs/STABILITY.md and docs/PERFORMANCE.md as they apply to FAC.
 
 Starts the real backend (temp data dir, FAC_AUTH=off). Applies nothing: the pending change of the safety test is a
@@ -194,6 +194,99 @@ def test_hidden_tab_asks_nothing(browser, server):
         pg.wait_for_timeout(1200)
         assert any("/api/apply/status" in u for u in asked), (route, asked)     # back: current at once, not after a tick
         ctx.close()
+
+
+def test_stored_mode_is_there_before_the_foundation(browser, server):
+    """The small boot script in <head> is enough for the stored layout and brightness: with the foundation itself still on
+    its way the page already has them (no flash of the other mode), and gets the same answer from the foundation later."""
+    for design, theme in MODES:
+        ctx = browser.new_context()
+        ctx.add_init_script(f"localStorage.setItem('fac.design','{design}'); localStorage.setItem('fac.theme','{theme}')")
+        held = []
+        ctx.route("**/hn/dist/hn-foundation.js", lambda r: held.append(r))
+        pg = ctx.new_page()
+        pg.goto(server + "/#/policies", wait_until="commit")
+        look = "[document.documentElement.dataset.design, document.documentElement.dataset.theme]"
+        pg.wait_for_function("() => document.styleSheets.length >= 7 && document.getElementById('app')")
+        assert held and pg.evaluate("typeof window.HN") == "undefined" and pg.evaluate(look) == [design, theme]
+        held[0].continue_()
+        pg.wait_for_selector(".page[data-page='policies'] h1")
+        assert pg.evaluate(look) == [design, theme]
+        ctx.close()
+
+
+COUNT_FETCH = """() => { const f = window.fetch; window.__req = []; window.fetch = (u, o) => {
+  const r = { path: String(u).split('/api/')[1]?.split('?')[0], at: performance.now(), end: Infinity }; if (r.path) window.__req.push(r);
+  const p = f(u, o), done = () => { r.end = performance.now(); }; p.then(done, done); return p; }; }"""
+
+
+@pytest.mark.parametrize("route", ["dashboard", "threats"])
+def test_shown_again_the_apply_status_comes_first_and_the_rest_in_turn(browser, server, route):
+    """Back after a long absence, everything is due. The apply status (is a change waiting for confirmation?) is asked in the
+    same moment, the page's own reads follow, never more than four at once: v0.4.3 sent 13 to 15 requests in one moment."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.target','host')")
+    ctx.add_init_script(f"({COUNT_FETCH})()")
+    pg = ctx.new_page()
+    pg.goto(f"{server}/#/{route}")
+    pg.wait_for_selector(f".page[data-page='{route}'] h1")
+    pg.wait_for_timeout(2500)
+    pg.evaluate(HIDDEN, True)
+    pg.wait_for_timeout(16000)
+    t0 = pg.evaluate(f"() => {{ window.__req.length = 0; const t = performance.now(); ({HIDDEN})(false); return t; }}")
+    pg.wait_for_timeout(2500)
+    req = [(r["path"], r["at"] - t0, r["end"] - t0) for r in pg.evaluate("window.__req.map((r) => ({ ...r, end: Math.min(r.end, 1e9) }))")]
+    assert req[0][0] == "apply/status" and req[0][1] < 50, req
+    assert sum(at < 50 for _, at, _ in req) == 1, req
+    reads = [r for r in req if r[0] != "apply/status"]
+    assert max(sum(b <= at < e for _, b, e in reads) for _, at, _ in reads) <= 4, req
+    assert len(reads) >= 12, req                                 # nothing is left out: every value on the page is read again
+    ctx.close()
+
+
+def test_a_short_look_away_asks_only_what_is_due(browser, server):
+    """Away for 2.5 s: the apply status is read at once all the same, the dashboard's 10 s values are not old enough."""
+    ctx, pg = _open(browser, server)
+    pg.wait_for_timeout(1500)
+    pg.evaluate(HIDDEN, True)
+    pg.wait_for_timeout(2500)
+    asked = []
+    pg.on("request", lambda r: "/api/" in r.url and asked.append(r.url.split("/api/")[1].split("?")[0]))
+    pg.evaluate(HIDDEN, False)
+    pg.wait_for_timeout(300)
+    assert asked and asked[0] == "apply/status" and "dashboard" not in asked and "security/status" not in asked, asked
+    ctx.close()
+
+
+def test_reads_without_an_answer_leave_the_way_free(browser, server):
+    """A browser opens six connections to one server. Page reads that hang take four at most, so the apply status is still
+    read and a rollback is still sent; a queued read goes out when one of the four ends."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','ko')")
+    now = time.time()
+    status = ('{"pending": {"id": "t1", "target": "host", "started": %f, "deadline": %f, "steps": []}, "dirty": false, "now": %f,'
+              ' "last_event": null, "alerts": [], "live": {"state": "loaded", "expected": true}}') % (now, now + 600, now)
+    seen, held, sent = [], [], []
+    ctx.route("**/api/**", lambda r: held.append(r) if r.request.method == "GET" else r.abort())
+    ctx.route("**/api/apply/status*", lambda r: (seen.append(1), r.fulfill(status=200, content_type="application/json", body=status)))
+    ctx.route("**/api/rollback", lambda r: (sent.append(r.request.post_data_json), r.fulfill(status=200, content_type="application/json", body='{"ok": true, "results": []}')))
+    for path in ("session", "me", "config"):
+        ctx.route(f"**/api/{path}", lambda r: r.continue_())
+    pg = ctx.new_page()
+    pg.goto(server + "/#/threats")
+    pg.wait_for_selector(".banner.pending .btn.danger")
+    pg.wait_for_timeout(1500)
+    assert len(held) == 4, [r.request.url for r in held]
+    n = len(seen)
+    pg.wait_for_timeout(4500)
+    assert len(seen) > n
+    pg.locator(".banner.pending .btn.danger").click()
+    pg.wait_for_timeout(300)
+    assert sent == [{"id": "t1"}]
+    held[0].abort()
+    pg.wait_for_timeout(300)
+    assert len(held) == 5
+    ctx.close()
 
 
 def test_failed_read_is_named(browser, server):
