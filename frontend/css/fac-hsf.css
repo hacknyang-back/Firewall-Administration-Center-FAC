@@ -1,4 +1,4 @@
-/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.0.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
+/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.1.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
    1. FAC's own CSS variables become aliases of the --hn-* tokens, so every existing page follows the four modes
       (Ember/Classic x light/dark). Firewall-specific colours stay FAC's: actions (NAT, IPS, reject), zones,
       categories and the dark instrument "scope". The primary button keeps Firewall Orange (FAC brand, ADOPTION §4).

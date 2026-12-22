@@ -8,3 +8,8 @@ tests/backend/test_v02_hardening.py:generic-api-key:347
 04804272a8a28edf0f23d53517f6b3bb3e690e823c2ecc9d0988c7d2452062ce:frontend/hn/hn-foundation.lock.json:generic-api-key:14
 frontend/hn/hn-foundation.lock.json:generic-api-key:13
 frontend/hn/hn-foundation.lock.json:generic-api-key:14
+# HSF 1.1.0 lock file: the same two file hashes (hn-tokens.css, tokens.json) on their new lines.
+99797ef9a8863e0ce14adfec624d488a8e337dcfbb08b4b2096cbf16c5cb7125:frontend/hn/hn-foundation.lock.json:generic-api-key:16
+99797ef9a8863e0ce14adfec624d488a8e337dcfbb08b4b2096cbf16c5cb7125:frontend/hn/hn-foundation.lock.json:generic-api-key:17
+frontend/hn/hn-foundation.lock.json:generic-api-key:16
+frontend/hn/hn-foundation.lock.json:generic-api-key:17
