@@ -41,7 +41,7 @@ sudo /opt/fac/run.sh --doctor           # "실패 0" 확인
 
 ```bash
 sudo systemctl stop fac
-sudo tar czf fac-backup-$(date +%F).tgz /etc/fac /var/lib/fac --exclude=/var/lib/fac/suricata/update
+sudo sh -c 'umask 077; tar czf fac-backup-$(date +%F).tgz --exclude=/var/lib/fac/suricata/update /etc/fac /var/lib/fac'  # root만 읽는 파일
 sudo systemctl start fac
 ```
 

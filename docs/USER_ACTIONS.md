@@ -50,7 +50,7 @@ sudo ./install.sh                # 핵심 엔진 + 서비스
 | # | 검증 | 방법 | 기대 결과 |
 |---|---|---|---|
 | V1 | 설치·서비스 | `systemctl status fac` | active (running), 재부팅 후 자동 시작 |
-| V2 | sysctl 지속 | 재부팅 후 `sysctl net.ipv4.ip_forward net.netfilter.nf_conntrack_acct` | 둘 다 1 |
+| V2 | sysctl 지속 | 재부팅 후 `sysctl net.ipv4.ip_forward net.netfilter.nf_conntrack_acct` | 둘 다 1 (v0.4.5부터 `ip_forward`는 FAC가 시작하면서 켭니다. 확정한 설정이 없으면 0) |
 | V3 | 호스트 적용 | 대상=호스트, 적용 → 확인 | `sudo nft list table inet fac` 에 규칙 존재 |
 | V4 | 자동 롤백 | 정책 10 비활성 → 적용 → 확인 누르지 않기 | 60초 후 이전 룰셋 복구, 감사 로그에 rollback |
 | V5 | LAN 클라이언트 | LAN 세그먼트에 VM 하나 더(192.168.10.10, GW .1) → 웹 접속 | 허용, 세션 화면에 SNAT 배지 |

@@ -219,6 +219,12 @@ def test_unusable_tls_files_never_mean_clear_text_on_the_network(tmp_path):
     assert "--no-proxy-headers" in r.stdout  # the client address is never taken from a header
 
 
+def test_no_certificate_means_this_machine_only(tmp_path):
+    r = _run_prod(tmp_path)
+    assert "--host 127.0.0.1" in r.stdout and "--ssl" not in r.stdout and "warning" in r.stderr
+    assert "--host 10.0.0.5" in _run_prod(tmp_path, FAC_HOST="10.0.0.5").stdout  # somebody insists (own TLS in front)
+
+
 def test_no_default_admin_password(tmp_path, monkeypatch):
     """SA-04: without FAC_ADMIN_PASSWORD the first password is random and stored 0600."""
     monkeypatch.delenv("FAC_ADMIN_PASSWORD", raising=False)

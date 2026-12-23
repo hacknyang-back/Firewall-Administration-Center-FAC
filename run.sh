@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run HackNyang FAC.
 #   ./run.sh --dev     http://127.0.0.1:8080, data in ./data, login disabled (development)
-#   ./run.sh           http (or https if FAC_TLS_CERT/KEY set) on 0.0.0.0:${FAC_PORT:-8443}
+#   ./run.sh           https on 0.0.0.0:${FAC_PORT:-8443} with FAC_TLS_CERT/KEY; without them http on 127.0.0.1
+#                      only (FAC_HOST=<address> to insist, e.g. behind your own TLS)
 #   ./run.sh --prod    same as default; used by fac.service
 #   ./run.sh --test    run the automated test suite
 #   ./run.sh --doctor  self-check: binaries, kernel features per engine, ports, permissions,
@@ -44,10 +45,13 @@ case "$MODE" in
              "Passwords must not cross the network in clear text: listening on 127.0.0.1 only." >&2
         HOST=127.0.0.1
       fi
+    elif [ -z "${FAC_HOST:-}" ]; then
+      echo "[FAC] warning: no FAC_TLS_CERT: http on 127.0.0.1 only (see $ROOT/run.sh)" >&2
+      HOST=127.0.0.1
     fi
     # no reverse proxy in front of FAC: never take the client address from a request header
     ARGS=(--factory fac.app:create_app --host "$HOST" --no-proxy-headers --port "${FAC_PORT:-8443}")
     exec "$PY" -m uvicorn "${ARGS[@]}" ${TLS[@]+"${TLS[@]}"}
     ;;
-  *) sed -n 2,9p "$0"; exit 2 ;;
+  *) sed -n 2,10p "$0"; exit 2 ;;
 esac

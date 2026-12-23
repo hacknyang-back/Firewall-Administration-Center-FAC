@@ -92,7 +92,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 |---|---|---|---|---|
 | CFG-01 | 후보(candidate) / 실행(running) 구성 분리, 대상(host/lab)별 running | P0 | ✅ | `store.py` |
 | CFG-02 | 검증: 모델 검증 → 컴파일 → `nft -c -f` | P0 | ✅ | `ApplyManager.validate` |
-| CFG-03 | 적용: 현재 `table inet fac` 스냅샷 → 원자적 로드 → ip_forward | P0 | ✅ | `ApplyManager.apply` |
+| CFG-03 | 적용: 현재 `table inet fac` 스냅샷 → 원자적 로드 → ip_forward | P0 | ✅ | `ApplyManager.apply`, `appliers/forwarding.py`(규칙을 올린 다음 켜고, 첫 적용을 되돌리면 원래 값) |
 | CFG-04 | 확인 대기 + 시간 초과 시 자동 롤백(기본 60초), 수동 롤백 | P0 | ✅ | Lab 테스트 `test_auto_rollback_on_timeout` |
 | CFG-05 | 리비전 저장·조회·후보로 복원 | P0 | ✅ | `/api/revisions` |
 | CFG-06 | 미적용 변경 표시, 변경 취소(discard) | P0 | ✅ | GUI “visor” 표시기 |
