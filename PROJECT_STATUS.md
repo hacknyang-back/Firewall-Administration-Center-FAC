@@ -11,6 +11,7 @@
 | Safari·Firefox·실제 휴대폰, 다른 장비의 성능 | 미검증 (헤드리스 Chromium, 개발 VM 한 대) |
 | 이전 버전 사용자 | 업데이트 안내 게시 (`SECURITY.md`) |
 | HackNyang 공통셋(HSF 1.0.0) | v0.4.3에 포함. 첫 화면 약 60~76 ms 느려짐 등 남은 한계는 `NEXT.md` N7 |
+| HSF 1.1.0 적용 | 개발 브랜치 `improve/hsf-1.1.0`에서 시험 완료, **병합·릴리스 전** (`VERIFICATION.md` HSF 1.1.0 절) |
 | 향후 검토 | 라이선스, AI 제공자 정책, v0.3.0 별도 패치 (`docs/ROADMAP.md`) |
 
 이전 기록: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.

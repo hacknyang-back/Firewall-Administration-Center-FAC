@@ -15,6 +15,7 @@
 | 10-A | Local AI Research Release | 2026-12-11 | 태그 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (이전: `v0.4.0-checkpoint.1`) | Completed ([LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)) |
 | 10-B | GitHub Backup | 2026-12-11 | `firewall-administration-center-ai` (지금의 공식 공개 저장소 `Firewall-Administration-Center-FAC`) | Completed |
 | 10-C | Aegis Hardening · v0.4.1, v0.4.2, v0.4.3 Release | 2026-12-20 ~ 12-23 | `d467345`부터 `21490d1`까지, 태그 `v0.4.1`, `v0.4.2`, `v0.4.3` | Completed (실제 호스트 검증 대기) |
+| 10-D | HSF 1.1.0 적용, 탭 복귀, 확인·롤백 순서 | 2026-12-23 | `improve/hsf-1.1.0`: `99797ef`부터 `b528f1c`까지 | 시험 완료, 병합 결정 대기 |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |
