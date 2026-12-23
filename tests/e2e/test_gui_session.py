@@ -99,7 +99,7 @@ def test_reads_that_hang_hold_back_neither_the_next_page_nor_the_apply_dialog_no
     assert len(held) >= 4
     pg.set_default_timeout(5000)      # the reads above end after 30 s only
     pg.locator(".visor .vbtn").last.click()
-    pg.locator(".modal").wait_for()
+    pg.locator(".modal :focus").wait_for()   # the dialog takes the keyboard a moment after it is drawn
     pg.keyboard.press("Escape")
     pg.goto(base + "/#/policies")
     pg.get_by_text("LAN-to-Internet-Web").first.wait_for()
