@@ -3,6 +3,7 @@
 # redaction test fixture; it is published documentation, not a credential.
 53c3611caed2565bed42c492e9763cd87118a11696e98e455fb9b2c76adddfd4:tests/backend/test_v02_hardening.py:generic-api-key:345
 tests/backend/test_v02_hardening.py:generic-api-key:347
+0b7ef15916059bb49ce6607f39f06ee62b15833978e57d60571dadd703258cc6:tests/backend/test_v02_hardening.py:generic-api-key:345
 # HSF 1.0.0 lock file: SHA-256 hashes of the vendored files, not credentials.
 04804272a8a28edf0f23d53517f6b3bb3e690e823c2ecc9d0988c7d2452062ce:frontend/hn/hn-foundation.lock.json:generic-api-key:13
 04804272a8a28edf0f23d53517f6b3bb3e690e823c2ecc9d0988c7d2452062ce:frontend/hn/hn-foundation.lock.json:generic-api-key:14

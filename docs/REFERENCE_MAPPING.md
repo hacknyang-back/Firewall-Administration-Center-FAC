@@ -16,6 +16,12 @@ FAC의 구현 요소와 교육 콘텐츠가 근거로 삼은 **공식 문서**�
 | 훅·우선순위 (filter, dstnat, srcnat, filter+10) | `compiler/nft.py:chain()` | https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks ; https://wiki.nftables.org/wiki-nftables/index.php/Configuring_chains#Base_chain_priority |
 | inet 패밀리 DNAT/SNAT/masquerade | `compiler/nft.py:compile_nat` | https://wiki.nftables.org/wiki-nftables/index.php/Performing_Network_Address_Translation_(NAT) |
 | ct state established/related/invalid | `forward/input 체인 머리` | https://wiki.nftables.org/wiki-nftables/index.php/Connection_Tracking_System |
+| 새 TCP 연결은 SYN부터 (`tcp flags & (fin \| syn \| rst \| ack) != syn`) | `compiler/nft.py`, `fac:sys:no-syn` | https://www.netfilter.org/projects/nftables/manpage.html ; https://docs.kernel.org/networking/nf_conntrack-sysctl.html (`nf_conntrack_tcp_loose`) |
+| 자동 차단 전에 양쪽이 주고받은 연결인지 확인 (`ASSURED`, `UNREPLIED`) | `engine/ids.py:Evidence` | https://netfilter.org/projects/conntrack-tools/conntrack-manpage.html |
+| 한 PC와 한 서버 쌍을 담는 세트 (concatenation) | `compiler/fragments/ips.py` (`fac_cut4/6`), `fragments/appctl.py` (`app_<id>_c4/6`) | https://wiki.nftables.org/wiki-nftables/index.php/Concatenations |
+| IP 전달은 규칙을 올린 다음에 켬 | `appliers/forwarding.py` | https://docs.kernel.org/networking/ip-sysctl.html |
+| DNS 답과 질문 맞추기 (번호, 이름, 보낸 곳) | `engine/lab_agent.py`, `engine/dnsfilter.py` | https://www.rfc-editor.org/rfc/rfc5452 |
+| IDS가 패킷을 받기 시작했는지 확인 (`/proc/net/packet`) | `engine/suricata.py:wait_capturing` | https://man7.org/linux/man-pages/man7/packet.7.html |
 | 규칙 카운터 ↔ 정책 매핑 (`counter`, `comment`, `nft -j`) | `engine/system.py:parse_nft_counters` | https://wiki.nftables.org/wiki-nftables/index.php/Counters |
 | log + limit rate 분리 규칙 | `compiler/nft.py:LOG_LIMIT` | https://wiki.nftables.org/wiki-nftables/index.php/Logging_traffic |
 | IPS: ct mark + `queue num N bypass` | `compiler/nft.py:_verdict, chain ips` | https://wiki.nftables.org/wiki-nftables/index.php/Queueing_to_userspace ; https://docs.suricata.io/en/latest/ips/setting-up-ipsinline-for-linux.html |

@@ -16,13 +16,14 @@ DNS and QoS atomically from the operator's point of view, and a missed confirm r
 |---|---|---|---|
 | `network` | 40 | `interfaces`, `routes` | `engine/network.py` |
 | `nftables` (built-in) | 50 | always | `compiler/nft.py` + fragments |
+| `forwarding` | 51 | `settings` | `appliers/forwarding.py` (IP forwarding on after the ruleset; `<data>/forwarding.before` keeps the old values for an undone first apply and `install.sh --uninstall`) |
 | `vpn` | 55 | `wireguard` | `engine/vpn.py` |
 | `dns` | 60 | `dns_filter`, `zones`, `app_control` | `engine/dnsfilter.py` |
 | `qos` | 70 | `qos`, `services`, `addresses` | `engine/qos.py` |
 
 nft fragments (pure): `compiler/fragments/dns.py` (DNS redirect, DoT/DoQ/DoH block),
 `compiler/fragments/qos.py` (classification chain `qos`). Comment ids: `fac:dns:redirect`,
-`fac:dns:dot-block`, `fac:dns:doq-block`, `fac:dns:doh-block`, `fac:dns:doh6-block`,
+`fac:dns:dot-block`, `fac:dns:doq-block`, `fac:dns:doh-block`, `fac:dns:doh6-block`, `fac:dns:doh-quic-block`, `fac:dns:doh6-quic-block` (HTTP/3),
 `fac:qos:<class name>` — they show up in `rule_hits` of lab probes and in `/api/counters`.
 
 Pure generators stay in `compiler/services.py` (`tc_plan`, `tc_commands`, `dnsmasq_conf`,
@@ -85,6 +86,10 @@ is untouched. `GET /api/compile/services` still works (tc preview = stock Ubuntu
 * Keys: `wg genkey | wg pubkey` with `record=False` (never in the CLI history); server key file
   `<data>/vpn/<target>/<if>.key` (0600, dir 0700) + `.pub`. `wireguard.private_key` in the config is only
   read for v0.1 compatibility (validation warning).
+* A rotated server key waits in `<if>.key.next` and is put into use by the next apply; a rollback brings the old files
+  back. `drifted` compares the key of the running interface (`wg show <if> public-key`) with the stored one.
+* `<data>/vpn/<target>/interfaces` lists the interfaces FAC made. It survives a crash in the confirm window, so an
+  interface no confirmed configuration mentions is still removed.
 * Link: kernel `ip link add dev wg0 type wireguard` when `kernel_caps()["wireguard"]`, else userspace
   `wireguard-go -f wg0` supervised by `procs` (`wireguard-go-wg0@<ns>`).
 * Config: `wg syncconf wg0 <data>/vpn/<target>/wg0.conf` (0600; no tunnel drop when only peers change),
