@@ -15,7 +15,7 @@ export class ApiError extends Error {
 // limit here: an apply may take long, and its outcome is decided and kept by the server (confirm window, rollback).
 const READ_TIMEOUT_MS = 30000;
 
-// A browser opens at most six connections to one server (HTTP/1.1). Page reads take five at most, so whatever hangs, one is left for the
+// A browser opens at most six connections to one server (HTTP/1.1). Page reads take five at most, so when they hang, one is left for the
 // apply status, a confirm or a rollback. One page takes four at most: a tab that is shown again does not ask for everything in the same
 // moment, and what the page before left unanswered is not in the way of the page on the screen. Its reads are not cancelled: a save may
 // be waiting for one.
