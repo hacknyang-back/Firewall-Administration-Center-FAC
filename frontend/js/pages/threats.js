@@ -7,7 +7,7 @@ import { api, target } from '../api.js';
 import { pageHead, panel, scope, fmtNum, btn, callout, cliBox, empty, errorState } from '../components/ui.js';
 import { barList, heatStrip } from '../components/charts.js';
 import { kpiStrip } from '../components/kpi.js';
-import { eventFeed, collectEvents, eventFromRow, KIND_COLOR, fmtClock } from '../components/eventfeed.js';
+import { eventFeed, collectEvents, eventFromRow, KIND_COLOR, fmtClock, hostOf, sameAddr } from '../components/eventfeed.js';
 import { idsFlow } from '../components/idsflow.js';
 import { openThreatEvent, quarantinePanel } from '../components/secviews.js';
 import { engineBar, poller, rangePicker, nsCmd, ago } from '../components/engines.js';
@@ -114,23 +114,18 @@ export async function renderThreats(el, ctx) {
     }
   }
 
-  /* ---- events (feed + KPIs) */
-  let allEvents = [];
+  /* ---- events (feed + KPIs of the sources without a store) */
   async function loadEvents() {
     let evs;
     try { evs = await collectEvents(api, tg); } catch (e) { return; }
     if (!ctx.isCurrent()) return;
     const since = Date.now() / 1000 - RANGE_SEC[range];
-    allEvents = evs;
     const inRange = evs.filter((e) => (e.time || 0) >= since);
-    const shown = ipFilter ? evs.filter((e) => [e.src, e.dst, e.flow?.src, e.flow?.dst].some((x) => x && String(x).split(':')[0] === ipFilter)) : evs;
+    const shown = ipFilter ? evs.filter((e) => [e.src, e.dst, e.flow?.src, e.flow?.dst].some((x) => x && sameAddr(hostOf(x)) === sameAddr(ipFilter))) : evs;
+    shown.failed = evs.failed; shown.missed = evs.missed;
     feed.update(shown);
     filterNote.replaceChildren(ipFilter ? h('div.filter-note', t('th.filterIp', { ip: ipFilter }), h('button.btn.ghost.sm', { type: 'button', onclick: () => { ipFilter = ''; setQuery(); loadEvents(); } }, t('th.clear'))) : '');
     const n = (k) => inRange.filter((e) => e.kind === k).length;
-    const alerts = inRange.filter((e) => e.kind === 'alert');
-    const crit = alerts.filter((e) => e.severity === 1).length;
-    kpis.set('alerts', { value: fmtNum(alerts.length), note: t('th.kCrit', { n: crit }), status: crit ? 'bad' : alerts.length ? 'warn' : 'ok' });
-    kpis.set('app', { value: fmtNum(n('app') + n('app_block')) });
     kpis.set('dns', { value: fmtNum(n('dns_block')) });
     kpis.set('fw', { value: fmtNum(inRange.filter((e) => e.engine === 'nftables').length) });
     // open a deep-linked event once
@@ -145,18 +140,23 @@ export async function renderThreats(el, ctx) {
     const now = Date.now() / 1000, N = Math.round(RANGE_SEC[range] / B);
     const start = Math.floor(now / B) * B - (N - 1) * B;
     timelineSub.textContent = t('th.timelineSub', { range: t('eng.r' + range) });
-    const [ev, a, s, c] = await Promise.allSettled([api.get(`/analytics/events?target=${tg}&kinds=alert,app,block&limit=1000`),
+    const [ev, a, s, c] = await Promise.allSettled([api.get(`/analytics/event-buckets?target=${tg}&start=${start}&step=${B}&n=${N}`),
       api.get(`/analytics/top?target=${tg}&kind=attackers&range=${range}&n=6`), api.get(`/analytics/top?target=${tg}&kind=signatures&range=${range}&n=6`),
       api.get(`/analytics/top?target=${tg}&kind=categories&range=${range}&n=6`)]);
     if (!ctx.isCurrent()) return;
-    const rows = ev.status === 'fulfilled' ? (ev.value.events || []) : [];
-    const cells = {};
-    const add = (k, ts) => { const i = Math.floor((ts - start) / B); if (i >= 0 && i < N) { const key = k + ':' + i; cells[key] = (cells[key] || 0) + 1; } };
-    rows.forEach((r) => {
-      if (r.kind === 'alert') add('s' + Math.min(3, Math.max(1, r.severity || 3)), r.ts);
-      else if (r.kind === 'app') add('app', r.ts);
-      else if (r.kind === 'block') add('block', r.ts);
+    // counted by the server over everything that is stored, not over the rows this page happens to hold
+    const cells = {}, sum = { alert: 0, app: 0, block: 0 };
+    let crit = 0;
+    (ev.status === 'fulfilled' ? ev.value.buckets || [] : []).forEach((r) => {
+      const k = (r.kind === 'alert' ? 's' + Math.min(3, Math.max(1, r.severity || 3)) : r.kind) + ':' + r.i;
+      cells[k] = (cells[k] || 0) + r.n;
+      sum[r.kind] += r.n;
+      if (r.kind === 'alert' && r.severity === 1) crit += r.n;
     });
+    if (ev.status === 'fulfilled') {
+      kpis.set('alerts', { value: fmtNum(sum.alert), note: t('th.kCrit', { n: fmtNum(crit) }), status: crit ? 'bad' : sum.alert ? 'warn' : 'ok' });
+      kpis.set('app', { value: fmtNum(sum.app) });
+    }
     const buckets = Array.from({ length: N }, (_, i) => {
       const ts = start + i * B;
       const lab = range === '7d' ? new Date(ts * 1000).toLocaleDateString([], { month: 'numeric', day: 'numeric' }) + ' ' + fmtClock(ts).slice(0, 2) + 'h' : fmtClock(ts).slice(0, 5);

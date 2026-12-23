@@ -18,7 +18,7 @@ from . import __version__
 from .auth import Auth
 from .deps import SESSION_HEADER, current_user
 from .compiler import services as svc
-from .compiler.nft import CompileError, compile_config
+from .compiler.nft import CompileError, compile_config, for_target
 from .engine import capture as cap
 from .engine import ids, lab, network, runner, system
 from .engine.apply import ApplyManager, target_ns
@@ -36,7 +36,7 @@ SECTIONS = {  # section -> key attribute
     "zones": "name", "addresses": "name", "services": "name", "policies": "id", "nat": "id",
     "interfaces": "name", "routes": "destination",
 }
-SINGLETONS = {"settings", "qos", "dns_filter", "wireguard"}
+SINGLETONS = {"settings", "qos", "dns_filter", "wireguard", "ips", "app_control", "analytics"}
 
 
 # Largest request FAC reads. The biggest legitimate one is a pasted block list (5 MB of text, dnsfilter.MAX_IMPORT_BYTES).
@@ -307,8 +307,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.put("/api/config")
     def put_config(body: dict, u: str = Depends(user)):
-        cfg = FacConfig.model_validate(unredact(body, store.candidate()))
-        store.save_candidate(cfg)
+        with store.lock:
+            cfg = FacConfig.model_validate(unredact(body, store.candidate()))
+            store.save_candidate(cfg)
         store.audit(u, "config.replace")
         return {"ok": True}
 
@@ -339,10 +340,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return {"ok": True}
 
     def _mutate(u: str, action: str, fn) -> dict:
-        d = store.candidate().model_dump()
-        fn(d)
-        cfg = FacConfig.model_validate(d)
-        store.save_candidate(cfg)
+        cfg = store.edit(fn)
         store.audit(u, action)
         return {"ok": True, "config": redact(cfg.model_dump())}
 
@@ -409,18 +407,18 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(404, "unknown settings block")
 
         def f(d):
-            d[name] = body
+            d[name] = unredact({name: body}, store.candidate())[name]
         return _mutate(u, f"{name}.update", f)
 
     # ------------------------------------------------------------ compile / apply
     @app.get("/api/compile")
-    def compile_(u: str = Depends(user)):
+    def compile_(target: Target = "host", u: str = Depends(user)):
         cfg = store.candidate()
         try:
             r = compile_config(cfg)
         except CompileError as e:
             return {"ok": False, "error": str(e)}
-        return {"ok": True, "script": r.script, "warnings": r.warnings,
+        return {"ok": True, "script": for_target(r.script, target), "warnings": r.warnings,
                 "rules": [{"kind": x.kind, "ref": x.ref, "chain": x.chain, "text": x.text} for x in r.rules]}
 
     @app.get("/api/compile/services")
@@ -535,8 +533,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return system.get_ruleset(target_ns(target))
 
     @app.get("/api/logs/firewall")
-    def fwlog(limit: int = 300, u: str = Depends(user)):
-        return system.get_fw_log(limit)
+    def fwlog(limit: int = 300, target: Optional[Target] = None, u: str = Depends(user)):
+        """``target``: only what the firewall of this target logged (the Lab shares the kernel log of the machine)."""
+        return system.get_fw_log(limit, target)
 
     @app.get("/api/logs/audit")
     def audit(limit: int = 200, u: str = Depends(user)):

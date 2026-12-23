@@ -62,6 +62,7 @@ registerStrings('ko', {
   'ab.err.agent_user_owns_product': 'AI 계정이 FAC 프로그램 파일을 수정할 수 있습니다. 설치 폴더의 소유자를 root로 바꾸세요.', 'ab.err.not_installed': 'CLI가 설치되어 있지 않습니다.', 'ab.err.auth': 'CLI 로그인이 필요하거나 만료되었습니다. 서버에서 다시 로그인하세요.',
   'ab.err.usage_limit': 'Provider 사용 한도에 도달했습니다. 한도가 풀린 뒤 다시 지시하세요.', 'ab.err.network': 'Provider에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 지시하세요.', 'ab.err.timeout': '제한 시간 안에 응답이 끝나지 않았습니다. 다시 지시할 수 있습니다.', 'ab.err.overloaded': 'Provider가 혼잡합니다. 잠시 뒤 다시 지시하세요.',
   'ab.err.provider_error': 'Provider CLI가 오류를 반환했습니다.', 'ab.err.mcp': 'AI 계정이 fac-mcp 어댑터를 시작하지 못했습니다. 설치 폴더를 읽을 수 있는지 확인하세요.', 'ab.err.lab_down': '먼저 실습 Lab을 만드세요. AI 세션은 Lab에서만 동작합니다.', 'ab.err.login_disabled': 'AI 모드는 FAC 로그인이 켜져 있어야 합니다(FAC_AUTH=on).', 'ab.err.experiment_open': '이전 실험을 먼저 중지하세요.', 'ab.err.session_exists': '이미 AI 세션이 실행 중입니다.', 'ab.err.ids_not_running': 'Lab의 침입 탐지가 꺼져 있습니다. IDS를 켜거나 AI에게 켜도록 제안하게 하세요.', 'ab.err.internal': 'FAC 내부 오류가 발생했습니다.', 'ab.err.round_open': '현재 라운드가 아직 끝나지 않았습니다.',
+  'ab.warnings': '승인하기 전에 확인하세요', 'ab.err.changed': '화면의 제안과 지금 제안이 다릅니다. 새로 고친 내용을 확인하고 다시 결정하세요.',
   'ab.validating': '규칙이 많으면 몇 분 걸립니다. 검증이 끝나면 승인 버튼이 나타납니다.', 'ab.n.experiment_stopped': '실험을 중지하며 되돌림', 'ab.n.baseline_restored': '기준 상태로 복원하며 되돌림', 'ab.n.user_control': '사용자가 조작권을 되찾음', 'ab.n.regression': '정상 서비스가 끊겨 FAC가 자동으로 되돌림', 'ab.n.stale': '제안 뒤에 Lab 설정이 바뀜',
 });
 registerStrings('en', {
@@ -117,6 +118,7 @@ registerStrings('en', {
   'ab.err.agent_user_owns_product': 'The AI account can modify the FAC program files. Make root the owner of the installation folder.', 'ab.err.not_installed': 'The CLI is not installed.', 'ab.err.auth': 'The CLI is not logged in or its login has expired. Log in again on the server.',
   'ab.err.usage_limit': 'The provider usage limit is reached. Send the instruction again after it resets.', 'ab.err.network': 'The provider could not be reached. Check the network, then send the instruction again.', 'ab.err.timeout': 'The answer did not finish in time. You can send the instruction again.', 'ab.err.overloaded': 'The provider is busy. Try again shortly.',
   'ab.err.provider_error': 'The provider CLI returned an error.', 'ab.err.mcp': 'The AI account could not start the fac-mcp adapter. Check that it can read the installation folder.', 'ab.err.lab_down': 'Create the Practice Lab first. AI sessions only work on the Lab.', 'ab.err.login_disabled': 'AI mode needs FAC login to be on (FAC_AUTH=on).', 'ab.err.experiment_open': 'Stop the previous experiment first.', 'ab.err.session_exists': 'An AI session is already running.', 'ab.err.ids_not_running': 'Intrusion detection is off in the Lab. Turn it on, or ask the AI to propose it.', 'ab.err.internal': 'An internal FAC error occurred.', 'ab.err.round_open': 'The current round is not finished.',
+  'ab.warnings': 'Check before you approve', 'ab.err.changed': 'The proposal on the screen is not the current one. Check the refreshed content and decide again.',
   'ab.validating': 'This takes a few minutes with many rules. The approve button appears when it is done.', 'ab.n.experiment_stopped': 'Undone when the experiment was stopped', 'ab.n.baseline_restored': 'Undone when the baseline was restored', 'ab.n.user_control': 'You took control back', 'ab.n.regression': 'FAC rolled it back because a normal service stopped', 'ab.n.stale': 'The Lab configuration changed after the proposal',
 });
 
@@ -203,7 +205,7 @@ function activityLog() {
 /* ------------------------------------------------------------------ proposals */
 function proposalCard(p, s, now, refresh) {
   const live = s.status === 'active';
-  const decide = (approve) => act(api.post(`/agent/proposals/${p.id}`, { approve })).then(refresh);
+  const decide = (approve) => act(api.post(`/agent/proposals/${p.id}`, { approve, key: p.key })).then(refresh);
   const left = p.deadline ? Math.max(0, Math.ceil(p.deadline - now)) : null;
   return h('article.ab-prop', { class: p.state, dataset: { proposal: p.id } },
     h('header', h('b', `${p.id} · ${t('ab.k.' + p.tool)}`), chip(t('ab.ps.' + p.state), PSTATE[p.state])),
@@ -214,15 +216,16 @@ function proposalCard(p, s, now, refresh) {
       h('dt', t('ab.impact')), h('dd', p.expected_impact)),
     p.state === 'validating' ? h('p.faint', t('ab.validating')) : null,
     p.validation ? h('p.faint', t('ab.pre', { n: p.validation.rules })) : null,
+    (p.validation?.warnings || []).length ? h('div.ab-warn', { role: 'note' }, h('b', t('ab.warnings')), h('ul', p.validation.warnings.map((x) => h('li', x)))) : null,
     p.availability ? h('p', svcChips(p.availability.services)) : null,
     p.response?.error ? h('p.ab-err', p.response.error) : null,
     p.note ? h('p.faint', noteText(p.note)) : null,
     p.state === 'active' && p.until ? h('p.faint', t('ab.until', { t: fmtTime(p.until) })) : null,
     p.state === 'pending' && live ? h('footer', btn(t('ab.reject'), { onclick: () => decide(false) }), btn(t('ab.approve'), { kind: 'primary', icon: 'check', onclick: () => decide(true) })) : null,
     p.state === 'applied' ? h('footer', h('span.faint.ab-left', { dataset: { deadline: p.deadline } }, left == null ? '' : t('ab.autoBack', { n: left })),
-      btn(t('ab.rollback'), { kind: 'danger', onclick: async () => { await rollbackNow(); refresh(); } }),
+      btn(t('ab.rollback'), { kind: 'danger', onclick: async () => { await rollbackNow(undefined, p.apply_id); refresh(); } }),
       // the administrator confirms with FAC's measurement in view
-      btn(t(p.availability ? 'ab.confirm' : 'ab.measuring'), { kind: 'primary', icon: 'check', disabled: !p.availability, onclick: async () => { await confirmNow(); refresh(); } })) : null);
+      btn(t(p.availability ? 'ab.confirm' : 'ab.measuring'), { kind: 'primary', icon: 'check', disabled: !p.availability, onclick: async () => { await confirmNow(undefined, p.apply_id); refresh(); } })) : null);
 }
 
 /* ------------------------------------------------------------------ start form */

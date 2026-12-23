@@ -9,7 +9,7 @@ import { dataTable } from '../components/table.js';
 import { field, input, select, toggle, listInput, multiSelect, textarea } from '../components/form.js';
 import { idsFlow } from '../components/idsflow.js';
 import { openThreatEvent } from '../components/secviews.js';
-import { eventFromRow } from '../components/eventfeed.js';
+import { eventFromRow, endpoint } from '../components/eventfeed.js';
 import { engineBar, capBadge, poller, saveSection, applyHint, nsCmd, miniH } from '../components/engines.js';
 import { getConfig } from '../state.js';
 import { icon } from '../components/icons.js';
@@ -147,7 +147,7 @@ async function overviewTab(box, ctx, { tg, getCap, setOnStatus }) {
   const alerts = { el: alertsBox, update(rows) {
     alertsBox.replaceChildren(...(rows.length ? rows.slice(0, 14).map((r) => h('button.al-row', { type: 'button', onclick: () => openThreatEvent(eventFromRow(r)) },
       h('span.sev', { class: 's' + Math.min(3, Math.max(1, r.severity || 3)) }, String(r.severity ?? '–')),
-      h('span.al-main', h('b', r.signature), h('span.mono', `${r.src}${r.sport ? ':' + r.sport : ''} → ${r.dst}${r.dport ? ':' + r.dport : ''}`)),
+      h('span.al-main', h('b', r.signature), h('span.mono', `${endpoint(r.src, r.sport)} → ${endpoint(r.dst, r.dport)}`)),
       h('span.al-side', h('time', fmtTime(r.ts).slice(11)), h('span.faint', 'sid ' + r.sid)))) : [empty(t('ids.noAlerts'), t('ids.noAlertsText'), null, { small: true })]));
   } };
   box.replaceChildren(h('div.stack', { style: { gap: '14px' } },
@@ -193,9 +193,10 @@ async function settingsForm(box, ctx, { tg, getCap }) {
   c.mode.addEventListener('change', paintMode); paintMode();
   const hint = h('div');
   const save = btn(t('common.save'), { kind: 'primary', onclick: async () => {
-    const body = { ...ips, enabled: c.enabled.getValue(), mode: c.mode.getValue(), interfaces: c.interfaces.getValue(), home_net: c.home_net.getValue(), inline_scope: c.inline_scope.getValue(),
+    const now = (await getConfig(true)).ips;   // rules switched on or off since this form was opened stay as they are
+    const body = { ...now, enabled: c.enabled.getValue(), mode: c.mode.getValue(), interfaces: c.interfaces.getValue(), home_net: c.home_net.getValue(), inline_scope: c.inline_scope.getValue(),
       et_open: c.et_open.getValue(), distribution_rules: c.distribution_rules.getValue(),
-      active_response: { ...ar, enabled: c.ar_enabled.getValue(), rule_metadata: c.rule_metadata.getValue(), severity_threshold: Number(c.severity_threshold.getValue()),
+      active_response: { ...now.active_response, enabled: c.ar_enabled.getValue(), rule_metadata: c.rule_metadata.getValue(), severity_threshold: Number(c.severity_threshold.getValue()),
         categories: c.categories.getValue(), sids: c.sids.getValue().map(Number).filter((n) => n > 0), block_timeout_sec: c.block_timeout_sec.getValue() ?? 3600,
         target: c.target.getValue(), never_block: c.never_block.getValue() } };
     try { await saveSection('ips', body); toast(t('ids.saved'), 'ok'); hint.replaceChildren(applyHint()); } catch (e) { toast(errMsg(e), 'error'); }

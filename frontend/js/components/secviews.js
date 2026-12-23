@@ -12,7 +12,7 @@ import { chip, btn, fmtTime, fmtNum, empty, errMsg, cliBox, panel, iconBtn } fro
 import { openDrawer } from './overlay.js';
 import { natViz, tupleViz } from './natviz.js';
 import { input, select } from './form.js';
-import { sevLabel, KIND_COLOR } from './eventfeed.js';
+import { sevLabel, KIND_COLOR, hostOf, sameAddr } from './eventfeed.js';
 import { relTime, nsCmd } from './engines.js';
 import { icon } from './icons.js';
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
@@ -63,13 +63,12 @@ export async function unblockIp(ip, set) {
   return r;
 }
 
-const ipOf = (ep) => (ep || '').replace(/:\d+$/, '');
 
 function whyText(e, blocks, rule) {
   const r = e.raw || {};
   const d = r.data || {};
   const parts = [];
-  const blk = (ip) => (blocks?.active || []).find((b) => b.ip === ip);
+  const blk = (ip) => (blocks?.active || []).find((b) => sameAddr(b.ip) === sameAddr(ip));
   const left = (b) => (b.expires ? relTime(b.expires - Date.now() / 1000) : t('sv.qPerm'));
   if (e.engine === 'nftables') parts.push(t('sv.whyFw', { title: e.title }));
   else if (e.kind === 'dns_block') parts.push(t('sv.whyDns', { name: r.name, answer: r.answer || 'NXDOMAIN', cat: r.category || '–', rule: r.rule || r.name }));
@@ -102,7 +101,7 @@ export async function openThreatEvent(e, { onChange } = {}) {
   const tg = target.get();
   const r = e.raw || {};
   const d = r.data || {};
-  const src = r.src || ipOf(e.src), dst = r.dst || ipOf(e.dst);
+  const src = r.src || hostOf(e.src), dst = r.dst || hostOf(e.dst);
   const whyBox = h('div.why'), flowBox = h('div', h('div.skeleton', { style: { width: '80%' } })), actions = h('div.row.wrap', { style: { gap: '6px' } });
   const sevChip = chip(sevLabel(e.severity), e.severity === 1 ? 'drop' : e.severity === 2 ? 'warn' : 'info');
   const eveRows = e.engine === 'dnsmasq' ? Object.entries(r).filter(([, v]) => v != null && v !== '')
@@ -142,7 +141,7 @@ export async function openThreatEvent(e, { onChange } = {}) {
   // actions: block / unblock per side
   const active = blocks?.active || [];
   const ipBtns = [...new Set([src, dst, d.source_ip].filter((x) => x && /^[0-9a-f.:]+$/i.test(x)))].map((ip) => {
-    const b = active.filter((x) => x.ip === ip);
+    const b = active.filter((x) => sameAddr(x.ip) === sameAddr(ip));
     if (b.length) return btn(t('sv.unblock', { ip }), { sm: true, icon: 'check', onclick: async () => { for (const x of b) await unblockIp(ip, x.set); dr.close(); onChange && onChange(); } });
     return btn(t('sv.block', { ip }), { sm: true, kind: 'danger', icon: 'shield', onclick: async () => { await blockIp(ip); dr.close(); onChange && onChange(); } });
   });

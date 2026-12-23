@@ -5,6 +5,7 @@ import { pageHead, panel, chip, fmtTime, btn, iconBtn, errorState, empty, callou
 import { dataTable } from '../components/table.js';
 import { field, input, select, toggle } from '../components/form.js';
 import { tq } from '../state.js';
+import { endpoint } from '../components/eventfeed.js';
 
 registerStrings('ko', {
   'cap.desc': 'tcpdump로 대상 인터페이스의 패킷을 잡아 표로 보여줍니다. 결과는 pcap 파일로 내려받아 Wireshark에서 열 수 있습니다.',
@@ -55,7 +56,7 @@ export async function renderCapture(el) {
         { key: 'n', label: '#', num: true }, { key: 'time', label: t('common.time'), render: (p) => h('span.mono', { style: { fontSize: '12px' } }, (p.time || '').split(' ').pop()) },
         { key: 'iface', label: t('cap.iface'), cls: 'mono', render: (p) => p.iface || '–' }, { key: 'dir', label: t('cap.dir'), render: (p) => p.dir || '–' },
         { key: 'proto', label: t('common.protocol'), render: (p) => (p.proto ? chip(p.proto.toUpperCase(), { tcp: 'info', udp: 'nat', icmp: 'warn' }[p.proto] || 'plain') : '–') },
-        { key: 'src', label: t('common.source'), cls: 'mono', render: (p) => (p.src ? `${p.src}${p.sport ? ':' + p.sport : ''}` : '–') },
+        { key: 'src', label: t('common.source'), cls: 'mono', render: (p) => endpoint(p.src, p.sport) },
         { key: 'dst', label: t('common.destination'), cls: 'mono', render: (p) => (p.dst ? `${p.dst}${p.dport ? ':' + p.dport : ''}` : '–') },
         { key: 'flags', label: t('cap.flags'), cls: 'mono', render: (p) => p.flags || '–' },
         { key: 'info', label: t('cap.info'), render: (p) => h('span.mono.faint', { style: { fontSize: '12px' } }, (p.info || p.raw || '').slice(0, 90)) },
@@ -144,7 +145,7 @@ export async function renderRuleset(el, ctx) {
   let mode = 'diff';
   async function load() {
     let live, comp;
-    try { [live, comp] = await Promise.all([api.get('/ruleset' + tq()), api.get('/compile')]); } catch (e) { wrap.replaceChildren(errorState(e, load)); return; }
+    try { [live, comp] = await Promise.all([api.get('/ruleset' + tq()), api.get('/compile' + tq())]); } catch (e) { wrap.replaceChildren(errorState(e, load)); return; }
     const liveText = (live.text || '').trim();
     const candText = comp.ok ? comp.script : '';
     const d = lineDiff(canonLines(liveText), canonLines(candText));

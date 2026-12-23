@@ -58,7 +58,7 @@ export function ruleTone(rule) {
   if (!rule) return '';
   if (rule.startsWith('fac:nat')) return 'nat';
   if (rule === 'fac:sys:est' || rule === 'fac:sys:in-est') return 'info';
-  if (rule.includes('default') || rule === 'fac:sys:invalid') return 'deny';
+  if (rule.includes('default') || rule === 'fac:sys:invalid' || rule === 'fac:sys:no-syn') return 'deny';
   return 'pol';
 }
 
@@ -134,7 +134,7 @@ export function makeKit(ctx, opts = {}) {
     async sessions() { return (await api.get('/sessions?target=lab')).sessions || []; },
     async compile() { return api.get('/compile'); },
     async config() { return api.get('/config'); },
-    async fwlog(limit = 60) { const r = await api.get('/logs/firewall?limit=' + limit); return r.entries || []; },
+    async fwlog(limit = 60) { const r = await api.get('/logs/firewall?target=lab&limit=' + limit); return r.entries || []; },
     async endpoint(method, path, body) {
       const m = method.toLowerCase();
       return m === 'get' ? api.get(path) : m === 'delete' ? api.del(path) : api[m](path, body || {});
@@ -154,9 +154,7 @@ export function makeKit(ctx, opts = {}) {
     /** drop the practice draft, put the real config back into the lab + engine cleanup (pending edu apply, road client, quarantine, Suricata state) */
     async restore() {
       await k.eng.preRestore();
-      const snap = store.get('snap.' + labId);
       await api.del('/config/draft');
-      if (snap && snap.policies) await api.admin.put('/config', snap);   // an older release kept the real config in the browser
       const r = await k.apply('edu restore ' + labId);
       await k.eng.postRestore();
       store.del('snap.' + labId);

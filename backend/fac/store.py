@@ -89,6 +89,16 @@ class Store:
             FacConfig.model_validate(cfg.model_dump())  # full re-validation incl. references
             self._write(self.draft if DRAFT.get() else self.dir / "candidate.json", cfg.model_dump())
 
+    def edit(self, change) -> FacConfig:
+        """Read the candidate, let ``change(dict)`` alter it, save it: one step, so two requests at the same time
+        (two tabs, two administrators) cannot lose each other's change."""
+        with self.lock:
+            d = self.candidate().model_dump()
+            change(d)
+            cfg = FacConfig.model_validate(d)
+            self.save_candidate(cfg)
+            return cfg
+
     def _running_path(self, target: str) -> Path:
         return self.dir / ("running.json" if target == "host" else f"running-{target}.json")
 

@@ -229,10 +229,8 @@ def rules_update(c: Ctx = Depends(ctx), u: str = Depends(current_user)):
 
 @router.post("/rules/{sid}")
 def rule_edit(sid: int, body: RuleEdit, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
-    cfg = c.store.candidate()
-    if not suricata.find_rule_source_line(cfg, c.data_dir, sid):
+    if not suricata.find_rule_source_line(c.store.candidate(), c.data_dir, sid):
         raise HTTPException(404, f"rule {sid} not found")
-    ips = cfg.ips
 
     def toggle(lst: list[int], on: bool | None, inverse: bool = False) -> list[int]:
         if on is None:
@@ -242,10 +240,12 @@ def rule_edit(sid: int, body: RuleEdit, c: Ctx = Depends(ctx), u: str = Depends(
         s.add(sid) if want else s.discard(sid)
         return sorted(s)
 
-    ips.disabled_sids = toggle(ips.disabled_sids, body.enabled, inverse=True)
-    ips.drop_sids = toggle(ips.drop_sids, body.drop)
-    ips.active_response.sids = toggle(ips.active_response.sids, body.block)
-    c.store.save_candidate(cfg)
+    def change(d):
+        ips = d["ips"]
+        ips["disabled_sids"] = toggle(ips["disabled_sids"], body.enabled, inverse=True)
+        ips["drop_sids"] = toggle(ips["drop_sids"], body.drop)
+        ips["active_response"]["sids"] = toggle(ips["active_response"]["sids"], body.block)
+    cfg = c.store.edit(change)
     c.store.audit(u, "ids-rule", f"sid={sid} {body.model_dump(exclude_none=True)}")
     return {"ok": True, "apply_required": True, "rule": suricata.find_rule_source_line(cfg, c.data_dir, sid)}
 
@@ -371,11 +371,12 @@ def apps_rules(body: AppRuleReq, c: Ctx = Depends(ctx), u: str = Depends(current
     bad = [r.app for r in body.rules if r.app not in idx]
     if bad:
         raise HTTPException(422, f"unknown application(s): {bad}")
-    cfg.app_control.rules = body.rules
-    if body.enabled is not None:
-        cfg.app_control.enabled = body.enabled
-    cfg = type(cfg).model_validate(cfg.model_dump())
-    c.store.save_candidate(cfg)
+
+    def change(d):
+        d["app_control"]["rules"] = [r.model_dump() for r in body.rules]
+        if body.enabled is not None:
+            d["app_control"]["enabled"] = body.enabled
+    cfg = c.store.edit(change)
     c.store.audit(u, "app-rules", f"{len(body.rules)} rule(s), enabled={cfg.app_control.enabled}")
     return {"ok": True, "apply_required": True, "rules": [r.model_dump() for r in cfg.app_control.rules]}
 

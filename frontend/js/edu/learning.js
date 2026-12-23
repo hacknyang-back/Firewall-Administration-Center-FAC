@@ -231,7 +231,7 @@ async function liveRun(k, lv, t, lang, capReader, show) {
     }
     case 'ids': return k.view.json(await api.get('/ids/status'));
     case 'fwlog': {
-      const r = await api.get('/logs/firewall?limit=20');
+      const r = await api.get('/logs/firewall?target=lab&limit=20');
       const ents = (r.entries || r.lines || r.events || (Array.isArray(r) ? r : []));
       if (!ents.length) return h('div', h('p.edu-muted', t({ ko: '읽을 수 있는 커널 로그가 없습니다(컨테이너/네임스페이스 환경에서는 커널 로그 접근이 막혀 있을 수 있습니다). 위의 예시 로그로 해부 연습을 해 보세요.', en: 'No readable kernel log (containers/namespaces may block kernel log access). Practise with the sample lines above.' })), k.view.json(r));
       return h('table.edu-table', h('thead', h('tr', ['rule', 'action', 'in→out', 'src', 'dst', 'dpt'].map((x) => h('th', x)))),

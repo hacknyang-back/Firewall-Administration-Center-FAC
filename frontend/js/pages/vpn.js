@@ -41,7 +41,7 @@ registerStrings('ko', {
   'vpn.server': '서버', 'vpn.enabledL': 'WireGuard 사용', 'vpn.iface': '인터페이스', 'vpn.port': '수신 포트(UDP)', 'vpn.address': '터널 주소(서버)', 'vpn.mtu': 'MTU',
   'vpn.endpointHost': '공개 주소 (클라이언트가 접속할 곳)', 'vpn.endpointHostHint': '비우면 실습 랩은 203.0.113.1, 호스트는 <firewall-public-ip> 자리표시', 'vpn.clientDns': '클라이언트 DNS',
   'vpn.clientRoutes': '클라이언트 경로 (AllowedIPs)', 'vpn.clientRoutesHint': '비우면 VPN 대역 + LAN/DMZ 존 대역(split tunnel). 0.0.0.0/0 = 전체 터널',
-  'vpn.saved': 'VPN 설정을 후보 구성에 저장했습니다', 'vpn.key': '서버 키', 'vpn.keyText': '개인 키는 {path}에 0600으로 보관되고 화면이나 API로 나가지 않습니다.',
+  'vpn.saved': 'VPN 설정을 후보 구성에 저장했습니다', 'vpn.key': '서버 키', 'vpn.nextKey': '새 키가 적용을 기다리고 있습니다. 적용할 때까지 지금 키가 그대로 쓰이고, 적용한 뒤에는 모든 클라이언트에 새 공개 키를 넣어야 합니다.', 'vpn.keyText': '개인 키는 {path}에 0600으로 보관되고 화면이나 API로 나가지 않습니다.',
   'vpn.rotate': '키 교체', 'vpn.rotateQ': '서버 키를 교체할까요?', 'vpn.rotateText': '적용하면 모든 클라이언트 설정의 PublicKey를 새 키로 바꿔야 다시 접속됩니다.',
   'vpn.rotated': '새 서버 키를 만들었습니다. 적용 후 클라이언트 설정을 다시 배포하세요.', 'vpn.preview': '생성된 서버 설정', 'vpn.noKeyYet': '적용하면 생성',
   'vpn.labTitle': '원격 사용자(road warrior) 실습', 'vpn.labText': '실습 랩의 fac-road 네임스페이스는 인터넷 쪽(203.0.113.80)에 있는 원격 노트북입니다. FAC가 만든 클라이언트 설정으로 실제 WireGuard 터널을 올리고, 터널 안으로 LAN 서버에 접속해 봅니다.',
@@ -84,7 +84,7 @@ registerStrings('en', {
   'vpn.server': 'Server', 'vpn.enabledL': 'Enable WireGuard', 'vpn.iface': 'Interface', 'vpn.port': 'Listen port (UDP)', 'vpn.address': 'Tunnel address (server)', 'vpn.mtu': 'MTU',
   'vpn.endpointHost': 'Public address (where clients connect)', 'vpn.endpointHostHint': 'Empty: 203.0.113.1 in the lab, a <firewall-public-ip> placeholder on the host', 'vpn.clientDns': 'Client DNS',
   'vpn.clientRoutes': 'Client routes (AllowedIPs)', 'vpn.clientRoutesHint': 'Empty = VPN range + LAN/DMZ zone ranges (split tunnel). 0.0.0.0/0 = full tunnel',
-  'vpn.saved': 'VPN settings saved to the candidate', 'vpn.key': 'Server key', 'vpn.keyText': 'The private key is kept in {path} (mode 0600) and never leaves the server through the UI or API.',
+  'vpn.saved': 'VPN settings saved to the candidate', 'vpn.key': 'Server key', 'vpn.nextKey': 'A new key waits for the next apply. Until then the current key stays in use; afterwards every client needs the new public key.', 'vpn.keyText': 'The private key is kept in {path} (mode 0600) and never leaves the server through the UI or API.',
   'vpn.rotate': 'Rotate key', 'vpn.rotateQ': 'Rotate the server key?', 'vpn.rotateText': 'After you apply, every client configuration needs the new PublicKey before it can connect again.',
   'vpn.rotated': 'New server key created. Apply, then redistribute the client configurations.', 'vpn.preview': 'Generated server configuration', 'vpn.noKeyYet': 'created on apply',
   'vpn.labTitle': 'Road-warrior exercise', 'vpn.labText': 'The fac-road namespace in the Practice Lab is a remote laptop on the Internet side (203.0.113.80). It brings up a real WireGuard tunnel with the client configuration FAC generates and reaches a LAN server through it.',
@@ -321,6 +321,7 @@ async function settingsTab(box, ctx, tg) {
     keyBox.replaceChildren(h('div.stack', { style: { gap: '10px' } },
       h('div.row', { style: { gap: '8px', alignItems: 'center' } }, icon('key'), h('code.mono', { style: { wordBreak: 'break-all', fontSize: '12.5px' } }, s.public_key || t('vpn.noKeyYet')),
         s.public_key ? iconBtn('copy', t('common.copy'), () => copy(s.public_key)) : null),
+      s.next_public_key ? callout('warn', 'key', h('p', t('vpn.nextKey')), h('code.mono', { style: { wordBreak: 'break-all', fontSize: '12.5px' } }, s.next_public_key)) : null,
       h('p.faint', { style: { margin: 0, fontSize: '12px' } }, t('vpn.keyText', { path: `<data>/vpn/${tg}/${s.interface}.key` })),
       h('div.row', btn(t('vpn.rotate'), { sm: true, icon: 'refresh', onclick: async () => {
         if (!await confirmDialog({ title: t('vpn.rotateQ'), text: t('vpn.rotateText'), confirmLabel: t('vpn.rotate'), danger: true })) return;

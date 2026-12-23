@@ -7,6 +7,7 @@ captured sample output; the ``get_*`` wrappers execute the real commands.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -245,7 +246,15 @@ def ruleset_absent(stderr: str) -> bool:
 
 
 # ---------------------------------------------------------------- kernel log
-_LOG_RE = re.compile(r"FAC:(?P<tag>[A-Z0-9]+):(?P<act>[ADR])\s")
+_LOG_RE = re.compile(r"FAC:(?P<tag>[A-Z0-9]+):(?P<act>[ADR])\s(?P<lab>LAB\s)?")
+
+
+def _addr(text: str | None) -> str | None:
+    """One spelling for an address: the kernel writes 2001:0db8:0000:..., everybody else 2001:db8::."""
+    try:
+        return str(ipaddress.ip_address(text or ""))
+    except ValueError:
+        return text
 
 
 def parse_fw_log(lines: list[str]) -> list[dict]:
@@ -258,26 +267,29 @@ def parse_fw_log(lines: list[str]) -> list[dict]:
         tag = m.group("tag")
         out.append({
             "raw": line[-400:],
+            "target": "lab" if m.group("lab") else "host",
             "rule": tag,
             "policy_id": int(tag[1:]) if tag.startswith("P") and tag[1:].isdigit() else None,
             "action": {"A": "accept", "D": "drop", "R": "reject"}[m.group("act")],
-            "in": kv.get("IN"), "out": kv.get("OUT"), "src": kv.get("SRC"), "dst": kv.get("DST"),
+            "in": kv.get("IN"), "out": kv.get("OUT"), "src": _addr(kv.get("SRC")), "dst": _addr(kv.get("DST")),
             "proto": kv.get("PROTO"), "spt": kv.get("SPT"), "dpt": kv.get("DPT"), "len": kv.get("LEN"),
             "time": line[:32].split(" kernel")[0].strip() if "kernel" in line else "",
         })
     return out
 
 
-def get_fw_log(limit: int = 300) -> dict:
+def get_fw_log(limit: int = 300, target: str | None = None) -> dict:
+    def pick(text: str) -> list[dict]:
+        return [e for e in parse_fw_log(text.splitlines()) if target in (None, e["target"])]
     if runner.which("journalctl"):
         r = runner.run(["journalctl", "-k", "--no-pager", "-o", "short-iso", "-n", "5000", "--grep", "FAC:"],
                        record=False, timeout=10)
-        entries = parse_fw_log(r.stdout.splitlines())
-        if entries:
+        entries = pick(r.stdout)
+        if entries or "FAC:" in r.stdout:
             return {"source": "journalctl -k", "entries": entries[-limit:][::-1]}
     r = runner.run(["dmesg", "--time-format", "iso"], record=False)
     if r.ok:
-        return {"source": "dmesg", "entries": parse_fw_log(r.stdout.splitlines())[-limit:][::-1]}
+        return {"source": "dmesg", "entries": pick(r.stdout)[-limit:][::-1]}
     return {"source": None, "entries": [], "error": "kernel log not readable (journalctl/dmesg unavailable)"}
 
 

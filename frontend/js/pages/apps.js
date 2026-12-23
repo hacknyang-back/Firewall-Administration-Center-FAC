@@ -28,7 +28,7 @@ registerStrings('ko', {
   'app.empty': '아직 관찰된 애플리케이션 트래픽이 없습니다', 'app.genHint': '실습 랩의 트래픽 생성기(웹·영상·메신저·악성 사이트)로 트래픽을 만들어 보세요.', 'app.unknown': '미분류',
   'app.ndpi': 'nDPI 캡처 보고서', 'app.ndpiSub': 'tcpdump N초 → ndpiReader', 'app.ndpiRun': '캡처하고 분석', 'app.ndpiIface': '인터페이스', 'app.ndpiSec': '초', 'app.ndpiProto': '프로토콜', 'app.ndpiHosts': '호스트', 'app.ndpiNone': '이 시간 동안 캡처된 플로우가 없습니다',
   'app.settings': '앱 제어 설정', 'app.enabled': '앱 제어 사용', 'app.quic': 'QUIC(UDP/443) 차단 → TLS로 되돌려 SNI 식별', 'app.dnsLearn': 'DNS 학습(dnsmasq nftset)', 'app.learnTo': '학습 주소 유지(초)',
-  'app.catalog': '앱 카탈로그', 'app.catalogSub': '카드를 눌러 동작·범위·시간을 정합니다', 'app.rules': '규칙 순서', 'app.rulesSub': '위에서부터 평가 (첫 일치)', 'app.noRules': '앱 규칙이 없습니다', 'app.noRulesText': '카탈로그에서 앱을 골라 허용·감시·차단을 정하세요.',
+  'app.ruleGone': '이 규칙이 그 사이에 바뀌었습니다. 창을 닫고 다시 열어 주세요.', 'app.catalog': '앱 카탈로그', 'app.catalogSub': '카드를 눌러 동작·범위·시간을 정합니다', 'app.rules': '규칙 순서', 'app.rulesSub': '위에서부터 평가 (첫 일치)', 'app.noRules': '앱 규칙이 없습니다', 'app.noRulesText': '카탈로그에서 앱을 골라 허용·감시·차단을 정하세요.',
   'app.actNone': '규칙 없음', 'app.actAllow': '허용', 'app.actMonitor': '감시', 'app.actBlock': '차단',
   'app.scope': '적용 범위', 'app.srcZone': '출발 존', 'app.src': '출발지(주소 객체 또는 CIDR)', 'app.sched': '시간 제한', 'app.schedOn': '이 시간에만 적용', 'app.start': '시작', 'app.end': '끝', 'app.comment': '메모',
   'app.days': '요일', 'app.always': '항상', 'app.saveRule': '규칙 저장', 'app.removeRule': '규칙 삭제', 'app.ruleSaved': '{app}: 후보 구성에 저장했습니다', 'app.how': '식별 방법',
@@ -49,7 +49,7 @@ registerStrings('en', {
   'app.empty': 'No application traffic observed yet', 'app.genHint': 'Use the Practice Lab traffic generator (web, video, messenger, malware site) to create some.', 'app.unknown': 'unclassified',
   'app.ndpi': 'nDPI capture report', 'app.ndpiSub': 'tcpdump N s → ndpiReader', 'app.ndpiRun': 'Capture and analyse', 'app.ndpiIface': 'Interface', 'app.ndpiSec': 'seconds', 'app.ndpiProto': 'Protocol', 'app.ndpiHosts': 'Hosts', 'app.ndpiNone': 'No flows were captured in that time',
   'app.settings': 'App control settings', 'app.enabled': 'Enable app control', 'app.quic': 'Block QUIC (UDP/443) → fall back to TLS so SNI identifies the app', 'app.dnsLearn': 'DNS learning (dnsmasq nftset)', 'app.learnTo': 'Keep learned addresses (s)',
-  'app.catalog': 'App catalogue', 'app.catalogSub': 'select a card to set action, scope and schedule', 'app.rules': 'Rule order', 'app.rulesSub': 'evaluated top-down (first match)', 'app.noRules': 'No app rules yet', 'app.noRulesText': 'Pick an app in the catalogue and allow, monitor or block it.',
+  'app.ruleGone': 'This rule was changed in the meantime. Close the panel and open it again.', 'app.catalog': 'App catalogue', 'app.catalogSub': 'select a card to set action, scope and schedule', 'app.rules': 'Rule order', 'app.rulesSub': 'evaluated top-down (first match)', 'app.noRules': 'No app rules yet', 'app.noRulesText': 'Pick an app in the catalogue and allow, monitor or block it.',
   'app.actNone': 'No rule', 'app.actAllow': 'Allow', 'app.actMonitor': 'Monitor', 'app.actBlock': 'Block',
   'app.scope': 'Scope', 'app.srcZone': 'Source zone', 'app.src': 'Source (address objects or CIDRs)', 'app.sched': 'Schedule', 'app.schedOn': 'Only during these hours', 'app.start': 'Start', 'app.end': 'End', 'app.comment': 'Comment',
   'app.days': 'Days', 'app.always': 'always', 'app.saveRule': 'Save rule', 'app.removeRule': 'Remove rule', 'app.ruleSaved': '{app}: saved to the candidate', 'app.how': 'How it is identified',
@@ -324,7 +324,7 @@ export async function renderAppctrl(el, ctx) {
           h('span.ag-s', appGlyph(a.category)),
           h('span.al-main', h('b', a.name), h('span.faint', { style: { fontSize: '11.5px' } }, [r.src_zone !== 'any' ? r.src_zone : null, (r.src || []).filter((x) => x !== 'any').join(','), r.schedule ? `${fmtDays(r.schedule.days)} ${r.schedule.start}–${r.schedule.end}` : null, r.comment].filter(Boolean).join(' · ') || t('app.always'))),
           h('span.row', { style: { gap: '2px' } }, chip(t('app.act' + r.action[0].toUpperCase() + r.action.slice(1)), r.enabled === false ? 'plain' : ACT_KIND[r.action]),
-            iconBtn('up', '↑', () => move(i, -1)), iconBtn('down', '↓', () => move(i, 1)), iconBtn('edit', t('common.edit'), () => ruleEditor(a.id ? a : { id: r.app, name: r.app, category: 'custom' }))));
+            iconBtn('up', '↑', () => move(i, -1)), iconBtn('down', '↓', () => move(i, 1)), iconBtn('edit', t('common.edit'), () => ruleEditor(a.id ? a : { id: r.app, name: r.app, category: 'custom' }, r))));
       })) : empty(t('app.noRules'), t('app.noRulesText'), null, { small: true }));
     }
     async function move(i, d) {
@@ -354,9 +354,18 @@ export async function renderAppctrl(el, ctx) {
     return r;
   }
 
-  function ruleEditor(a) {
-    const idx = cat.rules.findIndex((r) => r.app === a.id);
-    const cur = idx >= 0 ? cat.rules[idx] : null;
+  /** ``rule``: the one picked in the list. An application can have several (other zones, other hours): only that one changes. */
+  function ruleEditor(a, rule = cat.rules.find((r) => r.app === a.id)) {
+    const cur = rule || null;
+    const same = JSON.stringify(cur);
+    /** The rules as they are saved now, and where this one is: the list may have changed since the form was opened. */
+    const fresh = async () => {
+      await loadCat();
+      const rules = cat.rules.slice();
+      const i = cur ? rules.findIndex((r) => JSON.stringify(r) === same) : -1;
+      if (cur && i < 0) throw new Error(t('app.ruleGone'));
+      return [rules, i];
+    };
     let action = cur ? cur.action : 'none';
     const seg = h('div.act-seg', { role: 'group', 'aria-label': t('app.action') });
     const paintSeg = () => seg.replaceChildren(...[['none', 'app.actNone'], ['allow', 'app.actAllow'], ['monitor', 'app.actMonitor'], ['block', 'app.actBlock']].map(([v, l]) =>
@@ -386,18 +395,18 @@ export async function renderAppctrl(el, ctx) {
       h('div.form-section', t('app.sched')), schedOn, field(t('app.days'), days), h('div.row', { style: { gap: '8px' } }, field(t('app.start'), start), field(t('app.end'), end)), schedBar,
       field(t('app.comment'), comment), enabled,
       a.domains || a.ips ? h('section', miniH(t('app.how')), howList(a)) : null),
-    footer: [cur ? btn(t('app.removeRule'), { kind: 'danger', icon: 'trash', onclick: async () => { const rules = cat.rules.filter((r) => r.app !== a.id); await putRules(rules); dr.close(); toast(t('app.ruleSaved', { app: a.name || a.id }), 'ok'); } }) : null,
+    footer: [cur ? btn(t('app.removeRule'), { kind: 'danger', icon: 'trash', onclick: async () => {
+      try { const [rules, i] = await fresh(); rules.splice(i, 1); await putRules(rules); dr.close(); toast(t('app.ruleSaved', { app: a.name || a.id }), 'ok'); } catch (e) { toast(errMsg(e), 'error'); }
+    } }) : null,
       h('span.grow'), btn(t('common.cancel'), { onclick: () => dr.close() }),
       btn(t('app.saveRule'), { kind: 'primary', onclick: async () => {
-        let rules = cat.rules.slice();
-        if (action === 'none') rules = rules.filter((r) => r.app !== a.id);
-        else {
+        try {
+          const [rules, i] = await fresh();
           const dsel = [...days.querySelectorAll('input:checked')].map((x) => x.value);
           const rule = { app: a.id, action, enabled: enabled.getValue(), src_zone: zone.value, src: src.getValue().length ? src.getValue() : ['any'],
             schedule: schedOn.getValue() ? { days: dsel, start: start.value || '00:00', end: end.value || '23:59' } : null, comment: comment.getValue() };
-          if (idx >= 0) rules[idx] = rule; else rules.push(rule);
-        }
-        try { await putRules(rules); dr.close(); toast(t('app.ruleSaved', { app: a.name || a.id }), 'ok'); } catch (e) { toast(errMsg(e), 'error'); }
+          if (action === 'none') { if (i >= 0) rules.splice(i, 1); } else if (i >= 0) rules[i] = rule; else rules.push(rule);
+          await putRules(rules); dr.close(); toast(t('app.ruleSaved', { app: a.name || a.id }), 'ok'); } catch (e) { toast(errMsg(e), 'error'); }
       } })].filter(Boolean) });
   }
 

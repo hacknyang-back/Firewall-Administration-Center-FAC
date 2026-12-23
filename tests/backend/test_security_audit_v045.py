@@ -19,7 +19,7 @@ from fac.app import create_app
 from fac.appliers import forwarding
 from fac.compiler.nft import AddressResolver, CompileError, compile_config
 from fac.defaults import DEFAULT_CONFIG, default_config
-from fac.engine import dnsfilter, lab_agent, report, runner, suricata, vpn
+from fac.engine import dnsfilter, lab_agent, report, runner, suricata, system, vpn
 from fac.engine.analytics import get_db
 from fac.engine.apply import ApplyContext, ApplyManager
 from fac.engine.runner import CmdResult
@@ -383,3 +383,41 @@ def test_fac_knows_what_the_running_engine_has_read(data_dir, monkeypatch):
     assert suricata.reload_rules(data_dir, "lab")["ok"] and suricata.outdated(data_dir, "lab") is None
     p["yaml"].write_text("b")
     assert suricata.outdated(data_dir, "lab") == "yaml"
+
+
+# ------------------------------------------------------------------ whose log line it is, and edits at the same time
+
+def test_lab_log_lines_say_so(data_dir, client, monkeypatch):
+    lab_rules = client.get("/api/compile?target=lab").json()["script"]
+    host_rules = client.get("/api/compile").json()["script"]
+    assert 'log prefix "FAC:P90:D LAB "' in lab_rules and "LAB" not in host_rules
+    assert lab_rules.replace(" LAB ", " ") == host_rules
+    line = "2026-12-23T08:00:00+0900 vm kernel: FAC:P90:D {}IN=ens33 OUT=ens35 SRC={} DST=172.16.10.10 LEN=60 PROTO=TCP SPT=1 DPT=22"
+    text = "\n".join([line.format("LAB ", "203.0.113.9"), line.format("", "2001:0db8:0000:0000:0000:0000:0000:0005")])
+    monkeypatch.setattr(system.runner, "which", lambda b: "/usr/bin/" + b)
+    monkeypatch.setattr(system.runner, "run", lambda argv, **k: runner.CmdResult(argv, 0, text, "", 1, 0.0))
+    get = lambda q: [(e["target"], e["src"]) for e in client.get("/api/logs/firewall" + q).json()["entries"]]
+    assert get("?target=lab") == [("lab", "203.0.113.9")] and get("?target=host") == [("host", "2001:db8::5")]
+    assert len(get("")) == 2
+
+
+def test_two_saves_at_the_same_time_both_count(data_dir):
+    store = Store(data_dir)
+    real = store.candidate
+
+    def slow():
+        cfg = real()
+        time.sleep(0.05)  # the other request reads now
+        return cfg
+    store.candidate = slow
+    add = lambda n: store.edit(lambda d: d["addresses"].append({"name": n, "type": "host", "value": ["10.9.9.9"]}))
+    ts = [threading.Thread(target=add, args=(f"TAB_{i}",)) for i in range(4)]
+    [t.start() for t in ts], [t.join() for t in ts]
+    assert {f"TAB_{i}" for i in range(4)} <= {a.name for a in real().addresses}
+
+
+def test_one_section_is_saved_without_sending_the_rest(client):
+    ips = {**client.get("/api/config").json()["ips"], "home_net": ["10.1.0.0/16"]}
+    assert client.put("/api/settings/ips", json=ips).json()["config"]["ips"]["home_net"] == ["10.1.0.0/16"]
+    for name in ("app_control", "analytics"):
+        assert client.put(f"/api/settings/{name}", json=client.get("/api/config").json()[name]).status_code == 200

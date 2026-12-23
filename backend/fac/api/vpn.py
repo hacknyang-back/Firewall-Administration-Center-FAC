@@ -5,6 +5,7 @@ Private keys: the server key is never returned. A peer key generated here is
 returned exactly once (``client_config`` in the POST /peers response)."""
 from __future__ import annotations
 
+import functools
 import ipaddress
 from pathlib import Path
 from typing import Literal, Optional
@@ -51,6 +52,15 @@ class RoadProbe(BaseModel):
     proto: Literal["tcp", "udp", "icmp"] = "tcp"
     dst: str = "192.168.10.10"
     port: Optional[int] = Field(default=22, ge=1, le=65535)
+
+
+def _one_at_a_time(f):
+    """These read the configuration, change it and save it: nobody else saves in between."""
+    @functools.wraps(f)
+    def run(*a, c, **kw):
+        with c.store.lock:
+            return f(*a, c=c, **kw)
+    return run
 
 
 def _save(c, cfg: FacConfig, u: str, action: str) -> FacConfig:
@@ -108,6 +118,7 @@ def pubkey(target: Target = "lab", u: str = Depends(current_user), c=Depends(ctx
 
 
 @router.post("/keys/rotate")
+@_one_at_a_time
 def rotate(body: TargetBody, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     pub = vpn.rotate_server_key(cfg, c.data_dir, body.target)
@@ -121,6 +132,7 @@ def rotate(body: TargetBody, u: str = Depends(current_user), c=Depends(ctx)):
 
 
 @router.post("/zone")
+@_one_at_a_time
 def zone(u: str = Depends(current_user), c=Depends(ctx)):
     cfg, name = ensure_zone(c.store.candidate())
     _save(c, cfg, u, f"vpn.zone {name}")
@@ -128,6 +140,7 @@ def zone(u: str = Depends(current_user), c=Depends(ctx)):
 
 
 @router.post("/peers")
+@_one_at_a_time
 def add_peer(body: PeerReq, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     if any(p.name == body.name for p in cfg.wireguard.peers):
@@ -151,6 +164,7 @@ def add_peer(body: PeerReq, u: str = Depends(current_user), c=Depends(ctx)):
 
 
 @router.put("/peers/{name}")
+@_one_at_a_time
 def update_peer(name: str, body: PeerUpdate, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     d = cfg.model_dump()
@@ -164,6 +178,7 @@ def update_peer(name: str, body: PeerUpdate, u: str = Depends(current_user), c=D
 
 
 @router.delete("/peers/{name}")
+@_one_at_a_time
 def delete_peer(name: str, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     d = cfg.model_dump()
@@ -195,6 +210,7 @@ def _road_key_path(c) -> Path:
 
 
 @router.post("/lab/road/setup")
+@_one_at_a_time
 def road_setup(u: str = Depends(current_user), c=Depends(ctx)):
     """Prepare the candidate for the road-warrior exercise: enable WireGuard,
     put wg0 in a VPN zone and (re)create peer ``lab-road`` whose key FAC keeps

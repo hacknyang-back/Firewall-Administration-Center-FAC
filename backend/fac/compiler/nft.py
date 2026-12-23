@@ -13,6 +13,7 @@ Design notes
 from __future__ import annotations
 
 import ipaddress
+import re
 from dataclasses import dataclass, field
 
 from ..models import AddressObject, FacConfig, NatRule, Policy, _net
@@ -310,6 +311,12 @@ table inet {TABLE} {{
 \t}}
 }}
 """)
+
+
+def for_target(script: str, target: str) -> str:
+    """The Practice Lab and the host write to the same kernel log: the Lab signs its lines
+    (``FAC:P90:D LAB IN=...``), so nobody takes a practice attack for a real one."""
+    return re.sub(r'(log prefix "FAC:\w+:[ADR]) "', r'\1 LAB "', script) if target == "lab" else script
 
 
 def compile_config(cfg: FacConfig) -> CompileResult:

@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..compiler.nft import CompileError, compile_config, compile_lockdown, mgmt_access, trusted_ifaces
+from ..compiler.nft import CompileError, compile_config, compile_lockdown, for_target, mgmt_access, trusted_ifaces
 from ..models import FacConfig, Settings
 from ..store import DRAFT, Store
 from . import network, runner, system
@@ -124,7 +124,7 @@ class NftApplier(Applier):
         return runner.run(["nft", "-f", "-"], ns=ns, input=script)
 
     def apply(self, cfg, target, ns, ctx):
-        script = compile_config(cfg).script
+        script = for_target(compile_config(cfg).script, target)
         r = self._load(script, ns)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": [r.cmdline]}
 

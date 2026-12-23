@@ -122,11 +122,10 @@ def import_list(body: ImportReq, u: str = Depends(current_user), c=Depends(ctx))
     except (OSError, http.client.HTTPException) as e:
         raise HTTPException(400, f"import failed: {e}")
     if body.enable:
-        cfg = c.store.candidate()
-        if body.name not in cfg.dns_filter.lists:
-            d = cfg.model_dump()
-            d["dns_filter"]["lists"].append(body.name)
-            c.store.save_candidate(type(cfg).model_validate(d))
+        def add(d):
+            if body.name not in d["dns_filter"]["lists"]:
+                d["dns_filter"]["lists"].append(body.name)
+        c.store.edit(add)
     c.store.audit(u, "dns.list.import", f"{body.name} ({meta['count']} domains) from {meta['source']}")
     return {"ok": True, **meta}
 
@@ -137,11 +136,10 @@ def delete_list(name: str, u: str = Depends(current_user), c=Depends(ctx)):
         raise HTTPException(409, f"list {name} is used by {who}; switch it off in the DNS filter and apply first")
     if not dnsfilter.delete_list(name, c.data_dir):
         raise HTTPException(404, "not found")
-    cfg = c.store.candidate()
-    if name in cfg.dns_filter.lists:
-        d = cfg.model_dump()
-        d["dns_filter"]["lists"].remove(name)
-        c.store.save_candidate(type(cfg).model_validate(d))
+
+    def drop(d):
+        d["dns_filter"]["lists"] = [x for x in d["dns_filter"]["lists"] if x != name]
+    c.store.edit(drop)
     c.store.audit(u, "dns.list.delete", name)
     return {"ok": True}
 
