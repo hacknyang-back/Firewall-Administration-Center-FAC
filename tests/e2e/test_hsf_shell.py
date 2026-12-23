@@ -299,6 +299,38 @@ def test_reads_without_an_answer_leave_the_way_free(browser, server):
     ctx.close()
 
 
+def test_slow_reads_get_their_time_and_the_page_on_the_screen_goes_first(browser, server):
+    """api.js alone, with a clock and a server made for the test: on a slow server the reads that waited for their turn are not
+    given up early; on a silent one the page says so after 30 s as a whole; the reads of the page that was left wait last."""
+    pg = browser.new_page()
+    pg.goto(server + "/hn/hn-foundation.lock.json")      # same origin, no console running
+    got = pg.evaluate("""async () => {
+      let now = 1e12; Date.now = () => now;
+      let sent = [], limits = [];
+      AbortSignal.timeout = (ms) => { limits.push(ms); return new AbortController().signal; };
+      window.fetch = (u) => new Promise((ok, no) => sent.push({ u: u.slice(4), ok: () => ok(new Response('{}', { headers: { 'content-type': 'application/json' } })), no }));
+      const { api, leavePage } = await import('/js/api.js');
+      const settle = () => new Promise((r) => setTimeout(r, 20)), out = {};
+      const read = (...ps) => ps.forEach((p) => api.get(p).catch(() => {}));
+      leavePage(); read('/a1', '/a2', '/a3', '/a4', '/a5'); await settle();
+      now += 25000; sent[0].ok(); await settle();
+      out.slow = [sent.map((s) => s.u), limits.at(-1)];
+      sent.forEach((s) => s.ok()); await settle();
+      leavePage(); sent = []; read('/b1', '/b2', '/b3', '/b4', '/b5'); await settle();
+      now += 30000; sent[0].no(new DOMException('', 'TimeoutError')); await settle();
+      out.silent = [sent.length, limits.at(-1)];
+      read('/b6', '/b7'); leavePage(); read('/c1', '/c2'); await settle();
+      out.before = sent.map((s) => s.u).slice(5);
+      sent[1].ok(); await settle();
+      out.after = sent.map((s) => s.u).slice(5);
+      return out;
+    }""")
+    assert got["slow"] == [["/a1", "/a2", "/a3", "/a4", "/a5"], 30000]
+    assert got["silent"] == [5, 1]
+    assert got["before"] == ["/c1"] and got["after"] == ["/c1", "/c2"]     # b6 and b7 were asked for earlier
+    pg.close()
+
+
 def test_failed_read_is_named(browser, server):
     """A read that fails is shown as a failure with its kind, never as an empty list."""
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})

@@ -23,16 +23,21 @@ const MAX_READS = 5, MAX_PAGE_READS = 4;
 let reading = 0, page = { reading: 0 };
 const waiting = [];
 function next() {
-  for (let i = 0; reading < MAX_READS && i < waiting.length;) {
-    if (waiting[i].page.reading >= MAX_PAGE_READS) { i += 1; continue; }
-    const w = waiting.splice(i, 1)[0];
+  while (reading < MAX_READS) {
+    const can = waiting.filter((w) => w.page.reading < MAX_PAGE_READS);
+    const w = can.find((x) => x.page === page) || can[0];   // the page on the screen comes before the one that was left
+    if (!w) return;
+    waiting.splice(waiting.indexOf(w), 1);
     reading += 1; w.page.reading += 1; w.go();
   }
 }
+// The time limit counts from the call: when nothing answers, the whole page says so after 30 s, also what was still waiting for its turn.
+// Where answers do come, only slowly, a read that had to wait gets the whole time.
 async function inTurn(ask) {
-  const mine = page;
+  const mine = page, called = Date.now();
   await new Promise((go) => { waiting.push({ page: mine, go }); next(); });
-  try { return await ask(); } finally { reading -= 1; mine.reading -= 1; next(); }
+  const left = mine.answered >= called ? READ_TIMEOUT_MS : Math.max(1, called + READ_TIMEOUT_MS - Date.now());
+  try { const r = await ask(left); mine.answered = Date.now(); return r; } finally { reading -= 1; mine.reading -= 1; next(); }
 }
 /** The page on the screen is left: the next one takes its own turns. */
 export function leavePage() { page = { reading: 0 }; }
@@ -81,7 +86,7 @@ async function req(method, path, body, o) {
 const client = (o) => ({
   /** ``urgent``: not one of the page reads that take turns: the apply status, the login, the configuration and the apply dialog */
   get: (p, { urgent, ...more } = {}) => {
-    const ask = req.bind(null, 'GET', p, undefined, { signal: AbortSignal.timeout(READ_TIMEOUT_MS), ...o, ...more });
+    const ask = (ms = READ_TIMEOUT_MS) => req('GET', p, undefined, { signal: AbortSignal.timeout(ms), ...o, ...more });
     return urgent ? ask() : inTurn(ask);
   },
   post: (p, b = {}, more) => req('POST', p, b, { ...o, ...more }),
