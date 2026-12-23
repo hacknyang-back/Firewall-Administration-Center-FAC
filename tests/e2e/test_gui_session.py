@@ -324,6 +324,41 @@ def test_actions_name_the_change_that_was_on_the_screen(pg, base):
     assert names(sent)[2:] == [("confirm", "abc")]               # the server refuses it: "another apply is pending now"
 
 
+def test_the_countdown_goes_when_the_login_ends(pg, base):
+    """The countdown cannot be dismissed. When the login ends while it is open it must not lie over the login screen: the way back to
+    the pending change is to sign in, and the banner shows it again."""
+    pending(pg, time.time())
+    pg.locator(".banner.pending").wait_for()
+    pg.locator(".visor .vbtn").click()
+    pg.get_by_role("dialog").wait_for()
+    assert call(pg, "POST", "/logout")["status"] == 200
+    pg.locator("#login-pass").wait_for()
+    assert pg.locator(".modal, .scrim").count() == 0
+    pg.set_default_timeout(5000)
+    pg.fill("#login-pass", PW)
+    pg.locator("form button[type=submit]").click()
+    pg.locator(".banner.pending").wait_for()
+
+
+def test_the_countdown_follows_the_pending_change(pg, base):
+    """While the countdown is open the pending change can become another one (another tab, another target): text, seconds and bar are its."""
+    now = time.time()
+    pending(pg, now)
+    pg.locator(".banner.pending").wait_for()
+    pg.locator(".visor .vbtn").click()
+    dlg = pg.get_by_role("dialog")
+    dlg.get_by_text("Host", exact=False).first.wait_for()
+    before = dlg.locator("p.muted").inner_text()
+    status(pg, pending={"id": "next", "target": "lab", "started": now, "deadline": now + 400, "remaining": 400, "user": "admin", "message": "",
+                        "steps": [{"engine": "nftables", "ok": True, "ms": 1}]}, now=now)
+    pg.wait_for_function("(b) => document.querySelector('.modal p.muted').textContent !== b", arg=before)
+    assert "Practice Lab" in dlg.locator("p.muted").inner_text() and "Practice Lab" not in before
+    assert 380 < int(dlg.locator(".big-count").inner_text().rstrip("s")) <= 400
+    pg.wait_for_timeout(1200)
+    assert 90 < pg.evaluate("parseFloat(document.querySelector('.modal .countbar > i').style.width)") <= 100
+    assert dlg.locator("details").count() == 1
+
+
 def test_an_extension_without_an_answer_says_so_and_can_be_repeated(pg, base):
     """After 10 s the button is free again and the screen says that the extension is not certain (never "extended")."""
     pending(pg, time.time())

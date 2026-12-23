@@ -1,4 +1,4 @@
-"""HackNyang Shared Foundation (HSF 1.1.0) in the FAC console: the shared frame, its four modes, and the stability and
+"""HackNyang Shared Foundation (HSF 1.2.0) in the FAC console: the shared frame, its four modes, and the stability and
 "doing less" rules of HSF docs/STABILITY.md and docs/PERFORMANCE.md as they apply to FAC.
 
 Starts the real backend (temp data dir, FAC_AUTH=off). Applies nothing: the pending change of the safety test is a
@@ -331,6 +331,57 @@ def test_dashboard_failure_is_not_shown_as_live(browser, server):
     pg.wait_for_selector(".page[data-page='policies'] h1")
     assert "대시보드 요약" not in pg.inner_text(".banners")
     ctx.close()
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_no_page_is_wider_than_the_smallest_phone(browser, server, lang):
+    """320 px: no page can be pushed sideways. What is wide (tables, code) scrolls inside its own box."""
+    ctx = browser.new_context(viewport={"width": 320, "height": 700})
+    ctx.add_init_script(f"localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','{lang}')")
+    pg = ctx.new_page()
+    pg.goto(server + "/#/dashboard")
+    pg.wait_for_selector(".page h1")
+    bad = {}
+    for route in pg.evaluate("[...document.querySelectorAll('.hn-nav a[data-id]')].map(a => a.dataset.id)"):
+        pg.evaluate("(r) => { location.hash = '#/' + r; }", route)
+        pg.wait_for_function("(r) => document.querySelector('.hn-nav a[aria-current=page]')?.dataset.id === r && document.querySelector('.page h1')", arg=route)
+        pg.wait_for_timeout(300)
+        over = pg.evaluate("(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; })()")
+        if over > 1:
+            bad[route] = over
+    assert not bad, bad
+    ctx.close()
+
+
+@pytest.mark.parametrize("design", ["classic", "ember"])
+def test_top_bar_on_phones(browser, server, design):
+    """The state of the change is visible in the top bar at every phone width (a button, or the dot when there is nothing to do),
+    no button is outside the window, the page keeps its name, and the bar takes two rows at most."""
+    now = time.time()
+    states = {"synced": {}, "off": {"live": {"state": "absent", "expected": True}}, "dirty": {"dirty": True},
+              "pending": {"pending": {"id": "t1", "target": "host", "started": now, "deadline": now + 600, "steps": []}}}
+    bad = []
+    for lang in ("ko", "en"):
+        for name, more in states.items():
+            ctx = browser.new_context(viewport={"width": 700, "height": 700})
+            ctx.add_init_script(f"localStorage.setItem('fac.design','{design}'); localStorage.setItem('fac.lang','{lang}'); localStorage.setItem('fac.target','host')")
+            body = {"pending": None, "dirty": False, "now": now, "last_event": None, "alerts": [], "live": {"state": "loaded", "expected": True}} | more
+            ctx.route("**/api/apply/status*", lambda r, _q, body=body: r.fulfill(json=body))
+            pg = ctx.new_page()
+            pg.goto(server + "/#/policies")
+            pg.wait_for_selector(f".visor.{name}")
+            for w in (320, 360, 390, 430, 480, 520, 600):
+                pg.set_viewport_size({"width": w, "height": 700})
+                pg.wait_for_timeout(120)
+                bad += [(lang, name, w, x) for x in pg.evaluate("""() => {
+                  const bar = document.querySelector('.hn-topbar'), seen = (e) => e.getBoundingClientRect().width > 5, out = [];
+                  if (bar.offsetHeight > 100) out.push('height ' + bar.offsetHeight);
+                  for (const b of bar.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && (r.left < 0 || r.right > innerWidth)) out.push('outside: ' + (b.ariaLabel || b.innerText)); }
+                  if (![...bar.querySelectorAll('.visor .vbtn, .visor .state-dot')].some(seen)) out.push('empty state');
+                  if (bar.querySelector('.hn-crumb').getBoundingClientRect().width < 48) out.push('no page name');
+                  return out; }""")]
+            ctx.close()
+    assert not bad, bad
 
 
 DETACHED = """function () {

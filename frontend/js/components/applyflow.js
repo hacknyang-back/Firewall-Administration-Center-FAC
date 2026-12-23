@@ -266,10 +266,13 @@ export function countdownModal() {
   const extB = btn(t('af.extend'), { sm: true, icon: 'plus', attrs: { 'data-testid': 'confirm-extend' }, onclick: async () => { try { if ((await extendNow(60)).ok) total = null; } catch (e) { toast(errMsg(e), 'error'); } } });
   const stepsBox = h('div');
   const lost = h('div', { role: 'alert' });
-  let m;
+  const text = h('p.muted', { style: { margin: 0 } });
+  let m, shown;
   const tick = (st) => {
     const p = st.pending;
     if (!p) { close(); return; }
+    // another change can become the pending one while this is open (another tab): the buttons act on that one, so the text names it
+    if (shown !== p.id) { shown = p.id; total = null; stepsBox.replaceChildren(); text.textContent = t('apply.confirmBody', { target: tName(p.target || target.get()) }); }
     const s = secondsLeft(p);
     const msg = !st.lost ? '' : s === 0 ? t('af.lostOver') : t('af.lost');
     if (lost.textContent !== msg) lost.replaceChildren(msg ? callout('bad', 'alert', h('p', msg)) : '');
@@ -282,7 +285,7 @@ export function countdownModal() {
   };
   m = openModal({
     title: t('apply.confirmTitle'), dismissable: false, focusSelf: true,
-    body: h('div', h('p.muted', { style: { margin: 0 } }, t('apply.confirmBody', { target: tName(getApply().pending?.target || target.get()) })), num,
+    body: h('div', text, num,
       h('div.countbar', { style: { width: '100%' } }, bar), lost, h('div.extend-row', extB), stepsBox),
     footer: [rbB, confirmB],
     onClose: () => { openCountdown = null; off(); stop(); },
@@ -295,4 +298,6 @@ export function countdownModal() {
   const stop = window.HN.every(1000, () => { tick(getApply()); reading ||= refreshApply().finally(() => { reading = null; }); });
   function close() { if (openCountdown) m.close(); }
 }
+/** The login ended: the countdown cannot be dismissed and would lie over the login screen. The banner shows the change after signing in. */
+export function closeCountdown() { openCountdown?.close(); }
 export { errMsg };

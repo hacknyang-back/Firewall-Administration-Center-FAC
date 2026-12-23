@@ -159,7 +159,7 @@ button.hs-c:focus-visible { outline: 2px solid var(--fac-orange); }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 .log-view { max-height: 340px; }
-.subtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
 .subtabs button { all: unset; cursor: pointer; padding: 8px 14px; font-size: 13px; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .subtabs button[aria-selected="true"] { color: var(--text); font-weight: 620; border-bottom-color: var(--fac-orange); }
 .subtabs button:focus-visible { outline: 2px solid var(--fac-orange); }
@@ -206,7 +206,7 @@ button.hs-c:focus-visible { outline: 2px solid var(--fac-orange); }
 /* proportional bars (treemap-like strip) */
 .pbar { display: flex; gap: 2px; height: 44px; border-radius: 8px; overflow: hidden; }
 .pbar > div { position: relative; min-width: 3px; display: flex; align-items: flex-end; padding: 4px 6px; color: #fff; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap; cursor: pointer; border: 0; font-family: inherit; text-align: left; }
-.pbar > div span { text-shadow: 0 1px 2px rgba(0,0,0,.45); overflow: hidden; text-overflow: ellipsis; }
+.pbar > div span { padding: 1px 5px; border-radius: 4px; background: rgba(10,15,21,.62); overflow: hidden; text-overflow: ellipsis; }
 .pbar > div:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .pbar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--text-2); }
 .pbar-legend span { display: inline-flex; gap: 6px; align-items: center; }
@@ -269,6 +269,10 @@ button.hs-c:focus-visible { outline: 2px solid var(--fac-orange); }
 .qlive-row .num { text-align: right; font-variant-numeric: tabular-nums; }
 .qlive-row .num.bad { color: var(--deny-ink); font-weight: 600; }
 .qlive-head { font-size: 11px; color: var(--text-3); }
+@media (max-width: 640px) {   /* name and numbers in one row, the bar below them over the whole width */
+  .qlive-row { grid-template-columns: minmax(0, 1fr) 80px 48px 48px; gap: 4px 8px; }
+  .qlive-row > :nth-child(2) { order: 1; grid-column: 1 / -1; }
+}
 .bw-test { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
 .bw-test .big { font-size: 30px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .bw-test .vs { font-size: 12.5px; color: var(--text-2); }

@@ -5,7 +5,7 @@ import { api, eduApi, isDraftOpen, leavePage, session, target } from './api.js';
 import { icon } from './components/icons.js';
 import { CAT, empty, errorState, loading, btn } from './components/ui.js';
 import { onApply, startPolling, stopPolling, getApply, invalidateConfig, refreshApply } from './state.js';
-import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, extendNow } from './components/applyflow.js';
+import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, closeCountdown, extendNow } from './components/applyflow.js';
 
 /* ------------------------------------------------------------------ routes */
 const NAV = [
@@ -103,7 +103,7 @@ function renderVisor(st) {
   if (st.pending) {
     v.classList.add('pending');
     v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label),
-      h('button.vbtn.primary', { type: 'button', onclick: countdownModal }, t('pending.confirm')));
+      h('button.vbtn.primary', { type: 'button', onclick: countdownModal, 'aria-label': t('pending.confirm') }, h('span.full', t('pending.confirm')), h('span.short', t('common.confirm'))));
   } else if (st.dirty) {
     v.classList.add('dirty');
     const vb = h('button.vbtn', { type: 'button', onclick: () => validateNow().catch((e) => toast(String(e.message), 'error')) }, t('visor.validate'));
@@ -312,7 +312,7 @@ function openPalette() {
 
 /* ------------------------------------------------------------------ login */
 function renderLogin() {
-  stopPage(); stopPolling(); dropShell();
+  stopPage(); stopPolling(); dropShell(); closeCountdown();
   refs = {};
   const user = h('input.input', { id: 'login-user', name: 'username', autocomplete: 'username', value: 'admin', required: true });
   const pass = h('input.input', { id: 'login-pass', name: 'password', type: 'password', autocomplete: 'current-password', required: true });

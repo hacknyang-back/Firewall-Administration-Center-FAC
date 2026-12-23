@@ -111,7 +111,7 @@ export async function renderReports(el, ctx) {
   let period = PERIODS.includes(ctx.query.get('period')) ? ctx.query.get('period') : '24h';
   const tabsEl = h('div.subtabs', { role: 'tablist' }), body = h('div');
   const url = (kind) => `/reports/${period}.${kind}?target=${tg}${kind === 'html' ? '&lang=' + getLang() : ''}`;
-  const actions = h('div.row', { style: { gap: '8px' } });
+  const actions = h('div.row.wrap', { style: { gap: '8px' } });
   const picker = rangePicker(period, (p) => { period = p; sync(); show(); }, { ranges: PERIODS });
   const save = (kind) => api.download(url(kind), kind === 'csv' ? `fac-report-${tg}-${period}.csv` : null);
   function paintActions() {
@@ -198,8 +198,8 @@ async function renderPeriod(el, ctx, tg, period) {
       sec(t('rep.att'), tl(cnt(top.attackers), { fmt: fmtNum, color: 'var(--deny)', href: (k) => '#/threats?q=' + encodeURIComponent(k) })),
       sec(t('rep.sev'), h('div.stack', { style: { gap: '10px' } }, barList([1, 2, 3].map((n) => ({ label: t('ev.sev' + n), value: sev[n] || 0, color: n === 1 ? 'var(--deny)' : n === 2 ? 'var(--warn)' : 'var(--info)' })), { format: fmtNum, max: sevMax }),
         miniH(t('rep.cat')), tl(cnt(top.categories), { fmt: fmtNum, color: 'var(--text-3)' })))),
-    panel(t('rep.recent'), (s.recent_blocks || []).length ? h('table.tbl', h('thead', h('tr', h('th', t('rep.time')), h('th', 'IP'), h('th', t('rep.reason')), h('th', 'SID'), h('th', t('rep.sig')))),
-      h('tbody', s.recent_blocks.slice(0, 12).map((b) => h('tr', h('td.mono', fmtTime(b.ts)), h('td.mono', b.src || b.dst || '–'), h('td', b.data?.reason || b.action || '–'), h('td.mono', b.sid ?? '–'), h('td', b.signature || '–')))))
+    panel(t('rep.recent'), (s.recent_blocks || []).length ? h('div.table-wrap', h('table.tbl', h('thead', h('tr', h('th', t('rep.time')), h('th', 'IP'), h('th', t('rep.reason')), h('th', 'SID'), h('th', t('rep.sig')))),
+      h('tbody', s.recent_blocks.slice(0, 12).map((b) => h('tr', h('td.mono', fmtTime(b.ts)), h('td.mono', b.src || b.dst || '–'), h('td', b.data?.reason || b.action || '–'), h('td.mono', b.sid ?? '–'), h('td', b.signature || '–'))))))
       : h('p.faint.sm', { style: { margin: 0 } }, t('rep.none')), { flush: false }),
     cliBox([`curl -sk -H 'X-FAC-Session: TOKEN' 'https://127.0.0.1:8443/api/reports/summary?target=${tg}&period=${period}'`, `curl -sk -H 'X-FAC-Session: TOKEN' -o report.html 'https://127.0.0.1:8443/api/reports/${period}.html?target=${tg}&lang=${getLang()}'`,
       `sqlite3 ${'$FAC_DATA_DIR'}/analytics.db 'select kind,count(*) from events group by kind'`])));

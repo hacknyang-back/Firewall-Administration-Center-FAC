@@ -53,9 +53,9 @@ registerStrings('en', {
 export async function renderConfiguration(el, ctx) {
   el.append(pageHead(t('page.configuration'), t('cfg.desc')));
   const tg = target.get();
-  const steps = h('ol', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0', margin: 0, padding: 0, listStyle: 'none' } },
-    [1, 2, 3, 4].map((i) => h('li', { style: { padding: '4px 14px', borderLeft: i > 1 ? '1px solid var(--border)' : 'none' } },
-      h('div.row', h('span.kbd', String(i)), h('strong', t('cfg.step' + i))), h('div.faint', { style: { fontSize: '12px', marginTop: '4px' } }, t('cfg.step' + i + 't')))));
+  const steps = h('ol.flow4',
+    [1, 2, 3, 4].map((i) => h('li',
+      h('div.row', h('span.kbd', String(i)), h('strong', t('cfg.step' + i))), h('div.faint', t('cfg.step' + i + 't')))));
   const state = h('div');
   const valOut = h('div');
   const actions = h('div.row.wrap',
@@ -113,7 +113,7 @@ export async function renderConfiguration(el, ctx) {
     panel(t('cfg.state'), h('div.stack', state, actions)),
     valOut,
     panel(t('cfg.revisions'), revWrap, { flush: true }),
-    panel(t('cfg.danger'), h('div.row', h('span.muted', { style: { maxWidth: '70ch' } }, t('cfg.disableText', { target: t('target.' + tg) })), h('span.grow'),
+    panel(t('cfg.danger'), h('div.row.wrap', h('span.muted', { style: { maxWidth: '70ch' } }, t('cfg.disableText', { target: t('target.' + tg) })), h('span.grow'),
       btn(t('cfg.disable'), { kind: 'danger', icon: 'alert', onclick: async () => {
         if (!(await confirmDialog({ title: t('cfg.disable'), text: t('cfg.disableConfirm', { target: t('target.' + tg) }), confirmLabel: t('cfg.disable'), danger: true }))) return;
         const r = await api.post('/disable', { target: tg });
@@ -168,8 +168,8 @@ export async function renderAbout(el) {
   try { me = await api.get('/me'); } catch { /* ignore */ }
   el.append(pageHead(t('page.about'), t('about.desc')));
   el.append(h('div.grid.c2',
-    h('section.panel', { style: { background: 'var(--nav-bg)', color: '#C9D1DA', border: 0, padding: '28px', display: 'flex', gap: '24px', alignItems: 'center' } },
-      h('img', { src: CAT, alt: 'HackNyang FAC Aegis', style: { width: '120px', height: '105px', flex: 'none' } }),
+    h('section.panel.about-hero',
+      h('img', { src: CAT, alt: 'HackNyang FAC Aegis' }),
       h('div', h('div', { style: { color: '#fff', fontSize: '24px', fontWeight: 700, letterSpacing: '-.02em' } }, 'HackNyang ', h('span', { style: { color: 'var(--brand-red)' } }, 'FAC'), ' Aegis', h('span', { style: { fontWeight: 500, color: '#8D98A5', fontSize: '16px' } }, ' (이지스)')),
         h('div', { style: { color: '#8D98A5', marginBottom: '10px' } }, t('app.full')),
         h('p', { style: { margin: 0, maxWidth: '48ch' } }, t('about.tagline')))),
