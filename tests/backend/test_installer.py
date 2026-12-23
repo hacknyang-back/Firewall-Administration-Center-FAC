@@ -30,7 +30,7 @@ def test_shipped_list_is_what_the_repository_holds():
         pytest.skip("not a git checkout")
     r = subprocess.run(["git", "-c", f"safe.directory={ROOT}", "ls-tree", "--name-only", "HEAD"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert sorted(names) == sorted(n for n in r.stdout.split() if not n.startswith("."))
+    assert sorted(names) == sorted(r.stdout.split())  # all of it: tests/security/integrity.sh compares an installation with the release
 
 
 def test_files_left_in_the_folder_stay_private(tmp_path):

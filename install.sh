@@ -63,7 +63,7 @@ RT_PROTOS=/etc/iproute2/rt_protos.d/fac.conf
 UNITS="fac.service fac-lockdown.service fac-dnsmasq.service fac-suricata.service"
 # What FAC consists of. Only this is copied and made readable for everyone: a backup, a key or a capture
 # somebody left next to it is not.
-SHIPPED="backend frontend deploy docs tests install.sh run.sh VERSION constraints.txt requirements.txt
+SHIPPED=".gitignore .gitleaksignore backend frontend deploy docs tests install.sh run.sh VERSION constraints.txt requirements.txt
   requirements-agent.txt requirements-dev.txt README.md CHANGELOG.md CLAUDE.md DEV_LOG.md NEXT.md PROJECT_STATUS.md
   SECURITY.md VERIFICATION.md"
 
