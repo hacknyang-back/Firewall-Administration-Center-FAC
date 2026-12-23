@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from ..deps import Ctx, ctx, current_user
 from ..engine.apply import live_config
-from ..engine import appctl, ids, runner, suricata
+from ..engine import appctl, ids, runner, suricata, system
 from ..engine.analytics import auto_step, get_db, resolve_period
 from ..models import AppRule
 
@@ -94,7 +94,7 @@ def status(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(curre
     return {**st, "configured": {"enabled": cfg.ips.enabled, "mode": cfg.ips.mode,
                                  "effective_mode": suricata.effective_mode(cfg),
                                  "interfaces": suricata.monitor_interfaces(cfg),
-                                 "home_net": suricata.home_net(cfg),
+                                 "home_net": suricata.home_net(cfg, system.get_links(_ns(target))),
                                  "active_response": cfg.ips.active_response.model_dump()},
             "eve_counts": dict(m.counts), "engine_stats": (m.last_stats or {}).get("stats"),
             "blocks_active": len(bl["active"]), "app_control": {"enabled": cfg.app_control.enabled,
@@ -156,7 +156,6 @@ def ids_config(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(c
 @router.get("/ids/pipeline")
 def ids_pipeline(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     """Data for the 'how a packet is inspected and blocked' visualisation."""
-    from ..engine import system
     cfg = _cfg(c, target)
     m = _monitor(c, target)
     m.poll()
@@ -178,11 +177,11 @@ def ids_pipeline(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends
              "invalid": stats.get("decoder_invalid")},
             {"id": "detect", "rules_loaded": st.get("rules_loaded") or stats.get("rules_loaded"),
              "rules_failed": st.get("rules_failed"), "flows_active": stats.get("flows_active")},
-            {"id": "alert", "alerts_1h": len(db.events(target, kinds=["alert"], since_ts=since, limit=5000)),
-             "app_hits_1h": len(db.events(target, kinds=["app"], since_ts=since, limit=5000)),
+            {"id": "alert", "alerts_1h": db.event_count(target, since, ["alert"]),
+             "app_hits_1h": db.event_count(target, since, ["app"]),
              "engine_alerts": stats.get("alerts")},
             {"id": "respond", "active_response": cfg.ips.active_response.enabled,
-             "blocks_1h": len(db.events(target, kinds=["block"], since_ts=since, limit=5000)),
+             "blocks_1h": db.event_count(target, since, ["block"]),
              "blocks_active": len(bl["active"]), "nfq_blocked": stats.get("nfq_blocked")},
             {"id": "enforce", "set_counters": pick("fac:ips:"), "app_counters": pick("fac:app:")},
         ],
@@ -256,7 +255,7 @@ def alerts_summary(target: Target = "lab", period: str = "24h", c: Ctx = Depends
     step = auto_step(since, until, 60)
     k = ["alert"]
     return {"period": period, "since": since, "until": until, "step": step,
-            "total": len(db.events(target, kinds=k, since_ts=since, limit=5000)),
+            "total": db.event_count(target, since, k),
             "by_severity": db.event_counts(target, since, until, "severity", k, 10),
             "by_signature": db.event_counts(target, since, until, "signature", k, 10),
             "by_src": db.event_counts(target, since, until, "src", k, 10),
@@ -289,7 +288,6 @@ def eve_events(target: Target = "lab", types: str = "dns,http,tls", limit: int =
 
 @router.get("/blocks")
 def blocks(target: Target = "lab", history: int = 100, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
-    from ..engine import system
     r = ids.BlockManager(c.data_dir).list(target, history=max(0, min(history, 1000)))
     ctr = system.get_counters(_ns(target))["counters"]
     r["counters"] = {k: v for k, v in ctr.items() if k.startswith("fac:ips:")}
@@ -362,7 +360,6 @@ def apps_rules(body: AppRuleReq, c: Ctx = Depends(ctx), u: str = Depends(current
 @router.get("/apps/stats")
 def apps_stats(target: Target = "lab", source: Literal["auto", "suricata", "conntrack"] = "auto",
                c: Ctx = Depends(ctx), u: str = Depends(current_user)):
-    from ..engine import system
     cfg = _cfg(c, target)
     m = _monitor(c, target)
     m.poll()

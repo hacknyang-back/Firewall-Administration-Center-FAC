@@ -2,6 +2,7 @@
 
     set app_<id>_s4 { type ipv4_addr; flags interval; elements = {...} }   # catalogue/custom IPs
     set app_<id>_4  { type ipv4_addr; flags timeout; timeout 3600s; }      # dnsmasq nftset + active response
+    set app_<id>_c4 { type ipv4_addr . ipv4_addr . inet_proto . inet_service; ... }  # single connections (active response)
     chain app_control { <scope> <match> counter <verdict> comment "fac:app:<id>" }
     forward_pre: jump app_control
 
@@ -73,11 +74,14 @@ def fragment(cfg: FacConfig) -> dict:
         v4 = [x for x in a["ips"] if ":" not in x]
         v6 = [x for x in a["ips"] if ":" in x]
         if v4:
-            sets.append(f"set {appctl.set_name(a['id'], 4, True)} {{ type ipv4_addr; flags interval; elements = {{ {', '.join(v4)} }} }}")
+            sets.append(f"set {appctl.set_name(a['id'], 4, 's')} {{ type ipv4_addr; flags interval; elements = {{ {', '.join(v4)} }} }}")
         if v6:
-            sets.append(f"set {appctl.set_name(a['id'], 6, True)} {{ type ipv6_addr; flags interval; elements = {{ {', '.join(v6)} }} }}")
+            sets.append(f"set {appctl.set_name(a['id'], 6, 's')} {{ type ipv6_addr; flags interval; elements = {{ {', '.join(v6)} }} }}")
         sets.append(f"set {appctl.set_name(a['id'], 4)} {{ type ipv4_addr; flags timeout; timeout {ac.learned_timeout_sec}s; }}")
         sets.append(f"set {appctl.set_name(a['id'], 6)} {{ type ipv6_addr; flags timeout; timeout {ac.learned_timeout_sec}s; }}")
+        for fam in (4, 6):
+            sets.append(f"set {appctl.set_name(a['id'], fam, 'c')} {{ type ipv{fam}_addr . ipv{fam}_addr . inet_proto . inet_service; "
+                        f"flags timeout; timeout {ac.learned_timeout_sec}s; }}")
         declared.add(a["id"])
 
     res = AddressResolver(cfg.addresses)
@@ -108,12 +112,14 @@ def fragment(cfg: FacConfig) -> dict:
         matches: list[str] = []
         if src_v4 is not None:
             if any(":" not in x for x in a["ips"]):
-                matches.append(f"{src_v4}ip daddr @{appctl.set_name(a['id'], 4, True)}")
+                matches.append(f"{src_v4}ip daddr @{appctl.set_name(a['id'], 4, 's')}")
             matches.append(f"{src_v4}ip daddr @{appctl.set_name(a['id'], 4)}")
+            matches.append(f"{src_v4}ip saddr . ip daddr . meta l4proto . th dport @{appctl.set_name(a['id'], 4, 'c')}")
         if src_v6 is not None:
             if any(":" in x for x in a["ips"]):
-                matches.append(f"{src_v6}ip6 daddr @{appctl.set_name(a['id'], 6, True)}")
+                matches.append(f"{src_v6}ip6 daddr @{appctl.set_name(a['id'], 6, 's')}")
             matches.append(f"{src_v6}ip6 daddr @{appctl.set_name(a['id'], 6)}")
+            matches.append(f"{src_v6}ip6 saddr . ip6 daddr . meta l4proto . th dport @{appctl.set_name(a['id'], 6, 'c')}")
         if a.get("port_exclusive"):
             src_any = "" if exp is None else None
             for proto, key in (("tcp", "tcp_ports"), ("udp", "udp_ports")):

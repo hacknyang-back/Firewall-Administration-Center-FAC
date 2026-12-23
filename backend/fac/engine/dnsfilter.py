@@ -17,6 +17,7 @@ dnsmasq(8): https://thekelleys.org.uk/dnsmasq/docs/dnsmasq-man.html
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -617,14 +618,38 @@ def _tail(path: Path, max_bytes: int = 4 * 1024 * 1024) -> list[str]:
     return lines[1:] if size > max_bytes else lines
 
 
+def _log_lines(target: str, base=None) -> list[str]:
+    td = target_dir(target, base, create=False)
+    return _tail(td / "dnsmasq.log.1", 1024 * 1024) + _tail(td / "dnsmasq.log")
+
+
+def answers(target: str, base=None) -> dict[str, set[str]]:
+    """Question name -> addresses the resolver answered (its own log; an alias counts for the name asked)."""
+    asked: dict[str, str] = {}
+    out: dict[str, set[str]] = {}
+    for line in _log_lines(target, base):
+        m = _LINE.match(line)
+        if not m:
+            continue
+        _ts, serial, client, port, action, rest = m.groups()
+        key = f"{serial}:{client}:{port}"
+        if action.startswith("query["):
+            asked[key] = rest.rsplit(" from ", 1)[0].strip().lower()
+        elif key in asked and (action in ("reply", "cached") or action.startswith("/")):
+            try:
+                out.setdefault(asked[key], set()).add(str(ipaddress.ip_address(rest.rsplit(" is ", 1)[-1].strip())))
+            except ValueError:
+                pass  # <CNAME>, NXDOMAIN, ...
+    return out
+
+
 def _records(target: str, base=None) -> list[dict]:
     td = target_dir(target, base, create=False)
     try:
         idx = json.loads((td / "index.json").read_text())
     except (OSError, ValueError):
         idx = {}
-    lines = _tail(td / "dnsmasq.log.1", 1024 * 1024) + _tail(td / "dnsmasq.log")
-    return parse_log(lines, idx)
+    return parse_log(_log_lines(target, base), idx)
 
 
 def queries(target: str, limit: int = 200, q: str | None = None, status: str | None = None, base=None) -> list[dict]:

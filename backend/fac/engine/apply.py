@@ -95,6 +95,9 @@ class Applier:
     def restore(self, snap: Any, target: str, ns: str | None, ctx: ApplyContext) -> dict:
         return {"ok": True, "error": None}
 
+    def restored(self, target: str, ns: str | None, ctx: ApplyContext) -> None:
+        """Every engine is back (restore runs in reverse order): align what depends on the others."""
+
     def drifted(self, cfg: FacConfig, target: str, ns: str | None, ctx: ApplyContext) -> bool:
         """True when the live engine no longer matches the running config even
         though the config sections did not change (reboot, Lab re-created,
@@ -549,6 +552,11 @@ class ApplyManager:
             except Exception as e:
                 r = {"ok": False, "error": f"internal error: {e}"}
             out.append({"engine": a.name, **r})
+        for a, _ in snaps:
+            try:
+                a.restored(target, ns, ctx)
+            except Exception as e:
+                next(r for r in out if r["engine"] == a.name).update(ok=False, error=f"internal error: {e}")
         return out
 
     def _pending(self, apply_id: str | None) -> PendingApply | dict:

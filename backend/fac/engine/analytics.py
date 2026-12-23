@@ -29,6 +29,9 @@ from pathlib import Path
 GAUGES = {"if.rx_bps", "if.tx_bps", "throughput.rx_bps", "throughput.tx_bps", "sessions", "sessions.proto", "nat.sessions", "blocks.active"}
 EVENT_COLS = ("ts", "target", "kind", "severity", "src", "dst", "sport", "dport", "proto", "sid", "signature",
               "category", "action", "app", "data")
+MAX_EVENTS, MAX_SAMPLES = 500_000, 3_000_000  # rows kept at most (about 250 MB each), whatever the retention time says
+KEYS_PER_SAMPLE = 50  # addresses/services stored per metric and sample; the rest is summed up under REST
+REST = "(other)"
 PERIODS = {"1h": 3600, "6h": 6 * 3600, "24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
 
 
@@ -43,6 +46,7 @@ class AnalyticsDB:
         self.lock = threading.RLock()
         self.conn = sqlite3.connect(str(self.path), check_same_thread=False, timeout=10)
         self.conn.row_factory = sqlite3.Row
+        self._since_trim = 0
         with self.lock:
             c = self.conn
             c.execute("PRAGMA journal_mode=WAL")
@@ -73,23 +77,31 @@ class AnalyticsDB:
                                   [(int(ts), target, m, k or "", float(v)) for m, k, v in rows])
             self.conn.commit()
 
-    def add_event(self, target: str, ev: dict) -> int:
-        vals = [ev.get("ts") or time.time(), target, ev.get("kind", "alert")]
-        for c in EVENT_COLS[3:]:
-            v = ev.get(c)
-            if c == "data":
-                v = json.dumps(v or {}, default=str)
-            vals.append(v)
+    def add_events(self, target: str, evs: list[dict]) -> None:
+        rows = [[ev.get("ts") or time.time(), target, ev.get("kind", "alert"),
+                 *(json.dumps(ev.get(c) or {}, default=str) if c == "data" else ev.get(c) for c in EVENT_COLS[3:])] for ev in evs]
         with self.lock:
-            cur = self.conn.execute(f"INSERT INTO events({','.join(EVENT_COLS)}) VALUES({','.join('?' * len(EVENT_COLS))})", vals)
+            self.conn.executemany(f"INSERT INTO events({','.join(EVENT_COLS)}) VALUES({','.join('?' * len(EVENT_COLS))})", rows)
+            self._since_trim += len(rows)
+            if self._since_trim > MAX_EVENTS // 20:  # a flood of alerts between two hourly purges
+                self._trim()
             self.conn.commit()
-            return cur.lastrowid
+
+    def add_event(self, target: str, ev: dict) -> None:
+        self.add_events(target, [ev])
+
+    def _trim(self) -> int:
+        """Keep the newest rows of each table; ids only grow, so the limit is one index range."""
+        self._since_trim = 0
+        return sum(self.conn.execute(f"DELETE FROM {t} WHERE rowid <= (SELECT MAX(rowid) FROM {t}) - ?", (n,)).rowcount
+                   for t, n in (("events", MAX_EVENTS), ("samples", MAX_SAMPLES)))
 
     def purge(self, retention_days: int) -> int:
         cut = time.time() - retention_days * 86400
         with self.lock:
             n = self.conn.execute("DELETE FROM samples WHERE ts < ?", (cut,)).rowcount
             n += self.conn.execute("DELETE FROM events WHERE ts < ?", (cut,)).rowcount
+            n += self._trim()
             self.conn.commit()
         return n
 
@@ -120,8 +132,8 @@ class AnalyticsDB:
         with self.lock:
             rows = self.conn.execute(
                 f"SELECT key, {fn}(value) AS v, MAX(value) AS peak, COUNT(*) AS samples FROM samples "
-                "WHERE target=? AND metric=? AND ts>=? AND ts<? GROUP BY key ORDER BY v DESC LIMIT ?",
-                (target, metric, since, until, n)).fetchall()
+                "WHERE target=? AND metric=? AND ts>=? AND ts<? AND key<>? GROUP BY key ORDER BY v DESC LIMIT ?",
+                (target, metric, since, until, REST, n)).fetchall()
         return [{"key": r["key"], "value": r["v"], "peak": r["peak"], "samples": r["samples"]} for r in rows]
 
     def stat(self, target: str, metric: str, since: float, until: float) -> dict:
@@ -175,6 +187,11 @@ class AnalyticsDB:
                 d["data"] = {}
             out.append(d)
         return out
+
+    def event_count(self, target: str, since: float, kinds: list[str]) -> int:
+        with self.lock:
+            return self.conn.execute(f"SELECT COUNT(*) FROM events WHERE target=? AND ts>=? AND kind IN ({','.join('?' * len(kinds))})",
+                                     (target, since, *kinds)).fetchone()[0]
 
     def event_counts(self, target: str, since: float, until: float, field: str, kinds: list[str],
                      n: int = 10) -> list[dict]:
@@ -310,6 +327,14 @@ def throughput_totals(rates: dict[str, dict], cfg=None) -> tuple[str, float, flo
     return "all/2", sum(r["rx_bps"] for r in rates.values()) / 2, sum(r["tx_bps"] for r in rates.values()) / 2
 
 
+def largest(d: dict[str, float], n: int = KEYS_PER_SAMPLE) -> dict[str, float]:
+    """The ``n`` largest values and the sum of the others: a scan of many addresses must not store a row for each."""
+    if len(d) <= n:
+        return d
+    kv = sorted(d.items(), key=lambda x: x[1], reverse=True)
+    return dict(kv[:n]) | {REST: sum(v for _, v in kv[n:])}
+
+
 def topn(d: dict[str, float], n: int) -> list[dict]:
     return [{"key": k, "value": v} for k, v in sorted(d.items(), key=lambda kv: kv[1], reverse=True)[:n]]
 
@@ -410,7 +435,7 @@ class Sampler:
         deltas, cur_flows = conntrack_deltas(sess, prev.get("flows", {}))
         agg = aggregate_flows(deltas, Classifier(cfg)) if "flows" in prev else {}
         for m, d in agg.items():
-            rows += [(m, k, v) for k, v in d.items()]
+            rows += [(m, k, v) for k, v in largest(d).items()]
         # policy counters
         ctr = system.get_counters(ns)
         cd = counter_deltas(ctr["counters"], prev.get("counters", {})) if "counters" in prev else {}
@@ -420,7 +445,7 @@ class Sampler:
             from .ids import BlockManager, get_monitor
             bl = BlockManager(self.data_dir).list(target, history=0)["active"]
             rows.append(("blocks.active", "", len(bl)))
-            mon = get_monitor(self.data_dir, target)
+            mon = get_monitor(self.data_dir, target, (lambda: self.cfg_provider(target)) if self.cfg_provider else None)
             mon.poll()
             stt = (mon.last_stats or {}).get("stats") or {}
             for k in ("kernel_packets", "kernel_drops", "decoder_packets"):
@@ -463,21 +488,23 @@ class Sampler:
                 self.sample(t)
             except Exception as e:  # keep sampling other targets
                 self.errors[t] = str(e)[:300]
-        st = self.settings()
+
+    def purge_due(self) -> None:
         if time.time() - self.last_purge > 3600:
-            self.db.purge(st.retention_days)
+            self.db.purge(self.settings().retention_days)
             self.last_purge = time.time()
 
     def _loop(self) -> None:
         while not self.stop_ev.is_set():
             st = self.settings()
             t0 = time.time()
-            if st.enabled:
-                try:
+            try:
+                if st.enabled:
                     self.run_once()
-                    self.errors.pop("sampler", None)
-                except Exception as e:  # a full disk or a locked database must not end the sampler for good
-                    self.errors["sampler"] = str(e)[:300]
+                self.purge_due()  # also when sampling is off: alerts and blocks are still stored
+                self.errors.pop("sampler", None)
+            except Exception as e:  # a full disk or a locked database must not end the sampler for good
+                self.errors["sampler"] = str(e)[:300]
             self.stop_ev.wait(max(1.0, st.interval_sec - (time.time() - t0)))
 
     def start(self) -> None:

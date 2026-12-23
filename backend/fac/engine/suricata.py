@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -39,7 +40,7 @@ import time
 from pathlib import Path
 
 from ..models import FacConfig
-from . import procs, runner
+from . import procs, runner, system
 
 CONTENT = Path(__file__).resolve().parents[1] / "content"
 LOCAL_RULES = CONTENT / "suricata" / "fac-local.rules"
@@ -51,6 +52,7 @@ UNIT_NAME = "fac-suricata.service"
 UNIT_PATH = Path("/etc/systemd/system") / UNIT_NAME
 PROC_NAME = "suricata"
 RFC1918 = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"]
+PRIVATE = [*RFC1918, "fc00::/7"]
 FAC_CLASSTYPES = [
     "config classification: fac-app,Application control match,3",
     "config classification: fac-custom,FAC custom rule,2",
@@ -163,8 +165,20 @@ def monitor_interfaces(cfg: FacConfig) -> list[str]:
     return list(dict.fromkeys(i for z in cfg.zones for i in z.interfaces))
 
 
-def home_net(cfg: FacConfig) -> list[str]:
-    return cfg.ips.home_net or RFC1918
+def home_net(cfg: FacConfig, links: list[dict] | None = None) -> list[str]:
+    """HOME_NET: ``ips.home_net``, else the private ranges plus the networks (IPv4 and IPv6) of the inside
+    interfaces, taken from the configuration and from ``links`` (the live addresses, ``system.get_links``)."""
+    if cfg.ips.home_net:
+        return cfg.ips.home_net
+    inside = {i for z in cfg.zones if z.role != "wan" for i in z.interfaces}
+    addrs = [a for i in cfg.interfaces if i.name in inside for a in i.addresses]
+    addrs += [a for l in links or [] if l["name"] in inside for a in l.get("addresses", [])]
+    nets = [ipaddress.ip_network(n) for n in PRIVATE]
+    for a in addrs:
+        n = ipaddress.ip_interface(a).network
+        if not n.is_link_local and not any(n.version == p.version and n.subnet_of(p) for p in nets):
+            nets.append(n)
+    return [str(n) for n in nets]
 
 
 # ------------------------------------------------------------------ rules
@@ -273,11 +287,11 @@ def _ylist(items: list[str]) -> str:
     return "[" + ",".join(items) + "]"
 
 
-def render_yaml(cfg: FacConfig, p: dict[str, Path], mode: str, rule_files: list[str]) -> str:
+def render_yaml(cfg: FacConfig, p: dict[str, Path], mode: str, rule_files: list[str], links: list[dict] | None = None) -> str:
     """A compact, complete Suricata 7 configuration (no include of the distro file,
     so package upgrades cannot change FAC's behaviour)."""
     fail_open = cfg.settings.ips_fail_open
-    hn = _ylist(home_net(cfg))
+    hn = _ylist(home_net(cfg, links))
     afp = "\n".join(
         f"  - interface: {i}\n    cluster-id: {99 - n}\n    cluster-type: cluster_flow\n    defrag: yes\n"
         f"    use-mmap: yes\n    tpacket-v3: yes\n    checksum-checks: no"
@@ -484,7 +498,7 @@ def write_config(cfg: FacConfig, data_dir, target: str, mode: str | None = None,
     thr = p["base"] / "threshold.config"
     if not thr.exists():
         thr.write_text("# FAC threshold/suppress entries (suppress gen_id 1, sig_id N, track by_src, ip X)\n")
-    y = render_yaml(cfg, p, mode, sorted(files))
+    y = render_yaml(cfg, p, mode, sorted(files), system.get_links(_ns(target)))
     p["yaml"].write_text(y)
     rules_digest = hashlib.sha256("".join(files[k] for k in sorted(files)).encode()).hexdigest()[:16]
     return {"yaml": str(p["yaml"]), "rule_files": sorted(files), "mode": mode,

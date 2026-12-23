@@ -91,7 +91,7 @@ def test_web_attack_detected_and_attacker_blocked(env):
     assert lab.http_probe("fac-wan", "203.0.113.1", 80)["result"]["ok"]
 
 
-def test_c2_tls_and_dns_detected_server_blocked(env):
+def test_c2_tls_and_dns_detected_and_connection_cut(env):
     _, _, d, mon = env
     q = lab.dns_probe("fac-lan", "c2.badcat.example", server="203.0.113.50")
     assert q["result"]["answers"] == ["203.0.113.66"]
@@ -100,11 +100,14 @@ def test_c2_tls_and_dns_detected_server_blocked(env):
     assert wait_for(mon, lambda: alerts(d, 9000010)), "DNS query alert"
     a = wait_for(mon, lambda: alerts(d, 9000011))
     assert a and a[0]["category"] == "Malware Command and Control Activity Detected"
-    assert wait_for(mon, lambda: blocked(d, "203.0.113.66"))  # the C2 server, not the client
-    assert not blocked(d, "192.168.10.10")
+    # the client named the server and FAC's resolver did not confirm it: only this client loses this server
+    assert wait_for(mon, lambda: blocked(d, "192.168.10.10 . 203.0.113.66", "fac_cut4"))
+    assert not blocked(d, "192.168.10.10") and not blocked(d, "203.0.113.66")
     p = lab.http_probe("fac-lan", "203.0.113.66", 80, host="malware.badcat.example", timeout=1.5)
-    assert not p["result"]["ok"] and "fac:ips:block-dst" in {h["rule"] for h in p["rule_hits"]}
-    ids.BlockManager(d).remove("lab", "203.0.113.66")
+    assert not p["result"]["ok"] and "fac:ips:cut" in {h["rule"] for h in p["rule_hits"]}
+    e = [x for x in ids.BlockManager(d).list("lab")["active"] if x["ip"] == "203.0.113.66"][0]
+    assert e["client"] == "192.168.10.10" and e["in_kernel"]
+    assert ids.BlockManager(d).remove("lab", "203.0.113.66")["ok"]
     assert lab.http_probe("fac-lan", "203.0.113.66", 80, host="update.catos.example")["result"]["ok"]
 
 
@@ -119,10 +122,12 @@ def test_app_block_by_tls_sni(env):
     assert lab.http_probe("fac-lan", "203.0.113.62", 80, host="203.0.113.62")["result"]["ok"]  # IP alone: allowed
     lab.tls_probe("fac-lan", "203.0.113.62", "video.streamcat.example")
     assert wait_for(mon, lambda: [a for a in alerts(d, kind="app") if a["app"] == "catvideo"])
-    assert wait_for(mon, lambda: blocked(d, "203.0.113.62", "app_catvideo_4"))
-    p = lab.http_probe("fac-lan", "203.0.113.62", 80, host="203.0.113.62", timeout=1.5)
-    assert not p["result"]["ok"] and "fac:app:catvideo" in {h["rule"] for h in p["rule_hits"]}
-    assert ids.BlockManager(d).remove("lab", "203.0.113.62", "app_catvideo_4")["ok"]
+    assert wait_for(mon, lambda: blocked(d, "192.168.10.10 . 203.0.113.62 . tcp . 443", "app_catvideo_c4"))
+    p = lab.tls_probe("fac-lan", "203.0.113.62", "video.streamcat.example", timeout=1.5)
+    assert not p["result"]["connected"] and "fac:app:catvideo" in {h["rule"] for h in p["rule_hits"]}
+    assert not blocked(d, "203.0.113.62", "app_catvideo_4")  # a name sent by one client does not take the server from others
+    assert lab.http_probe("fac-lan", "203.0.113.62", 80, host="203.0.113.62")["result"]["ok"]
+    assert ids.BlockManager(d).remove("lab", "203.0.113.62", "app_catvideo_c4")["ok"]
 
 
 def test_app_monitor_counts_without_blocking(env):
@@ -149,6 +154,19 @@ def test_blocks_survive_reapply_and_suricata_reloads(env):
     assert blocked(d, "198.51.100.9")  # table was replaced, element restored
     assert suricata.status(d, "lab")["started"] == pid["started"]
     ids.BlockManager(d).remove("lab", "198.51.100.9")
+
+
+def test_block_list_and_kernel_agree_after_a_rollback(env):
+    store, am, d, _ = env
+    bm = ids.BlockManager(d)
+    assert bm.add("lab", "198.51.100.10", timeout=600)["ok"]
+    res = am.apply(target="lab", confirm_timeout=60)
+    assert res["ok"] and res["state"] == "pending_confirm", res
+    assert bm.remove("lab", "198.51.100.10")["ok"] and bm.add("lab", "198.51.100.11", timeout=600)["ok"]
+    r = am.rollback()
+    assert r["ok"], r
+    assert not blocked(d, "198.51.100.10") and blocked(d, "198.51.100.11")
+    bm.remove("lab", "198.51.100.11")
 
 
 def test_analytics_sampler_in_lab(env):

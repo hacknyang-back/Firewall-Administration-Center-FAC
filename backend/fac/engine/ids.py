@@ -10,7 +10,9 @@
   block``, SID list, severity threshold, categories) or an application with
   action ``block`` put the attacker address into an nft set with a timeout:
   ``fac_block4/6`` (global quarantine, dropped at the top of forward/input) or
-  ``app_<id>_4/6`` (app server, rejected by the app_control chain).
+  ``app_<id>_4/6`` (app server, rejected by the app_control chain). When only
+  the client's words point at a server, just that client's connection is cut
+  (``fac_cut4/6``, ``app_<id>_c4/6``); see :func:`decide_block`.
 * :class:`BlockManager` owns manual/automatic blocks, their history and the
   re-population after each apply (the FAC table is replaced atomically, which
   empties dynamic sets).
@@ -26,6 +28,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import threading
 import time
 from collections import Counter, deque
@@ -37,6 +40,7 @@ from . import runner
 
 EVE_PATHS = ["/var/log/suricata/eve.json"]
 APP_LAYER = ("dns", "http", "tls", "ssh")
+DATA_CHARS = 1000  # longest text of an event (URL, user agent) that is kept in the database
 
 
 # ------------------------------------------------------------------ parsing
@@ -51,6 +55,14 @@ def _ts(s: str | None) -> float:
             return datetime.fromisoformat(s).timestamp()
         except ValueError:
             return time.time()
+
+
+def _addr(ip: str | None) -> str | None:
+    """Suricata writes IPv6 addresses in full; nft, conntrack and the block list use the short form."""
+    try:
+        return str(ipaddress.ip_address(ip)) if ip and ":" in ip else ip
+    except ValueError:
+        return ip
 
 
 def _flat_meta(m) -> dict:
@@ -78,7 +90,7 @@ def parse_event(e: dict) -> dict | None:
     if not t:
         return None
     base = {"type": t, "time": e.get("timestamp"), "ts": _ts(e.get("timestamp")), "flow_id": e.get("flow_id"),
-            "src": e.get("src_ip"), "sport": e.get("src_port"), "dst": e.get("dest_ip"), "dport": e.get("dest_port"),
+            "src": _addr(e.get("src_ip")), "sport": e.get("src_port"), "dst": _addr(e.get("dest_ip")), "dport": e.get("dest_port"),
             "proto": (e.get("proto") or "").lower() or None, "app_proto": e.get("app_proto"),
             "iface": e.get("in_iface")}
     if t == "alert":
@@ -89,7 +101,7 @@ def parse_event(e: dict) -> dict | None:
             "sid": a.get("signature_id"), "gid": a.get("gid"), "rev": a.get("rev"), "signature": a.get("signature"),
             "category": a.get("category"), "severity": a.get("severity"), "action": a.get("action"),
             "metadata": meta, "app_id": meta.get("fac_app"), "fac_action": meta.get("fac_action"),
-            "source_ip": (a.get("source") or {}).get("ip"), "target_ip": (a.get("target") or {}).get("ip"),
+            "source_ip": _addr((a.get("source") or {}).get("ip")), "target_ip": _addr((a.get("target") or {}).get("ip")),
             "host": (e.get("http") or {}).get("hostname"), "url": (e.get("http") or {}).get("url"),
             "user_agent": (e.get("http") or {}).get("http_user_agent"), "sni": (e.get("tls") or {}).get("sni"),
             "rrname": rr})
@@ -214,10 +226,10 @@ def block_reason(alert: dict, cfg: FacConfig) -> str | None:
     if alert.get("app_id"):
         return None  # app-control visibility rules never quarantine hosts
     sid = alert.get("sid")
-    if ar.rule_metadata and alert.get("fac_action") == "block":
-        return "rule-metadata"
     if sid in ar.sids or sid in cfg.ips.drop_sids:
         return "sid"
+    if ar.rule_metadata and alert.get("fac_action") == "block":
+        return "rule-metadata"
     sev = alert.get("severity")
     if ar.severity_threshold and isinstance(sev, int) and sev <= ar.severity_threshold:
         return f"severity<={ar.severity_threshold}"
@@ -241,49 +253,100 @@ def attacker_ip(alert: dict, cfg: FacConfig) -> str | None:
     return alert.get("src")
 
 
-def decide_block(alert: dict, cfg: FacConfig, protected: list[str] | None = None) -> dict | None:
-    """Pure: return {"ip", "set", "reason", "timeout", "app"} or None."""
-    reason = block_reason(alert, cfg)
-    if not reason:
-        return None
-    ip = attacker_ip(alert, cfg)
-    if not ip:
-        return None
+class Evidence:
+    """What the firewall itself knows about the connection behind an alert. An alert repeats what a packet
+    said, and anyone on the network can send a packet: with another sender address, from the middle of a
+    connection that never existed, or with the name of a server it does not go to. Read once per poll."""
+
+    def __init__(self, data_dir, target: str):
+        self.data_dir, self.target = data_dir, target
+        self._conns: dict[tuple, dict] | None = None
+        self._names: dict[str, set[str]] | None = None
+
+    def connection(self, alert: dict) -> dict | None:
+        """The real ends of the alert's connection (client before SNAT, server after DNAT) if both sides took
+        part: TCP finished its handshake, UDP was answered. None = no proof."""
+        if self._conns is None:
+            self._conns = self._read_conns()
+        p, a, b = alert.get("proto"), (alert.get("src"), str(alert.get("sport"))), (alert.get("dst"), str(alert.get("dport")))
+        return self._conns.get((p, a, b)) or self._conns.get((p, b, a))
+
+    def _read_conns(self) -> dict[tuple, dict]:
+        from . import system
+        out = {}
+        for s in system.get_sessions(_ns(self.target), 1_000_000)["sessions"]:
+            o, r = s["orig"], s["reply"]
+            if s["proto"] not in ("tcp", "udp") or not r.get("sport") or s["unreplied"] or (s["proto"] == "tcp" and not s["assured"]):
+                continue
+            c = {"client": o["src"], "server": r["src"], "proto": s["proto"], "port": int(r["sport"])}
+            for cl in ((o["src"], o["sport"]), (r["dst"], r["dport"])):  # as seen inside / outside of the NAT
+                for sv in ((o["dst"], o["dport"]), (r["src"], r["sport"])):
+                    out[(s["proto"], cl, sv)] = c
+        return out
+
+    def resolved(self, name: str, ip: str) -> bool:
+        """Did FAC's own resolver answer ``name`` with this address? (its query log, ``dns_filter.log_queries``)"""
+        from . import dnsfilter
+        if self._names is None:
+            self._names = dnsfilter.answers(self.target, self.data_dir)
+        return ip in self._names.get(name.lower().rstrip("."), ())
+
+
+def _blockable(ip: str, never: list[str]) -> bool:
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
-        return None
-    if a.is_loopback or a.is_unspecified or a.is_multicast or a.is_link_local:
+        return False
+    return not (a.is_loopback or a.is_unspecified or a.is_multicast or a.is_link_local or _in(ip, never))
+
+
+def decide_block(alert: dict, cfg: FacConfig, protected: list[str] | None = None, evidence=None) -> dict | None:
+    """Pure: return {"ip", "set", "conn", "reason", "timeout", "app"} or None (alert only).
+
+    ``evidence`` (:class:`Evidence`) says what the firewall itself saw:
+
+    * without a two-way connection nothing is blocked. Exception: an alert about connection attempts whose
+      SID the administrator put on the block list (``active_response.sids`` / ``drop_sids``);
+    * the client side of a TCP connection is quarantined for everyone (``fac_block``);
+    * the server side is quarantined, or learned as a server of the app, only when the rule matched its
+      *name* and FAC's own resolver gave that name this address. Otherwise only this client loses this
+      server (``conn``; ``fac_cut`` = the pair, ``app_<id>_c`` = the pair with protocol and port)."""
+    from . import appctl
+    reason = block_reason(alert, cfg)
+    if not reason or alert.get("app_proto") == "dns":  # a question about a name says nothing against the DNS server
         return None
     ar = cfg.ips.active_response
-    if _in(ip, list(ar.never_block) + list(protected or [])):
+    never = list(ar.never_block)
+    fixed = never + list(protected or [])
+    app = alert.get("app_id") if reason.startswith("app:") else None
+    timeout = cfg.app_control.learned_timeout_sec if app else ar.block_timeout_sec
+    base = {"reason": reason, "app": app, "timeout": timeout, "conn": None}
+    conn = evidence.connection(alert) if evidence else None
+
+    def quarantine(ip: str | None) -> dict | None:
+        return {**base, "ip": ip, "set": f"fac_block{ipaddress.ip_address(ip).version}"} if ip and _blockable(ip, fixed) else None
+
+    if conn is None:
+        attempt = reason == "sid" and not alert.get("app_proto") and attacker_ip(alert, cfg) == alert.get("src")
+        return quarantine(alert.get("src")) if attempt else None
+    server, fam = conn["server"], ipaddress.ip_address(conn["server"]).version
+    from_client = (alert.get("proto"), alert.get("dst"), str(alert.get("dport"))) == (conn["proto"], server, str(conn["port"])) \
+        or (alert.get("src") == conn["client"])
+    if not app and (attacker_ip(alert, cfg) == alert.get("src")) == from_client:  # the offender opened the connection
+        return quarantine(conn["client"]) if conn["proto"] == "tcp" or reason == "sid" else None
+    if not _blockable(server, fixed) or _in(conn["client"], never):
         return None
-    fam = a.version
-    if reason.startswith("app:"):
-        from . import appctl
-        app = reason[4:]
-        # App sets hold *server* addresses. DNS-protocol app alerts carry the
-        # resolver as dst and the client as src: neither is the app server, so
-        # leave those to dnsmasq nftset learning.
-        if (alert.get("app_proto") or alert.get("app")) == "dns" or str(alert.get("dport")) == "53" \
-                or str(alert.get("sport")) == "53":
-            return None
-        ip = alert.get("dst") or ip
-        try:
-            a = ipaddress.ip_address(ip)
-        except ValueError:
-            return None
-        if _in(ip, list(ar.never_block) + list(protected or [])):
-            return None
-        fam = a.version
-        return {"ip": ip, "set": appctl.set_name(app, fam), "reason": reason, "app": app,
-                "timeout": cfg.app_control.learned_timeout_sec}
-    return {"ip": ip, "set": f"fac_block{fam}", "reason": reason, "app": None, "timeout": ar.block_timeout_sec}
+    name = alert.get("sni") or alert.get("host")
+    by_name = appctl.names_app(cfg, app, name) if app else (alert.get("metadata") or {}).get("fac_match") == "name"
+    if name and by_name and evidence.resolved(name, server):
+        return {**base, "ip": server, "set": appctl.set_name(app, fam)} if app else quarantine(server)
+    return {**base, "ip": server, "conn": conn, "set": appctl.set_name(app, fam, "c") if app else f"fac_cut{fam}"}
 
 
 # ------------------------------------------------------------------ blocks
 
-SET_RE = r"^(fac_block[46]|app_[a-z][a-z0-9_]{0,23}_[46])$"
+SET_RE = r"^(fac_block[46]|fac_cut[46]|app_[a-z][a-z0-9_]{0,23}_c?[46])$"
+MAX_AUTO_BLOCKS, MAX_AUTO_CUTS, MAX_CUTS_PER_CLIENT = 1000, 4000, 256  # automatic entries; the oldest make room
 
 
 _BLOCK_LOCKS: dict[str, threading.RLock] = {}
@@ -296,6 +359,24 @@ def _block_lock(d: Path) -> threading.RLock:
     key = str(Path(d).resolve())
     with _BLOCK_LOCKS_GUARD:
         return _BLOCK_LOCKS.setdefault(key, threading.RLock())
+
+
+def holds_connections(set_name: str) -> bool:
+    """Sets of (client . server) or (client . server . protocol . port) instead of addresses."""
+    return bool(re.search(r"^fac_cut|_c[46]$", set_name))
+
+
+def element(entry: dict) -> str:
+    """The nft set element of a block: an address, or for a cut connection the pair / pair with protocol and port."""
+    if not entry.get("client"):
+        return entry["ip"]
+    pair = f"{entry['client']} . {entry['ip']}"
+    return f"{pair} . {entry['proto']} . {entry['port']}" if entry["set"].startswith("app_") else pair
+
+
+def _command(verb: str, entry: dict, timeout: int = 0) -> list[str]:
+    el = element(entry) + (f" timeout {int(timeout)}s" if timeout and timeout > 0 else "")
+    return [verb, "element", "inet", "fac", entry["set"], "{ " + el + " }"]
 
 
 class BlockManager:
@@ -322,70 +403,121 @@ class BlockManager:
         tmp.replace(self._path(target))
 
     @staticmethod
-    def _key(ip: str, set_name: str) -> str:
-        return f"{set_name}|{ip}"
+    def _key(entry: dict) -> str:
+        return f"{entry['set']}|{element(entry)}"
 
     @staticmethod
-    def _nft_add(ns, set_name: str, ip: str, timeout: int) -> runner.CmdResult:
-        runner.run(["nft", "delete", "element", "inet", "fac", set_name, "{ " + ip + " }"], ns=ns, record=False)
-        el = ip + (f" timeout {int(timeout)}s" if timeout and timeout > 0 else "")
-        return runner.run(["nft", "add", "element", "inet", "fac", set_name, "{ " + el + " }"], ns=ns)
+    def _nft(ns, changes: list[tuple[str, dict, int]]) -> list[str | None]:
+        """Run ``(verb, entry, timeout)`` changes; one error text (or None) per change. Several changes go to
+        the kernel as one transaction; when it is refused, each half is tried on its own."""
+        if len(changes) > 1:
+            lines = []
+            for verb, e, t in changes:  # deleting needs an element that is there; adding must not keep an old timeout
+                lines += [_command("add", e), _command("delete", e)] + ([_command("add", e, t)] if verb == "add" else [])
+            if runner.run(["nft", "-f", "-"], ns=ns, input="".join(" ".join(x) + "\n" for x in lines), timeout=60).ok:
+                return [None] * len(changes)
+            half = len(changes) // 2
+            return BlockManager._nft(ns, changes[:half]) + BlockManager._nft(ns, changes[half:])
+        for verb, e, t in changes:
+            r = runner.run(["nft", *_command("delete", e)], ns=ns, record=verb == "delete")
+            if verb == "add":
+                r = runner.run(["nft", *_command("add", e, t)], ns=ns)
+            gone = verb == "delete" and "No such file" in r.stderr  # expired, or no table
+            return [None if r.ok or gone else r.stderr.strip()[:200] or "nft failed"]
+        return []
 
     def add(self, target: str, ip: str, reason: str = "manual", source: str = "manual", timeout: int = 3600,
-            set_name: str | None = None, alert: dict | None = None, app: str | None = None, user: str = "system") -> dict:
-        import re
-        a = ipaddress.ip_address(ip)  # raises ValueError for bad input
-        ip = str(a)
-        set_name = set_name or f"fac_block{a.version}"
-        if not re.match(SET_RE, set_name) or not set_name.endswith(str(a.version)):
-            raise ValueError("invalid set for this address family")
-        ns = _ns(target)
+            set_name: str | None = None, alert: dict | None = None, app: str | None = None, user: str = "system",
+            conn: dict | None = None) -> dict:
+        e = self.add_many(target, [{"ip": ip, "set": set_name, "reason": reason, "timeout": timeout, "app": app, "conn": conn,
+                                    "alert": alert}], source=source, user=user)[0]
+        return {"ok": e["applied"], "entry": e, "command": " ".join(["nft", *_command("add", e, timeout)]), "error": e["error"]}
+
+    def add_many(self, target: str, items: list[dict], source: str = "auto", user: str = "system", new_only: bool = False) -> list[dict]:
+        """Add blocks with one write to the kernel, one to the list and one to the event log. ``new_only``
+        skips what is blocked already."""
+        now = time.time()
+        entries: dict[str, dict] = {}
+        for i in items:
+            a = ipaddress.ip_address(i["ip"])  # raises ValueError for bad input
+            name = i.get("set") or f"fac_block{a.version}"
+            c = i.get("conn") or {}
+            if not re.match(SET_RE, name) or not name.endswith(str(a.version)) or bool(c) != holds_connections(name):
+                raise ValueError("invalid set for this address family")
+            t, al = i["timeout"], i.get("alert") or {}
+            e = {"ip": str(a), "set": name, "reason": i["reason"], "source": source, "since": now,
+                 "expires": now + t if t else None, "timeout": t, "app": i.get("app"), "user": user,
+                 "sid": al.get("sid"), "signature": al.get("signature"), "applied": True, "error": None}
+            if c:
+                e.update(client=str(ipaddress.ip_address(c["client"])), proto=c["proto"], port=int(c["port"]))
+            entries.setdefault(self._key(e), e)
         with self.lock:
-            r = self._nft_add(ns, set_name, ip, timeout)
-            now = time.time()
-            entry = {"ip": ip, "set": set_name, "reason": reason, "source": source, "since": now,
-                     "expires": now + timeout if timeout else None, "timeout": timeout, "app": app, "user": user,
-                     "sid": (alert or {}).get("sid"), "signature": (alert or {}).get("signature"),
-                     "applied": r.ok, "error": None if r.ok else r.stderr.strip()[:200]}
             st = self._load(target)
-            st["active"][self._key(ip, set_name)] = entry
-            st["history"].append({**entry, "event": "block", "time": now})
+            if new_only:
+                old = {k: e for k, e in st["active"].items() if not e.get("expires") or e["expires"] > now}
+                entries = {k: e for k, e in entries.items() if k not in old}
+            if not entries:
+                return []
+            st["active"].update(entries)
+            evicted = self._make_room(st) if source == "auto" else []
+            put = [(k, e) for k, e in entries.items() if k in st["active"]]
+            errors = self._nft(_ns(target), [("delete", e, 0) for e in evicted if self._key(e) not in entries] +
+                               [("add", e, e["timeout"]) for _, e in put])
+            for (_, e), err in zip(put, errors[len(errors) - len(put):]):
+                e.update(applied=err is None, error=err)
+            st["history"] += [{**e, "event": "block", "time": now} for e in entries.values()]
+            st["history"] += [{**e, "event": "expired", "time": now} for e in evicted]
             self._save(target, st)
-        _db_event(self.dir.parent, target, {"kind": "block", "ts": now, "src": ip, "action": set_name,
-                                            "signature": entry["signature"] or reason, "sid": entry["sid"],
-                                            "app": app, "data": {"reason": reason, "source": source,
-                                                                 "timeout": timeout, "applied": r.ok}})
-        return {"ok": r.ok, "entry": entry, "command": " ".join(r.argv), "error": entry["error"]}
+        _db_events(self.dir.parent, target, [
+            {"kind": "block", "ts": now, "src": e["ip"], "dst": e.get("client"), "action": e["set"], "signature": e["signature"] or e["reason"],
+             "sid": e["sid"], "app": e["app"], "data": {"reason": e["reason"], "source": source, "timeout": e["timeout"], "applied": e["applied"]}}
+            for e in entries.values()])
+        return list(entries.values())
+
+    @staticmethod
+    def _make_room(st: dict) -> list[dict]:
+        """Drop the oldest automatic entries above the limits; returns them."""
+        auto = sorted(((k, e) for k, e in st["active"].items() if e["source"] == "auto"), key=lambda x: x[1]["since"])
+        out: list[dict] = []
+
+        def cap(group: list, limit: int) -> None:
+            for k, _ in group[:max(0, len(group) - limit)]:
+                out.append(st["active"].pop(k))
+        cap([x for x in auto if not x[1].get("client")], MAX_AUTO_BLOCKS)
+        per: dict[str, list] = {}
+        for x in auto:
+            if x[1].get("client"):
+                per.setdefault(x[1]["client"], []).append(x)
+        for group in per.values():
+            cap(group, MAX_CUTS_PER_CLIENT)
+        cap([x for x in auto if x[1].get("client") and x[0] in st["active"]], MAX_AUTO_CUTS)
+        return out
 
     def remove(self, target: str, ip: str, set_name: str | None = None, user: str = "admin", source: str | None = None) -> dict:
-        """``source``: take only blocks of this origin back (an AI undo leaves the block of a person alone)."""
+        """``source``: take only blocks of this origin back (an AI undo leaves the block of a person alone).
+        Connections that were cut to this address are released with it."""
         ip = str(ipaddress.ip_address(ip))
-        ns = _ns(target)
-        removed, errors = [], []
-
-        def drop(name: str) -> bool | None:
-            """True: deleted, None: was not in the kernel (expired, no table), False: still there."""
-            r = runner.run(["nft", "delete", "element", "inet", "fac", name, "{ " + ip + " }"], ns=ns)
-            if r.ok or "No such file" in r.stderr:
-                return r.ok or None
-            errors.append(r.stderr.strip()[:200] or "nft failed")
-            return False
-
         with self.lock:
             st = self._load(target)
             mine = [(k, e) for k, e in st["active"].items() if e["ip"] == ip and set_name in (None, e["set"]) and source in (None, e["source"])]
-            for k, e in mine:
-                if drop(e["set"]) is False:
-                    continue  # still blocked: keep the record
-                del st["active"][k]
-                removed.append(e)
-                st["history"].append({**e, "event": "unblock", "time": time.time(), "user": user})
-            if not mine and set_name and drop(set_name):  # not ours but present in the kernel: still remove
-                removed.append({"ip": ip, "set": set_name})
-            self._save(target, st)
-        for e in removed:
-            _db_event(self.dir.parent, target, {"kind": "unblock", "ts": time.time(), "src": ip, "action": e["set"],
-                                                "signature": "unblock", "data": {"user": user}})
+            foreign = not mine and bool(set_name) and not holds_connections(set_name)
+            if foreign:  # not ours but present in the kernel: still remove
+                e = {"ip": ip, "set": set_name}
+                r = runner.run(["nft", *_command("delete", e)], ns=_ns(target))
+                errors = [None if r.ok or "No such file" in r.stderr else r.stderr.strip()[:200] or "nft failed"]
+                removed = [e] if r.ok else []
+            else:
+                errors = self._nft(_ns(target), [("delete", e, 0) for _, e in mine])
+                removed = []
+                for (k, e), err in zip(mine, errors):
+                    if err is None:  # otherwise still blocked: keep the record
+                        del st["active"][k]
+                        removed.append(e)
+                        st["history"].append({**e, "event": "unblock", "time": time.time(), "user": user})
+                self._save(target, st)
+        errors = [x for x in errors if x]
+        _db_events(self.dir.parent, target, [{"kind": "unblock", "ts": time.time(), "src": ip, "dst": e.get("client"), "action": e["set"],
+                                              "signature": "unblock", "data": {"user": user}} for e in removed])
         return {"ok": not errors and bool(removed or source), "removed": removed, "error": errors[0] if errors else None}
 
     def prune(self, target: str) -> None:
@@ -408,7 +540,7 @@ class BlockManager:
         kernel = kernel_set_elements(_ns(target))
         active = []
         for e in st["active"].values():
-            active.append({**e, "in_kernel": e["ip"] in kernel.get(e["set"], set()),
+            active.append({**e, "in_kernel": element(e) in kernel.get(e["set"], set()),
                            "remaining": max(0, int(e["expires"] - time.time())) if e.get("expires") else None})
         known = {(e["set"], e["ip"]) for e in active}
         foreign = [{"set": s, "ip": ip} for s, ips in kernel.items() for ip in ips
@@ -424,34 +556,57 @@ class BlockManager:
         return any(e["ip"] == ip and (set_name is None or e["set"] == set_name)
                    and (not e.get("expires") or e["expires"] > now) for e in st["active"].values())
 
-    def resync(self, target: str) -> dict:
-        """Re-add every still-valid block (after the FAC table was replaced)."""
+    def resync(self, target: str, never_block: list[str] | None = None) -> dict:
+        """Make the sets in the kernel match the list. The FAC table was replaced (its sets are empty) or an
+        older one came back (with blocks that were released since). Automatic blocks of addresses that are
+        on ``never_block`` now are released; sets the current rules do not have are left out."""
         self.prune(target)
         ns = _ns(target)
+        now = time.time()
         with self.lock:
             st = self._load(target)
-        ok = fail = 0
-        now = time.time()
-        for e in st["active"].values():
-            rem = int(e["expires"] - now) if e.get("expires") else 0
-            if e.get("expires") and rem <= 0:
-                continue
-            r = self._nft_add(ns, e["set"], e["ip"], rem)
-            ok, fail = (ok + 1, fail) if r.ok else (ok, fail + 1)
-        return {"restored": ok, "failed": fail}
+            never = never_block or []
+            for k, e in list(st["active"].items()):
+                if e["source"] == "auto" and (_in(e["ip"], never) or _in(e.get("client") or "", never)):
+                    st["history"].append({**st["active"].pop(k), "event": "unblock", "time": now, "user": "never_block"})
+            released = {(e["set"], element(e)) for e in st["history"] if e["event"] != "block"}
+            kernel = _kernel_sets(ns)
+            if kernel is None:  # no FAC table: the next apply calls this again
+                self._save(target, st)
+                return {"restored": 0, "failed": len(st["active"])}
+            changes: list[tuple[str, dict, int]] = []
+            want = {(e["set"], element(e)) for e in st["active"].values()}
+            for name, els in kernel.items():
+                if re.match(SET_RE, name):
+                    for el in els:
+                        # a server address may also have been learned by the DNS service: only released ones go
+                        if (name, el) not in want and (not name.startswith("app_") or holds_connections(name) or (name, el) in released):
+                            changes.append(("delete", {"set": name, "ip": el}, 0))
+            drop = len(changes)
+            for e in st["active"].values():
+                if not kernel or e["set"] in kernel and element(e) not in kernel[e["set"]]:
+                    changes.append(("add", e, int(e["expires"] - now) if e.get("expires") else 0))
+            errors = self._nft(ns, changes)
+            self._save(target, st)
+        failed = sum(1 for x in errors if x)
+        return {"restored": len(changes) - drop - sum(1 for x in errors[drop:] if x), "failed": failed}
 
 
 def kernel_set_elements(ns) -> dict[str, set[str]]:
-    """Elements of fac_block*/app_* sets currently in the kernel."""
+    """Elements of fac_block*/fac_cut*/app_* sets currently in the kernel (concatenations as "a . b")."""
+    return _kernel_sets(ns) or {}
+
+
+def _kernel_sets(ns) -> dict[str, set[str]] | None:
     # nft 1.0.2 (Ubuntu 22.04) omits elements in "list sets"; "list table" includes them
     r = runner.run(["nft", "-j", "list", "table", "inet", "fac"], ns=ns, record=False)
     out: dict[str, set[str]] = {}
     if not r.ok:
-        return out
+        return None
     try:
         data = json.loads(r.stdout)
     except ValueError:
-        return out
+        return None
     for item in data.get("nftables", []):
         s = item.get("set")
         if not s or s.get("table") != "fac":
@@ -459,8 +614,10 @@ def kernel_set_elements(ns) -> dict[str, set[str]]:
         els = set()
         for el in s.get("elem", []) or []:
             v = el
-            if isinstance(el, dict):
+            if isinstance(el, dict) and "concat" not in el:
                 v = el.get("elem", {}).get("val") if "elem" in el else el.get("prefix", {}).get("addr")
+            if isinstance(v, dict) and "concat" in v:
+                v = " . ".join(str(x) for x in v["concat"])
             if isinstance(v, str):
                 els.add(v)
         out[s.get("name")] = els
@@ -475,12 +632,14 @@ def _ns(target: str) -> str | None:
     raise ValueError("target must be host or lab")
 
 
-def _db_event(data_dir, target: str, ev: dict) -> int | None:
+def _db_events(data_dir, target: str, evs: list[dict]) -> None:
+    if not evs:
+        return
     try:
         from .analytics import get_db
-        return get_db(data_dir).add_event(target, ev)
+        get_db(data_dir).add_events(target, evs)
     except Exception:  # analytics must never break blocking
-        return None
+        pass
 
 
 # ------------------------------------------------------------------ EVE monitor
@@ -529,13 +688,13 @@ class EveMonitor:
                 out += [a.split("/")[0] for a in l.get("addresses", [])]
         except Exception:
             pass
-        try:
-            r = runner.run(["ip", "-j", "route", "show"], ns=ns, record=False, timeout=5)
-            for rt in json.loads(r.stdout or "[]"):
-                if rt.get("gateway"):
-                    out.append(rt["gateway"])
-        except (ValueError, TypeError):
-            pass
+        for fam in ("-4", "-6"):
+            try:
+                r = runner.run(["ip", fam, "-j", "route", "show"], ns=ns, record=False, timeout=5)
+                for rt in json.loads(r.stdout or "[]"):
+                    out += [h["gateway"] for h in [rt, *rt.get("nexthops", [])] if h.get("gateway")]
+            except (ValueError, TypeError):
+                pass
         if cfg is not None:
             out += [r.gateway for r in cfg.routes if r.gateway]
             if self.target == "host":
@@ -544,6 +703,11 @@ class EveMonitor:
         out = sorted(set(out))
         self._protected_cache = (time.time(), out)
         return out
+
+    def resync_blocks(self, cfg) -> dict:
+        """After the FAC table was replaced or restored (see :meth:`BlockManager.resync`)."""
+        self._protected_cache = (0, [])
+        return self.blocks.resync(self.target, [*cfg.ips.active_response.never_block, *self._protected(cfg)])
 
     def _save_offset(self) -> None:
         try:
@@ -556,6 +720,8 @@ class EveMonitor:
         """Read new EVE lines; returns {"lines", "alerts", "blocks"}."""
         with self.lock:
             res = {"lines": 0, "alerts": 0, "blocks": []}
+            if self.cfg_provider is None:  # an alert is read once: not before the configuration that decides about it is known
+                return res
             path, stt = self._source()
             if stt is None:
                 return res
@@ -576,7 +742,8 @@ class EveMonitor:
                     self._save_offset()
                 return res
             self.offset += end + 1
-            cfg = self.cfg_provider() if self.cfg_provider else None
+            cfg = self.cfg_provider()
+            alerts = []
             for raw in chunk[:end].splitlines():
                 try:
                     e = json.loads(raw)
@@ -587,7 +754,10 @@ class EveMonitor:
                     continue
                 res["lines"] += 1
                 self.counts[ev["type"]] += 1
-                self._handle(ev, cfg, res)
+                if self._keep(ev):
+                    alerts.append(ev)
+            res["alerts"] = len(alerts)
+            res["blocks"] = self._respond(alerts, cfg)
             self._rotate()
             self._save_offset()
             self.last_poll = time.time()
@@ -606,44 +776,47 @@ class EveMonitor:
         return self.path, None
 
     def _rotate(self) -> None:
-        """Suricata opens a new eve.json at its next event; until then it still writes to the renamed file."""
-        if self.offset < self.ROTATE_BYTES:
-            return
+        """Suricata opens a new eve.json at its next event; until then it still writes to the renamed file.
+        The size on the disk counts, not what has been read: at most two parts exist, also when events come
+        faster than they are read (the older, unread part is then given up)."""
         from . import suricata
         try:
-            if os.stat(self.path).st_ino != self.inode:
-                return  # already renamed and reopened; the end of the old part is still being read
+            cur = os.stat(self.path)
+            if cur.st_size < self.ROTATE_BYTES:
+                return
+            if cur.st_ino != self.inode:  # the old part is still being read
+                if cur.st_size < 2 * self.ROTATE_BYTES:
+                    return
+                self.inode, self.offset = cur.st_ino, 0
             os.replace(self.path, self.old_path)
-        except OSError:
-            pass  # renamed before, but Suricata has not opened the new file yet: ask again
+        except OSError:  # renamed before, but Suricata has not opened the new file yet: ask again
+            if self.offset < self.ROTATE_BYTES:
+                return
         suricata.sc(self.data_dir, self.target, "reopen-log-files")
 
-    def _handle(self, ev: dict, cfg, res: dict) -> None:
+    def _keep(self, ev: dict) -> bool:
+        """Remember the event for the live views; True = an alert."""
         t = ev["type"]
         if t == "stats":
             self.last_stats = ev
-            return
-        if t in self.recent:
+        elif t in self.recent:
             self.recent[t].append(ev)
-        if t != "alert":
-            return
-        res["alerts"] += 1
-        kind = "app" if ev.get("app_id") else "alert"
-        _db_event(self.data_dir, self.target, {
-            "kind": kind, "ts": ev["ts"], "severity": ev.get("severity"), "src": ev.get("src"), "dst": ev.get("dst"),
-            "sport": ev.get("sport"), "dport": ev.get("dport"), "proto": ev.get("proto"), "sid": ev.get("sid"),
-            "signature": ev.get("signature"), "category": ev.get("category"), "action": ev.get("action"),
-            "app": ev.get("app_id"),
-            "data": {k: ev.get(k) for k in ("app_proto", "host", "url", "user_agent", "sni", "rrname", "flow_id",
-                                            "source_ip", "target_ip", "iface", "fac_action") if ev.get(k)}})
-        if cfg is None:
-            return
-        d = decide_block(ev, cfg, self._protected(cfg))
-        if not d or self.blocks.is_blocked(self.target, d["ip"], d["set"]):
-            return
-        r = self.blocks.add(self.target, d["ip"], reason=d["reason"], source="auto", timeout=d["timeout"],
-                            set_name=d["set"], alert=ev, app=d["app"])
-        res["blocks"].append(r["entry"])
+        return t == "alert"
+
+    def _respond(self, alerts: list[dict], cfg) -> list[dict]:
+        """Store the alerts of one poll and block what the configuration says; returns the new blocks."""
+        _db_events(self.data_dir, self.target, [{
+            "kind": "app" if ev.get("app_id") else "alert", "ts": ev["ts"], "severity": ev.get("severity"), "src": ev.get("src"),
+            "dst": ev.get("dst"), "sport": ev.get("sport"), "dport": ev.get("dport"), "proto": ev.get("proto"), "sid": ev.get("sid"),
+            "signature": ev.get("signature"), "category": ev.get("category"), "action": ev.get("action"), "app": ev.get("app_id"),
+            "data": {k: v[:DATA_CHARS] if isinstance(v, str) else v for k in (
+                "app_proto", "host", "url", "user_agent", "sni", "rrname", "flow_id", "source_ip", "target_ip", "iface", "fac_action")
+                if (v := ev.get(k))}} for ev in alerts])
+        if cfg is None or not alerts:
+            return []
+        evidence, protected = Evidence(self.data_dir, self.target), self._protected(cfg)
+        found = [{**d, "alert": ev} for ev in alerts if (d := decide_block(ev, cfg, protected, evidence))]
+        return self.blocks.add_many(self.target, found, new_only=True) if found else []
 
     # -------------------------------------------------- queries
     def recent_events(self, types=("dns", "http", "tls"), limit: int = 200, q: str = "") -> list[dict]:

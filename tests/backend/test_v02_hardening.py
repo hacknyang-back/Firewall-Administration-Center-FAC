@@ -170,9 +170,8 @@ def test_spawned_process_reaped_no_zombie(tmp_path):
 # ------------------------------------------------------------------ block list consistency
 
 def test_concurrent_block_updates_are_not_lost(tmp_path, monkeypatch):
-    monkeypatch.setattr(ids.BlockManager, "_nft_add",
-                        staticmethod(lambda ns, s, ip, t: runner.CmdResult(["nft"], 0, "", "", 0, time.time())))
-    monkeypatch.setattr(ids, "_db_event", lambda *a, **k: None)
+    monkeypatch.setattr(ids.BlockManager, "_nft", staticmethod(lambda ns, changes: [None] * len(changes)))
+    monkeypatch.setattr(ids, "_db_events", lambda *a, **k: None)
 
     def worker(n):
         bm = ids.BlockManager(tmp_path)  # a new instance per caller, like the API/poller
@@ -187,8 +186,8 @@ def test_concurrent_block_updates_are_not_lost(tmp_path, monkeypatch):
 
 
 def test_active_response_never_blocks_protected_infrastructure():
-    c = cfg_with(lambda d: d["ips"].update(enabled=True))
-    alert = {"type": "alert", "sid": 9000021, "fac_action": "block", "src": "1.1.1.1", "dst": "203.0.113.1",
+    c = cfg_with(lambda d: d["ips"].update(enabled=True, active_response={"sids": [9000021]}))
+    alert = {"type": "alert", "sid": 9000021, "src": "1.1.1.1", "dst": "203.0.113.1",
              "severity": 2, "target_ip": "203.0.113.1"}
     assert ids.decide_block(alert, c, [])["ip"] == "1.1.1.1"
     assert ids.decide_block(alert, c, ["1.1.1.1"]) is None

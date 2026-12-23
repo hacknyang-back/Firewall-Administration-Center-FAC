@@ -67,8 +67,8 @@ def live(request: Request, target: Target = "lab", c: Ctx = Depends(ctx), u: str
     since = time.time() - 300
     feed = db.events(target, kinds=["alert", "block", "app", "unblock"], limit=10)
     return {**cur, "age": time.time() - cur["time"],
-            "alerts_5m": len(db.events(target, kinds=["alert"], since_ts=since, limit=5000)),
-            "blocks_5m": len(db.events(target, kinds=["block"], since_ts=since, limit=5000)),
+            "alerts_5m": db.event_count(target, since, ["alert"]),
+            "blocks_5m": db.event_count(target, since, ["block"]),
             "blocks_active": len(ids.BlockManager(c.data_dir).list(target, history=0)["active"]),
             "recent_events": feed}
 
@@ -113,7 +113,7 @@ def events(target: Target = "lab", since_id: int = 0, limit: int = 50, kinds: st
            c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     """Threat event feed (alerts + blocks + app hits), newest first. Poll with
     ``since_id=<last_id>`` to get only new events."""
-    ids.get_monitor(c.data_dir, target).poll()
+    ids.get_monitor(c.data_dir, target, lambda: live_config(c.store, target)).poll()
     kl = [k for k in kinds.split(",") if k in ("alert", "block", "app", "unblock")]
     ev = an.get_db(c.data_dir).events(target, since_id=since_id, kinds=kl or None, limit=limit)
     return {"events": ev, "last_id": max([e["id"] for e in ev], default=since_id)}
