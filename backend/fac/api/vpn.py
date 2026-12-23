@@ -17,7 +17,7 @@ from ..compiler import services as svc
 from ..deps import Target, ctx, current_user
 from ..engine import lab, network, vpn
 from ..engine.apply import target_ns
-from ..models import FacConfig
+from ..models import FacConfig, _ip
 
 router = APIRouter(prefix="/api/vpn", tags=["vpn"])
 LAB_PEER = "lab-road"
@@ -109,7 +109,12 @@ def pubkey(target: Target = "lab", u: str = Depends(current_user), c=Depends(ctx
 
 @router.post("/keys/rotate")
 def rotate(body: TargetBody, u: str = Depends(current_user), c=Depends(ctx)):
-    pub = vpn.rotate_server_key(c.store.candidate(), c.data_dir, body.target)
+    cfg = c.store.candidate()
+    pub = vpn.rotate_server_key(cfg, c.data_dir, body.target)
+    if cfg.wireguard.private_key:  # a key kept in the configuration (v0.1) would go on being used
+        d = cfg.model_dump()
+        d["wireguard"]["private_key"] = None
+        c.store.save_candidate(FacConfig.model_validate(d))
     c.store.audit(u, "vpn.key.rotate", body.target)
     return {"ok": True, "public_key": pub,
             "note": "apply to activate; every client config must be updated with the new public key"}
@@ -225,7 +230,7 @@ def road_connect(u: str = Depends(current_user), c=Depends(ctx)):
         raise HTTPException(409, "run /api/vpn/lab/road/setup and apply to the lab first")
     if not cfg.wireguard.enabled:
         raise HTTPException(409, "WireGuard is not enabled in the lab running configuration")
-    spub = vpn.server_public_key(cfg, c.data_dir, "lab")
+    spub = vpn.live_public_key(cfg.wireguard.interface, target_ns("lab"))
     if not spub:
         raise HTTPException(409, "the lab WireGuard server has no key yet; apply to the lab first")
     conf = svc.wireguard_client_conf(cfg, LAB_PEER, spub, kp.read_text().strip(), _endpoint(cfg, "lab"),
@@ -248,5 +253,5 @@ def road_status(u: str = Depends(current_user), c=Depends(ctx)):
 
 @router.post("/lab/road/probe")
 def road_probe(body: RoadProbe, u: str = Depends(current_user)):
-    dst = str(ipaddress.ip_address(body.dst))
+    dst = _ip(body.dst)
     return lab.probe(lab.ROAD, body.proto, dst, body.port if body.proto != "icmp" else None, 2.0)

@@ -104,7 +104,8 @@ def _adapter_runs(user: AgentUser) -> None:
         raise AgentError("mcp", "the fac-mcp adapter is not installed (sudo ./install.sh --with-agent)")
     if r.returncode:
         raise AgentError("mcp", f"account {user.name} cannot run the fac-mcp adapter ({''.join(r.stderr.strip().splitlines()[-1:])[:200]}); "
-                                f"the FAC program must be readable (sudo chmod -R a+rX {PRODUCT_DIR})")
+                                f"it must be able to read the program (sudo chmod a+rx {PRODUCT_DIR}; "
+                                f"sudo chmod -R a+rX {PRODUCT_DIR}/backend {PRODUCT_DIR}/.venv)")
 
 
 def spawn_argv(argv: list[str]) -> list[str]:

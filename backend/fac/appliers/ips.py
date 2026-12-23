@@ -96,20 +96,16 @@ class IpsApplier(Applier):
                 suricata.stop(ctx.data_dir, target)
                 cmds.append(f"stop suricata ({target})")
             return {"ok": True, "error": None, "commands": cmds}
-        old = suricata.snapshot_files(ctx.data_dir, target)
         mode = suricata.effective_mode(cfg)
         info = suricata.write_config(cfg, ctx.data_dir, target, mode)
-        new = suricata.snapshot_files(ctx.data_dir, target)
         p = suricata.paths(ctx.data_dir, target)
-        yaml_changed = old["files"].get(str(p["yaml"])) != new["files"].get(str(p["yaml"]))
-        rules_changed = {k: v for k, v in old["files"].items() if k != str(p["yaml"])} != \
-                        {k: v for k, v in new["files"].items() if k != str(p["yaml"])}
-        if not was_running or yaml_changed or old.get("state", {}).get("mode") != mode:
+        change = suricata.outdated(ctx.data_dir, target)
+        if not was_running or change == "yaml" or suricata.status(ctx.data_dir, target)["mode"] != mode:
             r = suricata.start(cfg, ctx.data_dir, target, mode)
             cmds.append(r.get("command") or "suricata start")
             if not r["ok"]:
                 return {"ok": False, "error": f"{r.get('error')}: {(r.get('log') or '')[-300:]}", "commands": cmds}
-        elif rules_changed:
+        elif change == "rules":
             r = suricata.reload_rules(ctx.data_dir, target)
             cmds.append(f"suricatasc -c reload-rules {p['socket']}")
             if not r.get("ok"):

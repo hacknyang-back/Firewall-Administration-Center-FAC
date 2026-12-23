@@ -140,6 +140,27 @@ def test_wireguard_rollback_removes_interface(env):
     edit(store, lambda c: c["wireguard"].update(enabled=False))
 
 
+def test_a_new_server_key_starts_with_the_apply_and_leaves_with_the_rollback(env):
+    store, am, d, client = env
+    edit(store, lambda c: c["wireguard"].update(enabled=True))
+    apply(am)
+    live = lambda: vpn.live_public_key("wg0", "fac-fw")
+    old = live()
+    new = client.post("/api/vpn/keys/rotate", json={"target": "lab"}, headers=H).json()["public_key"]
+    st = client.get("/api/vpn/status?target=lab").json()
+    assert live() == old == st["public_key"] and st["next_public_key"] == new != old
+    r = am.apply(target="lab", confirm_timeout=30)
+    assert r["ok"] and live() == new
+    assert am.rollback()["ok"] and live() == old
+    assert vpn.server_key(store.candidate(), d, "lab", staged=False)[1] == old
+    apply(am)
+    assert live() == new
+    edit(store, lambda c: c["wireguard"].update(enabled=False, interface="wg7"))  # renamed and switched off in one step
+    apply(am)
+    assert vpn._link("wg0", "fac-fw") is None and vpn._made(d, "lab") == []
+    edit(store, lambda c: c["wireguard"].update(interface="wg0"))
+
+
 def test_qos_shapes_real_traffic(env):
     store, am, d, client = env
     base = lab.bulk_probe("fac-lan", "203.0.113.60", 80, 1.5)["result"]["mbps"]

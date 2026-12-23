@@ -186,7 +186,7 @@ def test_security_api_offline(client):
     assert c.post("/api/security/rules/123", json={"enabled": False}, headers=H).status_code == 404
     assert c.post("/api/security/blocks", json={"target": "lab", "ip": "nope"}, headers=H).status_code == 422
     assert c.delete("/api/security/blocks/1.2.3.4", params={"target": "lab", "set": "evil;set"}).status_code == 422
-    assert c.get("/api/security/alerts", params={"target": "lab"}).json() == {"alerts": [], "last_id": 0}
+    assert c.get("/api/security/alerts", params={"target": "lab"}).json() == {"alerts": [], "last_id": 0, "missed": 0}
     assert c.get("/api/security/eve/events", params={"target": "lab"}).json() == {"events": []}
     assert c.post("/api/security/ids/reload", json={"target": "lab"}, headers=H).status_code == 409
     summ = c.get("/api/security/alerts/summary", params={"target": "lab", "period": "1h"}).json()

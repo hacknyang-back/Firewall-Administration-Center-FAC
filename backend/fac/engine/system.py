@@ -175,7 +175,7 @@ def kill_session(proto: str, src: str, dst: str, sport: str | None, dport: str |
     if dport and proto in ("tcp", "udp"):
         argv += ["--dport", str(dport)]
     r = runner.run(argv, ns=ns)
-    return {"ok": r.ok, "command": " ".join(r.argv), "output": (r.stdout + r.stderr).strip()}
+    return {"ok": r.ok, "command": r.cmdline, "output": (r.stdout + r.stderr).strip()}
 
 
 # ---------------------------------------------------------------- nft counters

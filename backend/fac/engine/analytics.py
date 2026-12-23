@@ -145,9 +145,10 @@ class AnalyticsDB:
                 (target, metric, since, until)).fetchone()
         return {"avg": r["avg"] or 0, "max": r["max"] or 0, "sum": r["sum"] or 0, "samples": r["n"]}
 
-    def events(self, target: str | None = None, since_id: int = 0, kinds: list[str] | None = None, limit: int = 100,
+    @staticmethod
+    def _where(target: str | None = None, since_id: int = 0, kinds: list[str] | None = None,
                since_ts: float | None = None, until_ts: float | None = None, severity: int | None = None,
-               q: str = "", src: str | None = None, sid: int | None = None, order: str = "desc") -> list[dict]:
+               q: str = "", src: str | None = None, sid: int | None = None) -> tuple[str, list]:
         where, params = ["id > ?"], [since_id]
         if target:
             where.append("target = ?")
@@ -173,8 +174,12 @@ class AnalyticsDB:
         if q:
             where.append("(signature LIKE ? OR category LIKE ? OR app LIKE ? OR src LIKE ? OR dst LIKE ?)")
             params += [f"%{q}%"] * 5
-        sql = (f"SELECT * FROM events WHERE {' AND '.join(where)} ORDER BY id {'DESC' if order == 'desc' else 'ASC'} "
-               "LIMIT ?")
+        return " AND ".join(where), params
+
+    def events(self, target: str | None = None, limit: int = 100, order: str = "desc", **match) -> list[dict]:
+        """``match``: since_id, kinds, since_ts, until_ts, severity (this or more severe), q, src, sid."""
+        where, params = self._where(target, **match)
+        sql = f"SELECT * FROM events WHERE {where} ORDER BY id {'DESC' if order == 'desc' else 'ASC'} LIMIT ?"
         params.append(max(1, min(int(limit), 5000)))
         with self.lock:
             rows = self.conn.execute(sql, params).fetchall()
@@ -188,10 +193,19 @@ class AnalyticsDB:
             out.append(d)
         return out
 
-    def event_count(self, target: str, since: float, kinds: list[str]) -> int:
+    def event_count(self, target: str, since: float | None, kinds: list[str], **match) -> int:
+        where, params = self._where(target, kinds=kinds, since_ts=since, **match)
         with self.lock:
-            return self.conn.execute(f"SELECT COUNT(*) FROM events WHERE target=? AND ts>=? AND kind IN ({','.join('?' * len(kinds))})",
-                                     (target, since, *kinds)).fetchone()[0]
+            return self.conn.execute(f"SELECT COUNT(*) FROM events WHERE {where}", params).fetchone()[0]
+
+    def event_buckets(self, target: str, since: float, until: float, step: float, kinds: list[str]) -> list[dict]:
+        """Every event of the period, counted per time slot, kind and severity (a list of events has a limit)."""
+        with self.lock:
+            rows = self.conn.execute(
+                f"SELECT CAST((ts - ?) / ? AS INTEGER) AS i, kind, severity, COUNT(*) AS n FROM events WHERE target=? AND "
+                f"ts>=? AND ts<? AND kind IN ({','.join('?' * len(kinds))}) GROUP BY i, kind, severity ORDER BY i",
+                (since, step, target, since, until, *kinds)).fetchall()
+        return [{"i": r["i"], "kind": r["kind"], "severity": r["severity"], "n": r["n"]} for r in rows]
 
     def event_counts(self, target: str, since: float, until: float, field: str, kinds: list[str],
                      n: int = 10) -> list[dict]:

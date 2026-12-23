@@ -102,13 +102,15 @@ export async function renderCli(el, ctx) {
 }
 
 /* ------------------------------------------------------------------ ruleset viewer */
-const norm = (line) => line.replace(/counter packets \d+ bytes \d+/g, 'counter').replace(/\s+/g, ' ').trim();
+const norm = (line) => line.replace(/counter packets \d+ bytes \d+/g, 'counter').replace(/\s+/g, ' ')
+  .replace(/tcp flags & \(([a-z |]+)\) != (\w+)/, (_, mask, v) => `tcp flags != ${v} / ${mask.replace(/ \| /g, ',')}`).trim();
 const isNoise = (l) => !l || l.startsWith('#') || /^table inet fac$|^delete table inet fac$/.test(l);
 // Lines of a ruleset in one canonical form, so `nft list` output and the compiled script
 // compare equal when only nft's printing differs:
 // - nft prints a set declaration over several lines, the compiler on one line
 // - set members are printed sorted
 // - nft shortens `meta l4proto tcp th dport` to `tcp dport` and `meta l4proto icmp icmp type` to `icmp type`
+// - nft prints `tcp flags & (fin | syn) != syn` as `tcp flags != syn / fin,syn`
 // - nft drops `meta nfproto ipv4` when `ip saddr/daddr` already implies it (ipv6 likewise)
 export function canonLines(text) {
   const folded = text.replace(/^(\s*set \S+ \{)\n((?:\s*(?:type|flags|timeout|size|policy|comment)\b[^\n]*\n)+)\s*\}/gm,

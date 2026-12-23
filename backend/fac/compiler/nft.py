@@ -15,7 +15,7 @@ from __future__ import annotations
 import ipaddress
 from dataclasses import dataclass, field
 
-from ..models import AddressObject, FacConfig, NatRule, Policy
+from ..models import AddressObject, FacConfig, NatRule, Policy, _net
 
 TABLE = "fac"
 IPS_MARK = "0x00000001"
@@ -65,8 +65,10 @@ class AddressResolver:
         for n in names:
             o = self.by_name.get(n)
             if o is None:
-                # Allow raw CIDR (used by NAT rules)
-                net = ipaddress.ip_network(n, strict=False)
+                try:  # a plain address or CIDR (NAT rules, QoS classes, application rules)
+                    net = ipaddress.ip_network(_net(n))
+                except ValueError:
+                    raise CompileError(f"unknown address {n[:60]!r}")
                 (v4 if net.version == 4 else v6).append(str(net))
                 continue
             if o.type == "group":
@@ -365,6 +367,9 @@ def compile_config(cfg: FacConfig) -> CompileResult:
     fwd_head = [
         'ct state established,related counter accept comment "fac:sys:est"',
         'ct state invalid counter drop comment "fac:sys:invalid"',
+        # conntrack also calls a packet from the middle of an unknown TCP connection "new". A connection starts
+        # with a SYN: one that was closed here (session killed, client quarantined, reboot) has to start again.
+        'ct state new tcp flags & (fin | syn | rst | ack) != syn counter drop comment "fac:sys:no-syn"',
     ]
     fwd_tail = []
     if st.default_forward_policy == "drop":

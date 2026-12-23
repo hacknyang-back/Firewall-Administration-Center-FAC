@@ -1,6 +1,8 @@
 """QoS / traffic shaping: applied tree, live per-class statistics, kernel capabilities."""
 from __future__ import annotations
 
+import shlex
+
 from fastapi import APIRouter, Depends
 
 from ..compiler import services as svc
@@ -35,5 +37,5 @@ def plan(caps: str = "detected", u: str = Depends(current_user), c=Depends(ctx))
     cfg = c.store.candidate()
     p = svc.tc_plan(cfg, network.kernel_caps() if caps == "detected" else None)
     return {"caps": caps, "leaf": p["leaf"], "classifier": p["classifier"], "notes": p["notes"],
-            "cleanup": [" ".join(x) for x in p["cleanup"]], "commands": [" ".join(x) for x in p["commands"]],
+            "cleanup": [shlex.join(x) for x in p["cleanup"]], "commands": [shlex.join(x) for x in p["commands"]],
             "classes": [{"name": cl.name, "classid": svc.qos_classid(i)} for i, cl in enumerate(cfg.qos.classes)]}

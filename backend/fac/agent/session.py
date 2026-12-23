@@ -10,6 +10,7 @@ Records (``<data>/agent/<session>.json`` + ``.jsonl``) survive a restart; tokens
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import logging
@@ -30,9 +31,11 @@ from pydantic import ValidationError
 from ..deps import Ctx
 from ..engine import ids, lab, suricata
 from ..models import FacConfig
+from ..store import clean_text
 from . import tools
 from .providers import ADAPTER, MCP_OK, PROVIDERS, AgentError, Turn, agent_user, classify, spawn_args, spawn_argv
 
+log = logging.getLogger("fac")
 CONFIRM_SEC = 180     # automatic rollback of an approved change unless an administrator confirms
 TURN_SEC = 240
 REVIEW_WAIT = 15      # longer validation (suricata -T with ET Open: minutes) goes on after the answer; Codex stops waiting at 30 s
@@ -71,7 +74,7 @@ class Manager:
         try:
             self._recover()
         except Exception:  # the firewall must start whatever the last AI record looks like; its files stay as they are
-            logging.getLogger("fac").exception("the last AI session could not be read")
+            log.exception("the last AI session could not be read")
             self.s, self.events = None, []
 
     # ------------------------------------------------------------------ records
@@ -82,8 +85,11 @@ class Manager:
     def _save(self) -> None:
         p = self._file(self.s["id"], "json")
         tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.s, ensure_ascii=False))
-        tmp.replace(p)
+        try:
+            tmp.write_text(json.dumps(self.s, ensure_ascii=False))
+            tmp.replace(p)
+        except OSError as e:  # a full disk must not keep a stop or an undo from finishing (like Store.audit)
+            log.error("AI session record not written: %s", e)
 
     def _recover(self) -> None:
         """After a restart the last session is visible, ended, and can still be cleaned up or restored."""
@@ -117,13 +123,17 @@ class Manager:
         """Common experiment event format (Aegis and Scout records use the same keys)."""
         with self.lock:
             s = self.s
+            summary, data = clean_text(summary), clean_text(data or {})
             e = {"seq": len(self.events) + 1, "time": time.time(), "session": s["id"], "experiment": s["experiment_id"],
                  "round": s["rounds"][-1]["round"] if s["rounds"] else None, "actor": actor,
                  "provider": s["provider"] if actor == "agent" else None, "kind": kind, "activity": s["activity"],
-                 "ok": ok, "summary": summary[:2000], "data": data or {}}
+                 "ok": ok, "summary": summary[:2000], "data": data}
             self.events.append(e)
-            with open(self._file(s["id"], "jsonl"), "a") as f:
-                f.write(json.dumps(e, ensure_ascii=False) + "\n")
+            try:
+                with open(self._file(s["id"], "jsonl"), "a") as f:
+                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
+            except OSError as x:
+                log.error("AI session event not written: %s", x)
             return e
 
     def _audit(self, user: str, action: str, detail: str, ok: bool = True, **meta) -> None:
@@ -375,7 +385,7 @@ class Manager:
             raise AgentError("token", "this AI session is not active")
 
     def call(self, token: str, name: str, args: dict) -> dict:
-        t = tools.TOOLS.get(name)
+        t, args = tools.TOOLS.get(name), clean_text(args)
         with self.lock:
             self.authorize(token)  # under the lock: a stop cannot land between this check and the count below
             sid = self.s["id"]
@@ -495,10 +505,13 @@ class Manager:
             raise AgentError("no_proposal", "no such proposal")
         return p
 
-    def decide(self, user: str, pid: str, approve: bool) -> dict:
+    def decide(self, user: str, pid: str, approve: bool, seen: str | None = None) -> dict:
+        """``seen``: the ``key`` of the proposal on the administrator's screen."""
         with self.lock:
             self._need_active()
             p = self._proposal(pid)
+            if seen is not None and seen != self._key(p):  # ids start at p1 in every session
+                raise AgentError("changed", "this is not the proposal on your screen any more; look at the current one")
             if p["state"] != "pending":
                 raise AgentError("decided", f"proposal is {p['state']}")
             if self.s["owner"] != "ai":
@@ -570,7 +583,10 @@ class Manager:
                     return p["state"] == "rolled_back"
                 r = self.c.am.rollback(user, f"AI proposal {p['id']}: {why}")
             elif p["state"] == "active" or (p["state"] == "rollback_failed" and p["rollback"] == "unblock"):
-                r = ids.BlockManager(self.c.data_dir).remove(tools.LAB, p["change"]["ip"], user=user, source=tools.ACTOR)
+                try:
+                    r = ids.BlockManager(self.c.data_dir).remove(tools.LAB, p["change"]["ip"], user=user, source=tools.ACTOR)
+                except OSError as e:  # full disk: stays open, so that it can be tried again
+                    r = {"ok": False, "error": str(e)}
             elif p["state"] == "rollback_failed":  # try again
                 r = self.c.am.restore_confirmed(user, tools.LAB, f"AI proposal {p['id']}: {why}")
             else:
@@ -611,6 +627,11 @@ class Manager:
             self.event("human", "owner", owner, {"by": user})
             self._audit(user, "agent-owner", owner, request="owner")
 
+    def _key(self, p: dict) -> str:
+        """Names one proposal of one session together with what it would change."""
+        what = [self.s["id"], p["id"], p["tool"], p["args"], p["change"], p["before"], p["base"]]
+        return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()[:32]
+
     def _cancel_pending(self, why: str) -> int:
         n = 0
         for p in self.s["proposals"]:
@@ -649,7 +670,7 @@ class Manager:
     def stop_experiment(self, user: str) -> dict:
         self.stop_ai(user, "experiment_stopped")
         with self.lock:
-            if not self.s or self.s["experiment_status"] != "running":
+            if not self.s or self.s["experiment_status"] != "running" and not any(p["state"] in OPEN for p in self.s["proposals"]):
                 raise AgentError("no_experiment", "no experiment is running")
             self._set(experiment_status="stopped")
         self._sync()
@@ -813,7 +834,8 @@ class Manager:
                    "open_changes": [p["id"] for p in s["proposals"] if p["state"] in OPEN]}
             return {"mode": "ai" if self.active and s["owner"] == "ai" else "user", "now": time.time(),
                     "session": {k: v for k, v in s.items() if not k.startswith("_") and k != "thread"}
-                    | {"proposals": [p | {"deadline": getattr(self.pending_apply.get(p["id"]), "deadline", None)} for p in s["proposals"]]},
+                    | {"proposals": [p | {"key": self._key(p), "deadline": getattr(self.pending_apply.get(p["id"]), "deadline", None),
+                                       "apply_id": getattr(self.pending_apply.get(p["id"]), "id", None)} for p in s["proposals"]]},
                     "events": [e for e in self.events[max(0, since):]], "recovery": rec}
 
     def experiments(self) -> list[dict]:

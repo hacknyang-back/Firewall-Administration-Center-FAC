@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..api import security
 from ..deps import Ctx
 from ..engine import ids, lab, system
-from ..models import FacConfig, Policy
+from ..models import FacConfig, Policy, _ip
 
 LAB = "lab"
 NS = "fac-fw"
@@ -212,7 +212,7 @@ def change(a: _Proposal) -> dict:
 def _blockable(c: Ctx, address: str) -> str:
     """The address, if the rules of the automatic response (ids.decide_block) allow blocking it."""
     try:
-        ip = ipaddress.ip_address(address)
+        ip = ipaddress.ip_address(_ip(address))
     except ValueError:
         raise ToolError("ip must be one address")
     cfg = lab_config(c)
@@ -263,7 +263,11 @@ def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: in
     a = TOOLS[name].args.model_validate(args)
     if isinstance(a, BlockAddress):
         _blockable(c, a.ip)  # again: the never-block list may have changed since the proposal
-        r = ids.BlockManager(c.data_dir).add(LAB, a.ip, reason=message, source=ACTOR, timeout=a.minutes * 60, user=actor)
+        try:
+            r = ids.BlockManager(c.data_dir).add(LAB, a.ip, reason=message, source=ACTOR, timeout=a.minutes * 60, user=actor)
+        except OSError:  # full disk: no block that nobody can see or take back
+            ids.BlockManager(c.data_dir).remove(LAB, a.ip, f"fac_block{ipaddress.ip_address(a.ip).version}", user=actor)
+            raise
         if not r["ok"]:
             ids.BlockManager(c.data_dir).remove(LAB, a.ip, user=actor, source=ACTOR)
         return {"ok": r["ok"], "error": r["error"], "response": {"set": r["entry"]["set"], "expires_min": a.minutes}}

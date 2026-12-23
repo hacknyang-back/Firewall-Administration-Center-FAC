@@ -7,6 +7,7 @@ import re
 import stat
 import sys
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -274,6 +275,57 @@ def test_human_change_wins_over_a_proposal(app, monkeypatch):
     app.state.store.set_running(cfg, "lab")
     m.decide("admin", "p1", True)
     assert m.s["proposals"][0]["state"] == "stale"
+
+
+def test_a_decision_is_for_the_proposal_on_the_screen(app, client, monkeypatch):
+    """p1 exists in every session: an old page must not approve the p1 of the next one."""
+    monkeypatch.setattr(tools, "execute", lambda *a: pytest.fail("must not run"))
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    old = client.get("/api/agent/state").json()["session"]["proposals"][0]["key"]
+    m.stop_ai("admin")
+    m.stop_experiment("admin")
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    new = client.get("/api/agent/state").json()["session"]["proposals"][0]["key"]
+    assert old != new
+    assert client.post("/api/agent/proposals/p1", json={"approve": True}).status_code == 422
+    r = client.post("/api/agent/proposals/p1", json={"approve": True, "key": old})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "changed"
+    assert m.s["proposals"][0]["state"] == "pending"
+    assert client.post("/api/agent/proposals/p1", json={"approve": False, "key": new}).status_code == 200
+
+
+def test_broken_text_of_the_agent_does_not_break_the_page(app, client):
+    m = start(app)
+    m.call(m.token, "propose_block_address", {**BLOCK, "reason": "half a pair \ud83d in the text", "evidence": ["\udc00 x"]})
+    r = client.get("/api/agent/state")
+    assert r.status_code == 200 and "\ufffd" in r.json()["session"]["proposals"][0]["reason"]
+
+
+def test_full_disk_does_not_keep_a_stop_from_undoing(app, monkeypatch):
+    undone = []
+    monkeypatch.setattr(tools, "execute", lambda *a: {"ok": True, "error": None, "response": {}})
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    m.decide("admin", "p1", True)
+    until(lambda: m.view()["session"]["proposals"][0]["state"] == "active")
+    ok = [False]
+
+    def remove(self, target, ip, *a, **k):
+        if not ok[0]:
+            raise OSError(28, "No space left on device")
+        undone.append(ip)
+        return {"ok": True, "error": None}
+    monkeypatch.setattr(ids.BlockManager, "remove", remove)
+    real = Path.write_text
+    monkeypatch.setattr(Path, "write_text", lambda self, *a, **k: (_ for _ in ()).throw(OSError(28, "No space left on device"))
+                        if self.parent.name == "agent" else real(self, *a, **k))
+    m.stop_experiment("admin")
+    assert m.s["experiment_status"] == "stopped" and not undone  # still blocked, and FAC knows it
+    ok[0] = True
+    m.stop_experiment("admin")  # the button works a second time
+    assert undone == [BLOCK["ip"]]
 
 
 def test_tool_budget_ends_the_session(app, monkeypatch):

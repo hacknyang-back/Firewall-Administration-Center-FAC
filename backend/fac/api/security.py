@@ -7,7 +7,6 @@ See docs/dev-notes/security-engines.md for request/response examples.
 """
 from __future__ import annotations
 
-import ipaddress
 import threading
 import time
 from pathlib import Path
@@ -18,9 +17,9 @@ from pydantic import BaseModel, Field
 
 from ..deps import Ctx, ctx, current_user
 from ..engine.apply import live_config
-from ..engine import appctl, ids, runner, suricata, system
+from ..engine import appctl, dnsfilter, ids, runner, suricata, system
 from ..engine.analytics import auto_step, get_db, resolve_period
-from ..models import AppRule
+from ..models import AppRule, _ip
 
 router = APIRouter(prefix="/api/security", tags=["security"])
 Target = Literal["host", "lab"]
@@ -101,31 +100,46 @@ def status(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(curre
                                                                  "rules": len(cfg.app_control.rules)}}
 
 
-@router.post("/ids/start")
+def _engine_free(c: Ctx = Depends(ctx)):
+    """Starting, stopping and reloading the engine by hand never mixes with a running apply or rollback."""
+    if not c.am.lock.acquire(blocking=False):
+        raise HTTPException(409, "an apply or a rollback is running; try again when it is done")
+    try:
+        yield
+    finally:
+        c.am.lock.release()
+
+
+@router.post("/ids/start", dependencies=[Depends(_engine_free)])
 def ids_start(body: StartReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     cfg = _cfg(c, body.target).model_copy(deep=True)
     cfg.ips.enabled = True
     if body.mode:
         cfg.ips.mode = body.mode
     mode = suricata.effective_mode(cfg)
+    if mode == "ips" and not runner.run(["nft", "list", "chain", "inet", "fac", "ips"], ns=_ns(body.target), record=False).ok:
+        raise HTTPException(409, "the loaded ruleset sends no traffic to an inline engine: turn IPS on, choose the policies "
+                                 "to inspect and apply (or start it in IDS mode)")
     info = suricata.write_config(cfg, c.data_dir, body.target, mode)
     t = suricata.test_config(c.data_dir, body.target)
     if not t["ok"]:
         raise HTTPException(400, f"suricata -T failed: {t['error']}")
     r = suricata.start(cfg, c.data_dir, body.target, mode)
     c.store.audit(u, "ids-start", f"target={body.target} mode={mode} ok={r['ok']}", ok=r["ok"])
+    if not r["ok"]:
+        raise HTTPException(502, f"suricata did not start: {r.get('error')} {(r.get('log') or '')[-300:]}".strip())
     _monitor(c, body.target)
     return {**r, "config": info}
 
 
-@router.post("/ids/stop")
+@router.post("/ids/stop", dependencies=[Depends(_engine_free)])
 def ids_stop(body: TargetReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     r = suricata.stop(c.data_dir, body.target)
     c.store.audit(u, "ids-stop", f"target={body.target}")
     return r
 
 
-@router.post("/ids/reload")
+@router.post("/ids/reload", dependencies=[Depends(_engine_free)])
 def ids_reload(body: TargetReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     """Regenerate rule files from the target's running config and hot-reload them."""
     cfg = _cfg(c, body.target)
@@ -135,6 +149,8 @@ def ids_reload(body: TargetReq, c: Ctx = Depends(ctx), u: str = Depends(current_
     info = suricata.write_config(cfg, c.data_dir, body.target, st.get("mode") or suricata.effective_mode(cfg))
     r = suricata.reload_rules(c.data_dir, body.target)
     c.store.audit(u, "ids-reload", f"target={body.target} ok={r.get('ok')}", ok=bool(r.get("ok")))
+    if not r.get("ok"):
+        raise HTTPException(502, f"suricata still uses the previous rules: {r.get('error') or r.get('message')}")
     return {**r, "config": info}
 
 
@@ -243,8 +259,15 @@ def alerts(target: Target = "lab", since_id: int = 0, limit: int = 100, severity
     _monitor(c, target).poll()
     kinds = ["alert", "app"] if kind == "all" else [kind]
     db = get_db(c.data_dir)
-    ev = db.events(target, since_id=since_id, kinds=kinds, limit=limit, severity=severity, q=q, src=src, sid=sid)
-    return {"alerts": ev, "last_id": max([e["id"] for e in ev], default=since_id)}
+    limit = max(1, min(limit, 5000))
+    match = {"since_id": since_id, "kinds": kinds, "q": q, "src": src, "sid": sid}
+    ev = db.events(target, limit=limit, severity=severity, **match)
+    missed = 0
+    if len(ev) == limit:  # more than fits: the most severe ones are never the ones left out
+        have = {e["id"] for e in ev}
+        ev += [e for e in db.events(target, limit=limit, severity=1, **match) if e["id"] not in have]
+        missed = max(0, db.event_count(target, None, severity=severity, **match) - len(ev))
+    return {"alerts": ev, "last_id": max([e["id"] for e in ev], default=since_id), "missed": missed}
 
 
 @router.get("/alerts/summary")
@@ -297,7 +320,7 @@ def blocks(target: Target = "lab", history: int = 100, c: Ctx = Depends(ctx), u:
 @router.post("/blocks")
 def block_add(body: BlockReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     try:
-        ip = str(ipaddress.ip_address(body.ip))
+        ip = _ip(body.ip)
     except ValueError:
         raise HTTPException(422, "invalid IP address")
     r = ids.BlockManager(c.data_dir).add(body.target, ip, reason=body.reason, source="manual",
@@ -312,7 +335,7 @@ def block_add(body: BlockReq, c: Ctx = Depends(ctx), u: str = Depends(current_us
 def block_remove(ip: str, target: Target = "lab", set: Optional[str] = None, c: Ctx = Depends(ctx),
                  u: str = Depends(current_user)):
     try:
-        ip = str(ipaddress.ip_address(ip))
+        ip = _ip(ip)
     except ValueError:
         raise HTTPException(422, "invalid IP address")
     import re
@@ -378,6 +401,7 @@ def apps_stats(target: Target = "lab", source: Literal["auto", "suricata", "conn
 
 @router.post("/apps/ndpi")
 def apps_ndpi(body: NdpiReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
+    c.store.audit(u, "capture", f"nDPI target={body.target} {body.iface} {body.seconds}s")  # full packets, like /api/capture
     return appctl.ndpi_report(c.data_dir, _ns(body.target), body.iface, body.seconds)
 
 
@@ -392,7 +416,7 @@ def apps_dnsmasq(c: Ctx = Depends(ctx), u: str = Depends(current_user)):
 
 class _Poller:
     """One thread for the whole process: polls every registered (data_dir,
-    target) EVE file once per second so active response reacts quickly."""
+    target) EVE file once per second so active response reacts quickly, and keeps the DNS log bounded."""
 
     def __init__(self):
         self.ctxs: list = []
@@ -411,6 +435,10 @@ class _Poller:
         while not self.stop_ev.wait(1.0):
             for c in list(self.ctxs):
                 for t in ("host", "lab"):
+                    try:
+                        dnsfilter.rotate_log(t, c.data_dir)
+                    except OSError:
+                        pass
                     eve = suricata.paths(c.data_dir, t)["eve"]
                     if not eve.exists() and not eve.with_name("eve.json.1").exists():
                         continue

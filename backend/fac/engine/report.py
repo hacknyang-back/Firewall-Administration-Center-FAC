@@ -27,11 +27,8 @@ def summary(db: AnalyticsDB, target: str, since: float, until: float, n: int = 1
     tx = db.series(target, m_tx, since, until, step)
     sess = db.series(target, "sessions", since, until, step)
     talkers_bytes = db.stat(target, "talker.src", since, until)["sum"]
-    alerts = db.events(target, kinds=ALERT_KINDS, since_ts=since, until_ts=until, limit=5000)
-    blocks = db.events(target, kinds=["block"], since_ts=since, until_ts=until, limit=5000)
-    sev: dict = {}
-    for a in alerts:
-        sev[str(a.get("severity"))] = sev.get(str(a.get("severity")), 0) + 1
+    sev = {str(x["key"]): x["count"] for x in db.event_counts(target, since, until, "severity", ALERT_KINDS, 100)}
+    blocks = db.events(target, kinds=["block"], since_ts=since, until_ts=until, limit=20)
     rxs = db.stat(target, m_rx, since, until)
     txs = db.stat(target, m_tx, since, until)
     ss = db.stat(target, "sessions", since, until)
@@ -40,8 +37,8 @@ def summary(db: AnalyticsDB, target: str, since: float, until: float, n: int = 1
         "totals": {
             "bytes": talkers_bytes, "rx_bps_avg": rxs["avg"], "rx_bps_peak": rxs["max"], "tx_bps_avg": txs["avg"],
             "tx_bps_peak": txs["max"], "sessions_avg": ss["avg"], "sessions_peak": ss["max"], "samples": ss["samples"],
-            "alerts": len(alerts), "blocks": len(blocks),
-            "app_hits": len(db.events(target, kinds=["app"], since_ts=since, until_ts=until, limit=5000)),
+            "alerts": sum(sev.values()), "blocks": db.event_count(target, since, ["block"], until_ts=until),
+            "app_hits": db.event_count(target, since, ["app"], until_ts=until),
             "policy_hits": db.stat(target, "policy.hits", since, until)["sum"],
         },
         "alerts_by_severity": sev,
@@ -61,7 +58,7 @@ def summary(db: AnalyticsDB, target: str, since: float, until: float, n: int = 1
             "app_alerts": db.event_counts(target, since, until, "app", ["app"], n),
             "blocked": db.event_counts(target, since, until, "src", ["block"], n),
         },
-        "recent_blocks": blocks[:20],
+        "recent_blocks": blocks,
     }
 
 

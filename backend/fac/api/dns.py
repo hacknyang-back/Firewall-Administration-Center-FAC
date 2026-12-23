@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 
 from ..deps import Target, ctx, current_user
 from ..engine import dnsfilter, lab
+from ..models import FacConfig, _ip
+from ..store import DRAFT
 
 router = APIRouter(prefix="/api/dns", tags=["dns"])
 HOST_RE = r"^[A-Za-z0-9.\-_]{1,253}$"
@@ -67,8 +69,7 @@ def test(body: TestReq, u: str = Depends(current_user), c=Depends(ctx)):
     if body.target == "lab":
         if not lab.status(c.data_dir)["up"]:
             raise HTTPException(409, "practice lab is not running")
-        import ipaddress
-        server = str(ipaddress.ip_address(body.server)) if body.server else None
+        server = _ip(body.server) if body.server else None
         return {"expected": verdict, **lab.dns_probe(body.src, body.name, server)}
     res = dnsfilter.resolve_a("127.0.0.1", body.name)
     return {"expected": verdict, "result": res, "command": f"dig @127.0.0.1 {body.name} A", "rule_hits": []}
@@ -99,8 +100,22 @@ def lists(u: str = Depends(current_user), c=Depends(ctx)):
     return dnsfilter.imported_lists(c.data_dir)
 
 
+def _used_by(c, name: str) -> str | None:
+    """Who else needs this list? The files are shared: by both targets, by the practice draft and by the
+    configuration FAC loads after a restart."""
+    p = c.am.pending
+    applied = [("the applied configuration (host)", c.store.running_or_none("host")),
+               ("the applied configuration (Lab)", c.store.running_or_none("lab") if lab.status(c.data_dir)["up"] else None),
+               ("the change that waits for Confirm", FacConfig.model_validate(p.config) if p else None)]
+    if DRAFT.get():  # a lab must not touch what the administrator is preparing
+        applied.append(("the administrator's configuration", c.store.admin_candidate()))
+    return next((who for who, cfg in applied if cfg and name in cfg.dns_filter.lists), None)
+
+
 @router.post("/lists")
 def import_list(body: ImportReq, u: str = Depends(current_user), c=Depends(ctx)):
+    if DRAFT.get() and (who := _used_by(c, body.name)):
+        raise HTTPException(409, f"list {body.name} is used by {who}; choose another name")
     try:
         meta = dnsfilter.import_list(body.name, category=body.category, url=body.url, path=body.path,
                                      content=body.content, max_bytes=body.max_bytes, base=c.data_dir)
@@ -118,6 +133,8 @@ def import_list(body: ImportReq, u: str = Depends(current_user), c=Depends(ctx))
 
 @router.delete("/lists/{name}")
 def delete_list(name: str, u: str = Depends(current_user), c=Depends(ctx)):
+    if who := _used_by(c, name):
+        raise HTTPException(409, f"list {name} is used by {who}; switch it off in the DNS filter and apply first")
     if not dnsfilter.delete_list(name, c.data_dir):
         raise HTTPException(404, "not found")
     cfg = c.store.candidate()

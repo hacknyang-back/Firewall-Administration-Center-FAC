@@ -35,6 +35,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import threading
 import time
 from pathlib import Path
@@ -568,7 +569,7 @@ def _run_test(p: dict[str, Path], timeout: float) -> dict:
             warnings.append(f"{n} third-party rule(s) failed to load and will be skipped ({', '.join(sorted(bad_files))})")
         else:
             err = ("; ".join(errs[:3]) if errs else out.strip().splitlines()[-1] if out.strip() else f"rc={r.rc}")[:600]
-    return {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": " ".join(r.argv)}
+    return {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": r.cmdline}
 
 
 # ------------------------------------------------------------------ process control
@@ -634,11 +635,11 @@ def start(cfg: FacConfig, data_dir, target: str, mode: str | None = None, wait: 
         via = "procs"
     ok = wait_ready(data_dir, target, wait)
     st = status(data_dir, target)
-    _save_state(p, {"mode": mode, "argv": cmd, "started": time.time(), "via": via})
+    _save_state(p, {"mode": mode, "argv": cmd, "started": time.time(), "via": via, **(_loaded(p) if ok else {})})
     if not ok:
         tail = _tail_text(p["log"] / "suricata.log", 1500) or _tail_text(p["log"] / "suricata.out", 1500)
         return {"ok": False, "error": "suricata did not become ready", "log": tail, "status": st, "via": via}
-    return {"ok": True, "mode": mode, "via": via, "status": st, "command": " ".join(cmd)}
+    return {"ok": True, "mode": mode, "via": via, "status": st, "command": shlex.join(cmd)}
 
 
 def stop(data_dir, target: str) -> dict:
@@ -690,11 +691,33 @@ def sc(data_dir, target: str, command: str, timeout: float = 30) -> dict:
     return {"ok": r.ok and data.get("return") == "OK", "message": data.get("message"), "error": None if r.ok else r.stderr.strip()[:300]}
 
 
+def _loaded(p: dict) -> dict:
+    """Digests of the files the running engine has read (kept in its state file)."""
+    rules = hashlib.sha256()
+    for f in (p["classification"], *sorted(p["rules"].glob("*.rules"))):
+        rules.update(f.name.encode() + b"\0" + (f.read_bytes() if f.exists() else b"") + b"\0")
+    return {"yaml_loaded": hashlib.sha256(p["yaml"].read_bytes()).hexdigest() if p["yaml"].exists() else "",
+            "rules_loaded": rules.hexdigest()}
+
+
+def outdated(data_dir, target: str) -> str | None:
+    """What the running engine has not read yet: "yaml" (needs a restart), "rules" (needs a reload) or None.
+    The files alone do not tell: a start or a reload by hand, or one that failed, may lie in between."""
+    p = paths(data_dir, target)
+    st, now = _load_state(p), _loaded(p)
+    return next((k for k in ("yaml", "rules") if st.get(f"{k}_loaded") != now[f"{k}_loaded"]), None)
+
+
 def reload_rules(data_dir, target: str) -> dict:
+    p = paths(data_dir, target)
+    read = _loaded(p)
     r = sc(data_dir, target, "reload-rules", timeout=180)
     if r.get("ok"):
         stats = sc(data_dir, target, "ruleset-stats")
         r["ruleset"] = stats.get("message")
+        if isinstance(r["ruleset"], list) and r["ruleset"] and r["ruleset"][0].get("rules_loaded") == 0:
+            return {**r, "ok": False, "error": "no rule was loaded"}  # Suricata answers "done" to that, too
+        _save_state(p, {**_load_state(p), "rules_loaded": read["rules_loaded"]})
     return r
 
 

@@ -82,7 +82,7 @@ def test_login_throttled_per_client(client):
         assert login(client, "wrong-password").status_code == 401
     r = login(client)
     assert r.status_code == 429 and int(r.headers["retry-after"]) > 0
-    assert any(x["detail"] == "throttled" and not x["ok"] for x in client.app.state.store.audit_tail())
+    assert any(x["detail"].startswith("throttled") and not x["ok"] for x in client.app.state.store.audit_tail())
 
 
 def test_throttle_window_expires(tmp_path, monkeypatch):

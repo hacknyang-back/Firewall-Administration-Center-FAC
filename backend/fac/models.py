@@ -245,6 +245,11 @@ class QosClass(BaseModel):
 
     _n = field_validator("name")(lambda cls, v: _check_name(v))
 
+    @field_validator("match_address")
+    @classmethod
+    def _addr(cls, v: list[str]) -> list[str]:
+        return [x if NAME_RE.match(x) else _net(x) for x in v]
+
     @field_validator("match_dscp", "set_dscp")
     @classmethod
     def _dscp(cls, v):

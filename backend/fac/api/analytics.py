@@ -119,6 +119,15 @@ def events(target: Target = "lab", since_id: int = 0, limit: int = 50, kinds: st
     return {"events": ev, "last_id": max([e["id"] for e in ev], default=since_id)}
 
 
+@router.get("/api/analytics/event-buckets")
+def event_buckets(start: float, step: float, n: int, target: Target = "lab", c: Ctx = Depends(ctx),
+                  u: str = Depends(current_user)):
+    """All threat events of ``n`` time slots of ``step`` seconds, counted in the database."""
+    if not (1 <= n <= 1000 and 1 <= step <= 7 * 86400 and 0 <= start <= time.time() + 86400):
+        raise HTTPException(422, "start, step or n is out of range")
+    return {"buckets": an.get_db(c.data_dir).event_buckets(target, start, start + n * step, step, ["alert", "app", "block"])}
+
+
 # ------------------------------------------------------------------ reports
 
 def _summary(c: Ctx, target: str, period: str, start, end, n: int = 10) -> dict:

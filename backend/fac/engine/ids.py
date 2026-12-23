@@ -29,6 +29,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import threading
 import time
 from collections import Counter, deque
@@ -431,7 +432,7 @@ class BlockManager:
             conn: dict | None = None) -> dict:
         e = self.add_many(target, [{"ip": ip, "set": set_name, "reason": reason, "timeout": timeout, "app": app, "conn": conn,
                                     "alert": alert}], source=source, user=user)[0]
-        return {"ok": e["applied"], "entry": e, "command": " ".join(["nft", *_command("add", e, timeout)]), "error": e["error"]}
+        return {"ok": e["applied"], "entry": e, "command": shlex.join(["nft", *_command("add", e, timeout)]), "error": e["error"]}
 
     def add_many(self, target: str, items: list[dict], source: str = "auto", user: str = "system", new_only: bool = False) -> list[dict]:
         """Add blocks with one write to the kernel, one to the list and one to the event log. ``new_only``

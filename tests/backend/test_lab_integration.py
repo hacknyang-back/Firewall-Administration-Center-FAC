@@ -6,7 +6,7 @@ import time
 import pytest
 
 from conftest import needs_root
-from fac.engine import lab, system
+from fac.engine import lab, runner, system
 from fac.engine.apply import ApplyManager
 from fac.engine.simulator import Packet, simulate
 from fac.models import FacConfig
@@ -59,6 +59,28 @@ def test_dnat_port_forward_and_conntrack(env):
     assert p["result"]["ok"] and p["result"]["reply"]["server"] == "fac-dmz"
     assert p["result"]["reply"]["port"] == 8080
     assert any(s["dnat"] and s["reply"]["src"] == "172.16.10.10" for s in p["conntrack"])
+
+
+def test_a_packet_from_the_middle_of_an_unknown_connection_is_dropped(env):
+    """An allowed service, but no SYN: conntrack calls it new, the policy must not see it."""
+    code = ("import socket, struct\n"
+            "s, d = socket.inet_aton('192.168.10.10'), socket.inet_aton('203.0.113.50')\n"
+            "def seg(flags, sport):\n"
+            "    h = struct.pack('>HHIIBBHHH', sport, 80, 1, 1, 80, flags, 1024, 0, 0)\n"
+            "    p = s + d + struct.pack('>BBH', 0, 6, 20) + h\n"
+            "    c = sum(struct.unpack('>16H', p))\n"
+            "    c = (c & 0xffff) + (c >> 16); c = ~((c & 0xffff) + (c >> 16)) & 0xffff\n"
+            "    return h[:16] + struct.pack('>H', c) + h[18:]\n"
+            "r = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_TCP)\n"
+            "r.sendto(seg(0x10, 45001), ('203.0.113.50', 0)); r.sendto(seg(0x18, 45002), ('203.0.113.50', 0))\n")
+    hits = lambda: system.get_counters("fac-fw")["counters"]["fac:sys:no-syn"]["packets"]
+    before = hits()
+    r = runner.run(["python3", "-c", code], ns="fac-lan")
+    assert r.ok, r.stderr
+    time.sleep(0.2)
+    assert hits() == before + 2
+    assert not {"45001", "45002"} & set(runner.run(["conntrack", "-L"], ns="fac-fw").stdout.replace("sport=", " ").split())
+    assert probe("fac-lan", "tcp", "203.0.113.50", 80)["result"]["ok"]
 
 
 def test_zone_isolation(env):

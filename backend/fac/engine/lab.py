@@ -127,7 +127,7 @@ def create(data_dir: Path) -> dict:
 
     def do(argv, ns=None):
         r = runner.run(argv, ns=ns)
-        steps.append({"cmd": " ".join(r.argv), "ok": r.ok, "err": r.stderr.strip()[:200]})
+        steps.append({"cmd": r.cmdline, "ok": r.ok, "err": r.stderr.strip()[:200]})
         return r
 
     if _exists(FW):
@@ -334,7 +334,7 @@ def probe(src: str, proto: str, dst: str, port: int | None, timeout: float = 2.0
             r = runner.run(["ping", "-c", "1", "-W", str(int(max(1, timeout))), dst], ns=src, timeout=timeout + 3)
             res = {"proto": "icmp", "dst": dst, "ok": r.ok, "error": None if r.ok else "no reply",
                    "reply": r.stdout.strip().splitlines()[1] if r.ok and len(r.stdout.splitlines()) > 1 else None}
-            return res, " ".join(r.argv)
+            return res, r.cmdline
         res = run_agent(src, ["probe", proto, dst, port, timeout], timeout + 3)
         return res, f"ip netns exec {runner.labns(src)} {proto}-connect {dst}:{port}"
     return _observe(src, dst, fn)
