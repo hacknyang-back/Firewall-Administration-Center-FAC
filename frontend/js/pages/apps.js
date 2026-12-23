@@ -33,7 +33,7 @@ registerStrings('ko', {
   'app.scope': '적용 범위', 'app.srcZone': '출발 존', 'app.src': '출발지(주소 객체 또는 CIDR)', 'app.sched': '시간 제한', 'app.schedOn': '이 시간에만 적용', 'app.start': '시작', 'app.end': '끝', 'app.comment': '메모',
   'app.days': '요일', 'app.always': '항상', 'app.saveRule': '규칙 저장', 'app.removeRule': '규칙 삭제', 'app.ruleSaved': '{app}: 후보 구성에 저장했습니다', 'app.how': '식별 방법',
   'app.domains': '도메인', 'app.ports': '포트', 'app.addrs': '주소', 'app.proto': 'app-layer', 'app.layers': '집행 계층',
-  'app.layerAddr': '정적 주소·전용 포트 → nft 세트', 'app.layerDns': 'DNS 학습 → app_<id>_4 세트', 'app.layerSni': 'Suricata SNI/Host → 능동 대응으로 서버 학습',
+  'app.layerAddr': '정적 주소·전용 포트 → nft 세트', 'app.layerDns': 'DNS 학습 → app_<id>_4 세트', 'app.layerSni': 'Suricata SNI/Host → 그 연결만 차단 (DNS로 확인된 서버는 세트에 추가)',
   'app.drill': '앱 상세', 'app.drillTraffic': '트래픽', 'app.drillEvents': '최근 탐지·차단', 'app.drillNoEvents': '이 앱의 탐지 기록이 없습니다', 'app.openRule': '이 앱의 규칙 편집',
   'app.custom': '사용자 앱', 'app.customSub': 'app_control.custom_apps', 'app.addCustom': '사용자 앱 추가', 'app.customId': 'ID (영문 소문자)', 'app.customSaved': '사용자 앱을 저장했습니다',
   'app.noCustom': '사용자 앱이 없습니다', 'app.noCustomText': '사내 서비스처럼 카탈로그에 없는 앱을 도메인·포트·주소로 정의하세요.', 'app.tcp': 'TCP 포트', 'app.udp': 'UDP 포트',
@@ -54,7 +54,7 @@ registerStrings('en', {
   'app.scope': 'Scope', 'app.srcZone': 'Source zone', 'app.src': 'Source (address objects or CIDRs)', 'app.sched': 'Schedule', 'app.schedOn': 'Only during these hours', 'app.start': 'Start', 'app.end': 'End', 'app.comment': 'Comment',
   'app.days': 'Days', 'app.always': 'always', 'app.saveRule': 'Save rule', 'app.removeRule': 'Remove rule', 'app.ruleSaved': '{app}: saved to the candidate', 'app.how': 'How it is identified',
   'app.domains': 'Domains', 'app.ports': 'Ports', 'app.addrs': 'Addresses', 'app.proto': 'app-layer', 'app.layers': 'Enforcement layers',
-  'app.layerAddr': 'static addresses / exclusive ports → nft set', 'app.layerDns': 'DNS learning → app_<id>_4 set', 'app.layerSni': 'Suricata SNI/Host → active response learns the server',
+  'app.layerAddr': 'static addresses / exclusive ports → nft set', 'app.layerDns': 'DNS learning → app_<id>_4 set', 'app.layerSni': 'Suricata SNI/Host → only that connection is blocked (a server confirmed by DNS joins the set)',
   'app.drill': 'App detail', 'app.drillTraffic': 'Traffic', 'app.drillEvents': 'Recent hits and blocks', 'app.drillNoEvents': 'No hits recorded for this app', 'app.openRule': 'Edit this app\'s rule',
   'app.custom': 'Custom apps', 'app.customSub': 'app_control.custom_apps', 'app.addCustom': 'Add custom app', 'app.customId': 'ID (lowercase)', 'app.customSaved': 'Custom apps saved',
   'app.noCustom': 'No custom apps', 'app.noCustomText': 'Define apps that are not in the catalogue, such as an intranet service, by domains, ports and addresses.', 'app.tcp': 'TCP ports', 'app.udp': 'UDP ports',
@@ -169,7 +169,7 @@ export async function renderAppctrl(el, ctx) {
         h('div.c-12', panel(t('app.overTime'), h('div', tl.el, tlLegend), { sub: t('app.overTimeSub'), tools: [rp] })),
         h('div.c-8', panel(t('app.table'), table.el, { flush: true })),
         h('div.c-4', h('div.stack-tight', ndpiBox, tg === 'lab' ? labGen() : null))),
-      cliBox([nsCmd('nft list chain inet fac app_control', tg), nsCmd('nft list set inet fac app_streamcat_4', tg), `jq 'select(.event_type=="tls")|.tls.sni' <data>/suricata/${tg}/log/eve.json`])));
+      cliBox([nsCmd('nft list chain inet fac app_control', tg), nsCmd('nft list set inet fac app_streamcat_4', tg), nsCmd('nft list set inet fac app_streamcat_c4', tg), `jq 'select(.event_type=="tls")|.tls.sni' <data>/suricata/${tg}/log/eve.json`])));
     ndpiPanel(ndpiBox);
     let topIds = [];
     async function loadStats() {

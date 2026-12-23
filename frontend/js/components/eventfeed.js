@@ -57,6 +57,8 @@ export const endpoint = (ip, port) => (!ip ? '–' : !port ? String(ip) : `${Str
 /** The address of such a text. */
 export const hostOf = (ep) => { const s = String(ep || ''); return /^\[(.+)\]/.exec(s)?.[1] || (s.split(':').length === 2 ? s.split(':')[0] : s); };
 /** One spelling per address, so 2001:DB8:0::5 finds 2001:db8::5. */
+/** A block of one PC towards one server (it has a client) or of an address. */
+export const pairOf = (b) => (b.client ? `${b.client} ↔ ${b.ip}` : b.ip);
 export function sameAddr(ip) {
   const s = String(ip || '').trim();
   if (!s.includes(':')) return s;
@@ -92,9 +94,10 @@ export function eventFromRow(r) {
     src: endpoint(r.src, r.sport), dst: endpoint(r.dst, r.dport), category: r.category, action: r.action };
   if (r.kind === 'block' || r.kind === 'unblock') {
     const unb = r.kind === 'unblock';
+    const who = pairOf({ ip: r.src, client: r.dst });
     const appSet = /^app_/.test(r.action || '');
     return { ...base, kind: unb ? 'unblock' : appSet ? 'app_block' : 'block', severity: unb ? 3 : 2, engine: appSet ? 'appctl' : 'ips',
-      title: unb ? t('ev.unblocked', { ip: r.src }) : t('ev.quarantine', { ip: r.src }) + (r.signature && r.signature !== 'unblock' ? ' · ' + r.signature : ''),
+      title: unb ? t('ev.unblocked', { ip: who }) : t('ev.quarantine', { ip: who }) + (r.signature && r.signature !== 'unblock' ? ' · ' + r.signature : ''),
       detail: [r.action, d.reason, d.timeout ? d.timeout + 's' : null, d.user].filter(Boolean).join(' · '), ref: '#/threats?ip=' + encodeURIComponent(r.src || '') };
   }
   return { ...base, kind: r.kind === 'app' ? 'app' : (r.action === 'blocked' ? 'block' : 'alert'), severity: r.severity || 3,

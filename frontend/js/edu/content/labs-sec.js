@@ -15,6 +15,8 @@ const WAN = 'fac-wan';
 const PUB = '203.0.113.1';
 const ATTACKER = '203.0.113.50';
 const C2 = '203.0.113.66';
+/** the rule that stopped the C2 server: one PC cut off from it, or (name confirmed by the FAC resolver) blocked for everybody */
+const c2Rule = (hits) => ['fac:ips:cut', 'fac:ips:block-dst'].find((r) => has(hits, r));
 const needRun = no({ ko: '먼저 버튼을 눌러 실행하세요.', en: 'Run the action first.' });
 
 /** custom step: run(k) -> {view, data}; verify(data, k) */
@@ -253,15 +255,15 @@ export const SEC_LABS = [
   {
     id: 'c2-callback', track: 'secsvc', difficulty: 2, minutes: 9, tone: 'deny',
     title: { ko: 'C2 콜백 잡기', en: 'Catch the C2 callback' },
-    skills: { ko: ['C2', 'DNS 경보', 'TLS SNI 경보', '목적지 격리'], en: ['C2', 'DNS alerts', 'TLS SNI alerts', 'destination quarantine'] },
+    skills: { ko: ['C2', 'DNS 경보', 'TLS SNI 경보', '연결 짝 차단'], en: ['C2', 'DNS alerts', 'TLS SNI alerts', 'cutting one pair'] },
     story: {
-      ko: '회계팀 PC가 이상해요. 밤마다 c2.badcat.example에 접속을 시도한다는 제보가 들어왔습니다. 감염된 PC를 대신해 그 호출을 재현하고, Suricata가 DNS와 TLS 단계에서 무엇을 보는지, FAC가 누구를 격리하는지 확인합니다.',
-      en: 'An accounting PC is acting up: it reportedly tries to reach c2.badcat.example every night. Replay that callback on its behalf, see what Suricata notices at the DNS and TLS stages, and find out whom FAC quarantines.',
+      ko: '회계팀 PC가 이상해요. 밤마다 c2.badcat.example에 접속을 시도한다는 제보가 들어왔습니다. 감염된 PC를 대신해 그 호출을 재현하고, Suricata가 DNS와 TLS 단계에서 무엇을 보는지, FAC가 무엇을 끊는지 확인합니다.',
+      en: 'An accounting PC is acting up: it reportedly tries to reach c2.badcat.example every night. Replay that callback on its behalf, see what Suricata notices at the DNS and TLS stages, and find out what FAC cuts.',
     },
-    goal: { ko: 'DNS/TLS SNI 경보로 C2 서버를 찾아 목적지 차단(fac:ips:block-dst)', en: 'Spot the C2 server through DNS and TLS SNI alerts and block it as a destination (fac:ips:block-dst)' },
+    goal: { ko: 'DNS/TLS SNI 경보로 C2 서버를 찾아 감염 PC와의 통신 끊기(fac:ips:cut)', en: 'Spot the C2 server through DNS and TLS SNI alerts and cut the infected PC off from it (fac:ips:cut)' },
     objectives: {
-      ko: ['IDS(능동 대응 포함) 켜기', 'C2 이름 질의가 경보만 남기는 것 확인', 'TLS SNI 접속이 C2 서버 격리로 이어지는 것 확인', '다음 비콘이 fac:ips:block-dst에서 막히고 정상 웹은 되는 것 확인'],
-      en: ['Turn on the IDS with active response', 'See the C2 name lookup raise an alert only', 'See the TLS SNI connection get the C2 server quarantined', 'See the next beacon drop at fac:ips:block-dst while normal web works'],
+      ko: ['IDS(능동 대응 포함) 켜기', 'C2 이름 질의가 경보만 남기는 것 확인', 'TLS SNI 접속이 PC와 C2 서버 사이의 차단으로 이어지는 것 확인', '다음 비콘이 fac:ips:cut에서 막히고 정상 웹은 되는 것 확인'],
+      en: ['Turn on the IDS with active response', 'See the C2 name lookup raise an alert only', 'See the TLS SNI connection cut the PC off from the C2 server', 'See the next beacon drop at fac:ips:cut while normal web works'],
     },
     lessons: ['threat-intel', 'eve'],
     path: { nodes: ['fac-lan', 'fac-wan'], sites: ['dns', 'malware'] },
@@ -277,7 +279,7 @@ export const SEC_LABS = [
         title: { ko: 'C2 이름 질의', en: 'Look up the C2 name' },
         body: { ko: 'LAN PC가 인터넷 DNS(203.0.113.50)에 `c2.badcat.example`을 묻습니다.', en: 'The LAN PC asks the Internet DNS (203.0.113.50) for `c2.badcat.example`.' },
         label: { ko: 'DNS 질의', en: 'Query DNS' },
-        guess: { q: { ko: 'DNS 경보가 나면 FAC는 무엇을 격리할까요?', en: 'When the DNS alert fires, what does FAC quarantine?' }, options: [{ ko: 'DNS 서버', en: 'The DNS server' }, { ko: '아무것도 (경보만)', en: 'Nothing (alert only)' }, { ko: 'LAN PC', en: 'The LAN PC' }], answer: 1 },
+        guess: { q: { ko: 'DNS 경보가 나면 FAC는 무엇을 막을까요?', en: 'When the DNS alert fires, what does FAC block?' }, options: [{ ko: 'DNS 서버', en: 'The DNS server' }, { ko: '아무것도 (경보만)', en: 'Nothing (alert only)' }, { ko: 'LAN PC', en: 'The LAN PC' }], answer: 1 },
         async run(k) {
           const last = await k.eng.lastAlertId();
           const p = await k.dns(LAN, 'c2.badcat.example', ATTACKER);
@@ -293,7 +295,7 @@ export const SEC_LABS = [
         title: { ko: 'TLS로 C2에 접속', en: 'Connect to the C2 over TLS' },
         body: { ko: '받은 주소 203.0.113.66:443으로 ClientHello(SNI `c2.badcat.example`)를 보냅니다. 내용은 암호화되지만 SNI는 평문입니다.', en: 'Send a ClientHello with SNI `c2.badcat.example` to the answer 203.0.113.66:443. The content is encrypted, the SNI is not.' },
         label: { ko: 'TLS 접속', en: 'Connect with TLS' },
-        guess: { q: { ko: '격리되는 주소는?', en: 'Which address gets quarantined?' }, options: [{ ko: '감염된 LAN PC 192.168.10.10', en: 'The infected LAN PC 192.168.10.10' }, { ko: 'C2 서버 203.0.113.66', en: 'The C2 server 203.0.113.66' }], answer: 1 },
+        guess: { q: { ko: 'FAC는 무엇을 끊을까요?', en: 'What does FAC cut?' }, options: [{ ko: '감염된 LAN PC의 모든 통신', en: 'All traffic of the infected LAN PC' }, { ko: 'C2 서버로 가는 모두의 통신', en: 'Everybody’s traffic to the C2 server' }, { ko: '이 PC와 C2 서버 사이의 통신만', en: 'Only the traffic between this PC and the C2 server' }], answer: 2 },
         async run(k) {
           const last = await k.eng.lastAlertId();
           const p = await k.tls(LAN, C2, 'c2.badcat.example');
@@ -302,9 +304,9 @@ export const SEC_LABS = [
           return { view: stack(k.view.result(p), alertList(k, alerts), blockTable(blocks, k.lang, { highlight: C2 })), data: { p, alerts, entry, blocks } };
         },
         verify: (d) => (d.entry && !d.blocks.active.some((x) => x.ip === '192.168.10.10')
-          ? ok({ ko: `${d.entry.ip}(C2 서버)가 격리되었습니다. 규칙의 \`target:src_ip\`가 LAN PC를 "피해자"로 표시했기 때문에 FAC는 반대편인 서버를 막았습니다.`, en: `${d.entry.ip} (the C2 server) is quarantined. The rule’s \`target:src_ip\` marks the LAN PC as the victim, so FAC blocked the other side, the server.` })
-          : no({ ko: '격리 항목이 없습니다.', en: 'No quarantine entry.' }, { ko: '다시 접속해 보세요.', en: 'Connect again.' })),
-        explain: { ko: 'PC를 격리하면 업무가 멈추지만, C2 서버를 목적지 차단하면 **모든** 내부 PC가 그 서버와 대화할 수 없습니다. 감염 PC 조사는 따로 진행합니다.', en: 'Quarantining the PC stops work; blocking the C2 server as a destination stops **every** inside PC from talking to it. Investigating the infected PC is a separate job.' },
+          ? ok(!d.entry.client ? { ko: `${d.entry.ip}(C2 서버)가 모두에게 막혔습니다(${d.entry.set}). FAC의 DNS 필터가 켜져 있어서, 이 이름이 정말 이 주소라는 것을 방화벽이 직접 확인했기 때문입니다.`, en: `${d.entry.ip} (the C2 server) is blocked for everybody (${d.entry.set}): FAC’s DNS filter is on, so the firewall itself confirmed that this name really has this address.` } : { ko: `${d.entry.client}(LAN PC)와 ${d.entry.ip}(C2 서버) 사이가 끊겼습니다. 규칙의 \`target:src_ip\`가 PC를 "피해자"로 표시했으므로 상대는 서버입니다. 세트 ${d.entry.set}에는 두 주소가 **짝**으로 들어갑니다.`, en: `${d.entry.client} (the LAN PC) is cut off from ${d.entry.ip} (the C2 server). The rule’s \`target:src_ip\` marks the PC as the victim, so the other side is the server. The set ${d.entry.set} holds the two addresses as a **pair**.` })
+          : no({ ko: '차단 항목이 없습니다.', en: 'No block entry.' }, { ko: '다시 접속해 보세요.', en: 'Connect again.' })),
+        explain: { ko: '왜 서버를 모두에게 막지 않을까요? SNI와 Host는 **PC가 적어 보낸 글자**일 뿐입니다. 내부 사용자가 멀쩡한 서버에 접속하면서 악성 이름을 적기만 해도, 서버 주소를 통째로 막으면 회사 전체가 그 서버를 못 씁니다. 그래서 FAC는 경보가 난 PC와 그 서버 사이만 끊습니다. 모두에게 막는 경우는 둘입니다. FAC의 DNS 필터가 그 이름의 주소를 직접 알려 준 적이 있거나, 사람이 위협 센터에서 확인하고 차단할 때입니다.', en: 'Why not block the server for everybody? SNI and Host are only **text the PC wrote**. If an inside user connects to an innocent server and writes a bad name, blocking the address would take that server away from the whole company. So FAC cuts only the PC that raised the alert off from that server. It blocks the server for everybody in two cases: FAC’s own DNS filter handed out this address for that name, or a person checked it and blocked it in the threat centre.' },
       }),
       step({
         title: { ko: '다음 비콘', en: 'The next beacon' },
@@ -315,9 +317,9 @@ export const SEC_LABS = [
           const q = await k.http(LAN, '203.0.113.60', { host: 'www.example.com' });
           return { view: stack(k.view.result(p), k.view.result(q)), data: { p, q } };
         },
-        verify: (d) => (!d.p.reached && has(d.p.hits, 'fac:ips:block-dst') && d.q.ok
-          ? ok({ ko: `비콘은 **fac:ips:block-dst** 에서 버려졌고(+${d.p.hits['fac:ips:block-dst']}), 정상 웹은 HTTP ${d.q.http.status}.`, en: `The beacon was dropped by **fac:ips:block-dst** (+${d.p.hits['fac:ips:block-dst']}), normal web got HTTP ${d.q.http.status}.` })
-          : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }, { ko: '이전 단계의 격리가 살아 있는지 확인하세요.', en: 'Check the quarantine from the previous step is still active.' })),
+        verify: (d) => (!d.p.reached && c2Rule(d.p.hits) && d.q.ok
+          ? ok({ ko: `비콘은 **${c2Rule(d.p.hits)}** 에서 버려졌고(+${d.p.hits[c2Rule(d.p.hits)]}), 정상 웹은 HTTP ${d.q.http.status}.`, en: `The beacon was dropped by **${c2Rule(d.p.hits)}** (+${d.p.hits[c2Rule(d.p.hits)]}), normal web got HTTP ${d.q.http.status}.` })
+          : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }, { ko: '이전 단계의 차단이 살아 있는지 확인하세요.', en: 'Check the block from the previous step is still active.' })),
       }),
       cleanupStep,
     ],

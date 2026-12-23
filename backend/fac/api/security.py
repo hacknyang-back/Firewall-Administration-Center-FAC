@@ -332,17 +332,17 @@ def block_add(body: BlockReq, c: Ctx = Depends(ctx), u: str = Depends(current_us
 
 
 @router.delete("/blocks/{ip}")
-def block_remove(ip: str, target: Target = "lab", set: Optional[str] = None, c: Ctx = Depends(ctx),
-                 u: str = Depends(current_user)):
+def block_remove(ip: str, target: Target = "lab", set: Optional[str] = None, client: Optional[str] = None,
+                 c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     try:
-        ip = _ip(ip)
+        ip, client = _ip(ip), client and _ip(client)
     except ValueError:
         raise HTTPException(422, "invalid IP address")
     import re
     if set is not None and not re.match(ids.SET_RE, set):
         raise HTTPException(422, "invalid set name")
-    r = ids.BlockManager(c.data_dir).remove(target, ip, set, user=u)
-    c.store.audit(u, "unblock", f"target={target} ip={ip}", ok=r["ok"])
+    r = ids.BlockManager(c.data_dir).remove(target, ip, set, user=u, client=client)
+    c.store.audit(u, "unblock", f"target={target} ip={ip}" + (f" client={client}" if client else ""), ok=r["ok"])
     if r["error"]:
         raise HTTPException(409, f"nft did not remove the block: {r['error']}")
     if not r["ok"]:

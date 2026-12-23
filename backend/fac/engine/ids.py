@@ -494,13 +494,15 @@ class BlockManager:
         cap([x for x in auto if x[1].get("client") and x[0] in st["active"]], MAX_AUTO_CUTS)
         return out
 
-    def remove(self, target: str, ip: str, set_name: str | None = None, user: str = "admin", source: str | None = None) -> dict:
+    def remove(self, target: str, ip: str, set_name: str | None = None, user: str = "admin", source: str | None = None,
+               client: str | None = None) -> dict:
         """``source``: take only blocks of this origin back (an AI undo leaves the block of a person alone).
-        Connections that were cut to this address are released with it."""
+        ``client``: release this client only; without it, connections that were cut to this address are released with it."""
         ip = str(ipaddress.ip_address(ip))
         with self.lock:
             st = self._load(target)
-            mine = [(k, e) for k, e in st["active"].items() if e["ip"] == ip and set_name in (None, e["set"]) and source in (None, e["source"])]
+            mine = [(k, e) for k, e in st["active"].items() if e["ip"] == ip and set_name in (None, e["set"]) and source in (None, e["source"])
+                    and client in (None, e.get("client"))]
             foreign = not mine and bool(set_name) and not holds_connections(set_name)
             if foreign:  # not ours but present in the kernel: still remove
                 e = {"ip": ip, "set": set_name}

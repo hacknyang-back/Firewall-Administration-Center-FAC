@@ -112,7 +112,7 @@ export const UPGRADES_V3 = {
       1: { h: { ko: 'NFQUEUE (v0.2)', en: 'NFQUEUE (v0.2)' }, p: { ko: '정책의 IPS 표시(`ips: true`)는 그 정책의 연결에 conntrack 표시(`ct mark 0x1`)를 붙입니다. **IPS 모드이고 커널이 nft `queue`를 지원할 때만** forward 우선순위 filter+10의 `ips` 체인이 표시된 연결의 패킷을 `queue num 0 bypass`로 Suricata(`-q 0`)에 넘기고 판정(accept/drop)을 기다립니다. 지원하지 않으면 FAC는 적용을 실패시키지 않고 IDS + 능동 대응으로 동작합니다.', en: 'A policy’s IPS flag (`ips: true`) marks its connections (`ct mark 0x1`). **Only in IPS mode and when the kernel supports nft `queue`**, the `ips` chain (forward, priority filter+10) hands packets of marked connections to Suricata (`-q 0`) with `queue num 0 bypass` and waits for accept or drop. Otherwise FAC does not fail the apply: it runs IDS + active response instead.' } },
     },
     extraSections: [
-      { h: { ko: '능동 대응 (반응형)', en: 'Active response (reactive)' }, p: { ko: 'IDS 모드에서도 막을 수는 있습니다. FAC가 경보를 읽고 공격자 주소를 nft 세트 `fac_block4`에 시간 제한과 함께 넣으면 forward 맨 위의 `fac:ips:block-src`/`block-dst` 규칙이 다음 패킷부터 버립니다. 첫 요청은 이미 지나갔다는 점이 인라인과의 차이입니다.', en: 'Even in IDS mode you can block: FAC reads the alert and puts the attacker into the nft set `fac_block4` with a timeout, and the `fac:ips:block-src`/`block-dst` rules at the top of forward drop it from the next packet on. Unlike inline, the first request has already gone through.' } },
+      { h: { ko: '능동 대응 (반응형)', en: 'Active response (reactive)' }, p: { ko: 'IDS 모드에서도 막을 수는 있습니다. FAC가 경보를 읽고 공격자 주소를 nft 세트 `fac_block4`에 시간 제한과 함께 넣으면 forward 맨 위의 `fac:ips:block-src`/`block-dst` 규칙이 다음 패킷부터 버립니다. 첫 요청은 이미 지나갔다는 점이 인라인과의 차이입니다. 주소를 통째로 막는 것은 밖에서 들어온 공격자가 TCP 연결을 실제로 맺었을 때뿐입니다. 안쪽 PC가 접속한 서버는 그 PC와 서버의 짝만 `fac_cut4`에 넣어 끊습니다(`fac:ips:cut`). SNI나 Host는 PC가 마음대로 적을 수 있어서, 그것만 믿고 서버를 모두에게 막으면 정상 서비스가 멈출 수 있기 때문입니다. FAC의 DNS 필터가 그 이름의 주소를 직접 알려 준 서버만 모두에게 막습니다.', en: 'Even in IDS mode you can block: FAC reads the alert and puts the attacker into the nft set `fac_block4` with a timeout, and the `fac:ips:block-src`/`block-dst` rules at the top of forward drop it from the next packet on. Unlike inline, the first request has already gone through. An address is blocked as a whole only when an outside attacker really completed a TCP connection. For a server an inside PC connected to, only the pair of that PC and the server goes into `fac_cut4` (`fac:ips:cut`): the PC can write any SNI or Host it likes, and trusting that text to block a server for everybody could take down a normal service. Only a server whose address FAC’s own DNS filter handed out for that name is blocked for everybody.' } },
     ],
     live: [
       { kind: 'ids-live', label: { ko: 'Suricata 켜고 공격 1번 → 경보 (임시)', en: 'Enable Suricata, one attack → alert (temporary)' } },
@@ -139,7 +139,7 @@ export const UPGRADES_V3 = {
     labs: ['app-control'], terms: ['monitor-mode'],
   },
   'threat-intel': {
-    live: [{ kind: 'c2-live', label: { ko: 'Suricata가 C2 SNI를 잡아 목적지 차단 (임시)', en: 'Suricata spots the C2 SNI and blocks the destination (temporary)' } }],
+    live: [{ kind: 'c2-live', label: { ko: 'Suricata가 C2 SNI를 잡아 PC와 서버 사이 끊기 (임시)', en: 'Suricata spots the C2 SNI and cuts the PC off from that server (temporary)' } }],
     labs: ['c2-callback', 'threat-report'], terms: ['quarantine'],
   },
   segmentation: {

@@ -231,10 +231,10 @@ export function blockTable(b, lang, { highlight } = {}) {
     b.active.length
       ? h('table.edu-table', h('thead', h('tr', ['ip', 'set', tt({ ko: '이유', en: 'reason' }, lang), 'SID', tt({ ko: '남은 시간', en: 'expires in' }, lang), 'kernel'].map((x) => h('th', x)))),
         h('tbody', b.active.map((x) => h('tr', { class: x.ip === highlight ? 'is-deny' : '' },
-          h('td', h('code', x.ip)), h('td', h('code', x.set)), h('td', x.reason), h('td', x.sid ? String(x.sid) : '—'),
+          h('td', h('code', x.client ? `${x.client} ↔ ${x.ip}` : x.ip)), h('td', h('code', x.set)), h('td', x.reason), h('td', x.sid ? String(x.sid) : '—'),
           h('td', x.remaining != null ? `${x.remaining} s` : '∞'), h('td', x.in_kernel ? '✓' : '✗')))))
-      : h('p.edu-muted', tt({ ko: '격리 목록(fac_block4)이 비어 있습니다.', en: 'The quarantine set (fac_block4) is empty.' }, lang)),
-    h('div.edu-chips', ['fac:ips:block-src', 'fac:ips:block-dst', 'fac:ips:block-in'].map((key) => h('span.edu-chip', { class: (ct[key] && ct[key].packets) ? 'is-deny' : 'is-info' }, h('code', key), h('b', `${ct[key] ? ct[key].packets : 0} pkts`)))));
+      : h('p.edu-muted', tt({ ko: '격리 목록(fac_block4, fac_cut4)이 비어 있습니다.', en: 'The quarantine sets (fac_block4, fac_cut4) are empty.' }, lang)),
+    h('div.edu-chips', ['fac:ips:block-src', 'fac:ips:block-dst', 'fac:ips:block-in', 'fac:ips:cut'].map((key) => h('span.edu-chip', { class: (ct[key] && ct[key].packets) ? 'is-deny' : 'is-info' }, h('code', key), h('b', `${ct[key] ? ct[key].packets : 0} pkts`)))));
 }
 
 /* ------------------------------------------------------------ WireGuard */
@@ -264,7 +264,7 @@ export const PIPE = [
   { id: 'decode', label: { ko: '디코드', en: 'Decode' }, sub: 'IP/TCP' },
   { id: 'detect', label: { ko: '시그니처 검사', en: 'Detect' }, sub: { ko: '규칙', en: 'rules' } },
   { id: 'alert', label: { ko: '경보', en: 'Alert' }, sub: 'eve.json' },
-  { id: 'respond', label: { ko: '능동 대응', en: 'Respond' }, sub: 'fac_block4' },
+  { id: 'respond', label: { ko: '능동 대응', en: 'Respond' }, sub: 'fac_block4 / fac_cut4' },
   { id: 'enforce', label: { ko: '차단 집행', en: 'Enforce' }, sub: 'nft' },
 ];
 export function pipeTrace(k, p, title) {

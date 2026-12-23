@@ -383,6 +383,17 @@ def test_removing_a_server_also_removes_the_cut_connections_to_it(tmp_path, monk
 
 # ------------------------------------------------------------------ inside networks
 
+def test_one_client_can_be_released_alone(tmp_path, monkeypatch):
+    nft = Nft("fac_block4", "fac_cut4")
+    monkeypatch.setattr(ids.runner, "run", nft)
+    bm = ids.BlockManager(tmp_path)
+    for client in (CLIENT, "192.168.10.77"):
+        bm.add("lab", SERVER, set_name="fac_cut4", conn=conn(client, SERVER), source="auto")
+    assert bm.remove("lab", SERVER, "fac_cut4", client=CLIENT)["ok"]
+    assert [e["client"] for e in bm.list("lab")["active"]] == ["192.168.10.77"]
+    assert set(nft.sets["fac_cut4"]) == {f"192.168.10.77 . {SERVER}"}
+
+
 def test_home_net_includes_the_networks_of_the_inside_interfaces(monkeypatch):
     cfg = cfg_with(interfaces=[{"name": "ens34", "addresses": ["192.168.10.1/24", "2001:db8:10::1/64"]}, {"name": "ens33", "addresses": ["203.0.113.1/24"]}])
     hn = suricata.home_net(cfg)

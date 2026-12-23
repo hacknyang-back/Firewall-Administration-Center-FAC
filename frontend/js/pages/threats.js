@@ -73,7 +73,7 @@ export async function renderThreats(el, ctx) {
       h('div.c-7', scope(t('th.stream'), h('div', filterNote, feed.el), { flush: true, cls: 'th-stream' })),
       h('div.c-5', h('div.stack-tight', panel(t('th.topAttackers'), topA), panel(t('th.topSig'), topS), panel(t('th.topCat'), topC))),
       h('div.c-12', labBox)),
-    cliBox([nsCmd('nft list set inet fac fac_block4', tg), `tail -f <data>/suricata/${tg}/log/eve.json | jq 'select(.event_type=="alert")'`,
+    cliBox([nsCmd('nft list set inet fac fac_block4', tg), nsCmd('nft list set inet fac fac_cut4', tg), `tail -f <data>/suricata/${tg}/log/eve.json | jq 'select(.event_type=="alert")'`,
       `suricatasc -c uptime <data>/suricata/${tg}/run/suricata.socket`, 'journalctl -k --no-pager -o short-iso --grep "FAC:"'])));
 
   function setQuery() {

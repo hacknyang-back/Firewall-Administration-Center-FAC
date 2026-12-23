@@ -501,7 +501,7 @@ def _check_cidrs(v: list[str]) -> list[str]:
 
 class ActiveResponse(BaseModel):
     """IPS-style blocking that works without NFQUEUE: matching Suricata alerts put
-    the offending address into the nft set ``fac_block4/6`` (with a timeout)."""
+    the offending address, or the pair of a client and a server, into an nft set (with a timeout)."""
 
     enabled: bool = True
     severity_threshold: int = Field(default=0, ge=0, le=4)  # 0 = off; else block alerts with severity <= N
