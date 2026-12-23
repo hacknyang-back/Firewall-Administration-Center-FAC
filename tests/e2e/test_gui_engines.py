@@ -278,10 +278,18 @@ def test_route_plan_apply_extend_rollback(browser, lab):
         p1 = _req(lab, "GET", "/apply/status?target=lab")["pending"]["deadline"]
         assert p1 - p0 >= 55, "+60 s extends the confirm deadline"
         _shot(pg, "v2-apply-countdown.png")
+        # a second "+60 s" never gets an answer: the rollback is sent and done all the same
+        held = []
+        pg.route("**/api/confirm/extend", lambda r: held.append(r))
+        pg.locator("[data-testid=confirm-extend]").click()
+        pg.wait_for_timeout(300)
+        assert held
         pg.locator(".modal .btn.danger").first.click()
         pg.wait_for_selector(".modal ol.tl > li[data-engine='network']", timeout=30000)
         _shot(pg, "v2-apply-rollback.png")
         assert not any(r.get("dst") == "10.20.0.0/16" for r in _req(lab, "GET", "/routes?target=lab")), "rolled back"
+        late = _req(lab, "POST", "/confirm/extend", held[0].request.post_data_json)      # and if it arrives after that, it changes nothing
+        assert late["ok"] is False and _req(lab, "GET", "/apply/status?target=lab")["pending"] is None
         assert pg.errors == [], "\n".join(pg.errors)
     finally:
         _req(lab, "POST", "/config/discard?target=lab", {})

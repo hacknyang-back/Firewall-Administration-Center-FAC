@@ -3,8 +3,8 @@ for ko-light and en-dark (HackNyang Shared Foundation: the two layouts share one
 states that only appear after an action: drawers, the apply dialog, the Lab as target and a server that does not answer.
 
 Reports console errors, failed API calls, horizontally clipped text, low-contrast
-text (WCAG 2.x ratio < 4.5 for normal / 3.0 for large text) and page-level
-horizontal overflow. Usage:
+text (WCAG 2.x ratio < 4.5 for normal / 3.0 for large text) and
+horizontal overflow of the window or of <main>. Usage:
     python tests/e2e/ui_audit.py http://127.0.0.1:8090 out_dir [--quick] [--design classic|ember]
 Exits with 1 when anything was found. FAC_CHROME selects the browser.
 """
@@ -42,7 +42,7 @@ PROBE = r"""() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.2; };
   const label = (el) => (el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '') + ' "' + (el.innerText || '').trim().slice(0, 40) + '"');
-  const out = { clipped: [], contrast: [], overflowX: document.documentElement.scrollWidth - window.innerWidth };
+  const out = { clipped: [], contrast: [], overflowX: Math.max(document.documentElement.scrollWidth - window.innerWidth, ...[...document.querySelectorAll('main')].map((m) => m.scrollWidth - m.clientWidth)) };
   for (const el of document.querySelectorAll('body *')) {
     // screen-reader-only text (FAC .sr-only, HSF .hn-sr and the Ember rail's 1 px clipped labels) is not drawn
     const srOnly = (e) => { for (; e && e !== document.body; e = e.parentElement) { const r = e.getBoundingClientRect();

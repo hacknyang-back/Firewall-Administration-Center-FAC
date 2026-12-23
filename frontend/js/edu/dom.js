@@ -2,6 +2,10 @@
  * depend on the admin shell's internals). */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// Text never becomes a handler or a script address (the same rule as h() in core.js).
+const inert = (k, v) => (/^on/i.test(k) && typeof v !== 'function')
+  || (/^(xlink:)?href$/i.test(k) && /^(java|vb)script:/i.test(String(v).replace(/[\0-\x20\s]/g, '')));
+
 function build(ns, tag, attrs, children) {
   let name = tag, id = null; const classes = [];
   const m = tag.match(/^([a-zA-Z0-9-]*)((?:[.#][\w-]+)*)$/);
@@ -14,7 +18,7 @@ function build(ns, tag, attrs, children) {
   if (classes.length) el.setAttribute('class', classes.join(' '));
   if (attrs) {
     for (const [k, v] of Object.entries(attrs)) {
-      if (v === undefined || v === null || v === false) continue;
+      if (v === undefined || v === null || v === false || inert(k, v)) continue;
       if (k === 'class') {
         const extra = Array.isArray(v) ? v.filter(Boolean).join(' ') : v;
         if (!extra) continue;

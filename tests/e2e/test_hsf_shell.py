@@ -1,4 +1,4 @@
-"""HackNyang Shared Foundation (HSF 1.0.0) in the FAC console: the shared frame, its four modes, and the stability and
+"""HackNyang Shared Foundation (HSF 1.2.0) in the FAC console: the shared frame, its four modes, and the stability and
 "doing less" rules of HSF docs/STABILITY.md and docs/PERFORMANCE.md as they apply to FAC.
 
 Starts the real backend (temp data dir, FAC_AUTH=off). Applies nothing: the pending change of the safety test is a
@@ -196,6 +196,141 @@ def test_hidden_tab_asks_nothing(browser, server):
         ctx.close()
 
 
+def test_stored_mode_is_there_before_the_foundation(browser, server):
+    """The small boot script in <head> is enough for the stored layout and brightness: with the foundation itself still on
+    its way the page already has them (no flash of the other mode), and gets the same answer from the foundation later."""
+    for design, theme in MODES:
+        ctx = browser.new_context()
+        ctx.add_init_script(f"localStorage.setItem('fac.design','{design}'); localStorage.setItem('fac.theme','{theme}')")
+        held = []
+        ctx.route("**/hn/dist/hn-foundation.js", lambda r: held.append(r))
+        pg = ctx.new_page()
+        pg.goto(server + "/#/policies", wait_until="commit")
+        look = "[document.documentElement.dataset.design, document.documentElement.dataset.theme]"
+        pg.wait_for_function("() => document.styleSheets.length >= 7 && document.getElementById('app')")
+        assert held and pg.evaluate("typeof window.HN") == "undefined" and pg.evaluate(look) == [design, theme]
+        held[0].continue_()
+        pg.wait_for_selector(".page[data-page='policies'] h1")
+        assert pg.evaluate(look) == [design, theme]
+        ctx.close()
+
+
+COUNT_FETCH = """() => { const f = window.fetch; window.__req = []; window.fetch = (u, o) => {
+  const r = { path: String(u).split('/api/')[1]?.split('?')[0], at: performance.now(), end: Infinity }; if (r.path) window.__req.push(r);
+  const p = f(u, o), done = () => { r.end = performance.now(); }; p.then(done, done); return p; }; }"""
+
+
+@pytest.mark.parametrize("route", ["dashboard", "threats"])
+def test_shown_again_the_apply_status_comes_first_and_the_rest_in_turn(browser, server, route):
+    """Back after a long absence, everything is due. The apply status (is a change waiting for confirmation?) is asked in the
+    same moment, the page's own reads follow, never more than four at once: v0.4.3 sent 13 to 15 requests in one moment."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.target','host')")
+    ctx.add_init_script(f"({COUNT_FETCH})()")
+    pg = ctx.new_page()
+    pg.goto(f"{server}/#/{route}")
+    pg.wait_for_selector(f".page[data-page='{route}'] h1")
+    pg.wait_for_timeout(2500)
+    pg.evaluate(HIDDEN, True)
+    pg.wait_for_timeout(16000)
+    t0 = pg.evaluate(f"() => {{ window.__req.length = 0; const t = performance.now(); ({HIDDEN})(false); return t; }}")
+    pg.wait_for_timeout(2500)
+    req = [(r["path"], r["at"] - t0, r["end"] - t0) for r in pg.evaluate("window.__req.map((r) => ({ ...r, end: Math.min(r.end, 1e9) }))")]
+    assert req[0][0] == "apply/status" and req[0][1] < 50, req
+    assert sum(at < 50 for _, at, _ in req) == 1, req
+    reads = [r for r in req if r[0] != "apply/status"]
+    assert max(sum(b <= at < e for _, b, e in reads) for _, at, _ in reads) <= 4, req
+    assert len(reads) >= 12, req                                 # nothing is left out: every value on the page is read again
+    ctx.close()
+
+
+def test_a_short_look_away_asks_only_what_is_due(browser, server):
+    """Away for 2.5 s: the apply status is read at once all the same, the dashboard's 10 s values are not old enough."""
+    ctx, pg = _open(browser, server)
+    pg.wait_for_timeout(1500)
+    pg.evaluate(HIDDEN, True)
+    pg.wait_for_timeout(2500)
+    asked = []
+    pg.on("request", lambda r: "/api/" in r.url and asked.append(r.url.split("/api/")[1].split("?")[0]))
+    pg.evaluate(HIDDEN, False)
+    pg.wait_for_timeout(300)
+    assert asked and asked[0] == "apply/status" and "dashboard" not in asked and "security/status" not in asked, asked
+    ctx.close()
+
+
+def test_reads_without_an_answer_leave_the_way_free(browser, server):
+    """A browser opens six connections to one server. Page reads that hang take four at most, so the apply status is still
+    read and a rollback is still sent; a queued read goes out when one of the four ends. With the page after it, five at most."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','ko')")
+    now = time.time()
+    status = ('{"pending": {"id": "t1", "target": "host", "started": %f, "deadline": %f, "steps": []}, "dirty": false, "now": %f,'
+              ' "last_event": null, "alerts": [], "live": {"state": "loaded", "expected": true}}') % (now, now + 600, now)
+    seen, held, sent = [], [], []
+    ctx.route("**/api/**", lambda r: held.append(r) if r.request.method == "GET" else r.abort())
+    ctx.route("**/api/apply/status*", lambda r: (seen.append(1), r.fulfill(status=200, content_type="application/json", body=status)))
+    ctx.route("**/api/rollback", lambda r: (sent.append(r.request.post_data_json), r.fulfill(status=200, content_type="application/json", body='{"ok": true, "results": []}')))
+    for path in ("session", "me", "config"):
+        ctx.route(f"**/api/{path}", lambda r: r.continue_())
+    pg = ctx.new_page()
+    pg.goto(server + "/#/threats")
+    pg.wait_for_selector(".banner.pending .btn.danger")
+    pg.wait_for_timeout(1500)
+    assert len(held) == 4, [r.request.url for r in held]
+    n = len(seen)
+    pg.wait_for_timeout(4500)
+    assert len(seen) > n
+    pg.locator(".banner.pending .btn.danger").click()
+    pg.wait_for_timeout(300)
+    assert sent == [{"id": "t1"}]
+    next(r for r in held if "/api/security/" in r.request.url).abort()
+    pg.wait_for_timeout(300)
+    assert len(held) == 5
+    # the next page hangs too: it gets one read out, and one connection stays free for the status and the rollback
+    pg.goto(server + "/#/ids")
+    pg.wait_for_timeout(1000)
+    assert len(held) == 6 and "/api/security/" in held[5].request.url, [r.request.url for r in held]
+    n = len(seen)
+    pg.wait_for_timeout(4500)
+    assert len(seen) > n and len(held) == 6
+    pg.locator(".banner.pending .btn.danger").click()
+    pg.wait_for_timeout(300)
+    assert sent == [{"id": "t1"}] * 2
+    ctx.close()
+
+
+def test_slow_reads_get_their_time_and_the_page_on_the_screen_goes_first(browser, server):
+    """api.js alone, with a clock and a server made for the test: on a slow server the reads that waited for their turn are not
+    given up early; on a silent one the page says so after 30 s as a whole; the reads of the page that was left wait last."""
+    pg = browser.new_page()
+    pg.goto(server + "/hn/hn-foundation.lock.json")      # same origin, no console running
+    got = pg.evaluate("""async () => {
+      let now = 1e12; Date.now = () => now;
+      let sent = [], limits = [];
+      AbortSignal.timeout = (ms) => { limits.push(ms); return new AbortController().signal; };
+      window.fetch = (u) => new Promise((ok, no) => sent.push({ u: u.slice(4), ok: () => ok(new Response('{}', { headers: { 'content-type': 'application/json' } })), no }));
+      const { api, leavePage } = await import('/js/api.js');
+      const settle = () => new Promise((r) => setTimeout(r, 20)), out = {};
+      const read = (...ps) => ps.forEach((p) => api.get(p).catch(() => {}));
+      leavePage(); read('/a1', '/a2', '/a3', '/a4', '/a5'); await settle();
+      now += 25000; sent[0].ok(); await settle();
+      out.slow = [sent.map((s) => s.u), limits.at(-1)];
+      sent.forEach((s) => s.ok()); await settle();
+      leavePage(); sent = []; read('/b1', '/b2', '/b3', '/b4', '/b5'); await settle();
+      now += 30000; sent[0].no(new DOMException('', 'TimeoutError')); await settle();
+      out.silent = [sent.length, limits.at(-1)];
+      read('/b6', '/b7'); leavePage(); read('/c1', '/c2'); await settle();
+      out.before = sent.map((s) => s.u).slice(5);
+      sent[1].ok(); await settle();
+      out.after = sent.map((s) => s.u).slice(5);
+      return out;
+    }""")
+    assert got["slow"] == [["/a1", "/a2", "/a3", "/a4", "/a5"], 30000]
+    assert got["silent"] == [5, 1]
+    assert got["before"] == ["/c1"] and got["after"] == ["/c1", "/c2"]     # b6 and b7 were asked for earlier
+    pg.close()
+
+
 def test_failed_read_is_named(browser, server):
     """A read that fails is shown as a failure with its kind, never as an empty list."""
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
@@ -228,6 +363,72 @@ def test_dashboard_failure_is_not_shown_as_live(browser, server):
     pg.wait_for_selector(".page[data-page='policies'] h1")
     assert "대시보드 요약" not in pg.inner_text(".banners")
     ctx.close()
+
+
+def test_text_never_becomes_a_handler_or_a_script_address(browser, server):
+    """FAC builds its pages with its own h() (admin pages and education pages): the rule of HN.h in HSF 1.2.0 holds there too."""
+    pg = browser.new_page()
+    pg.goto(server + "/#/dashboard")
+    for module in ("core.js", "edu/dom.js"):
+        got = pg.evaluate("""async (m) => {
+          const { h } = await import('/js/' + m); let clicks = 0;
+          const el = h('a', { onclick: 'void 0', onClick: 'void 0', href: ' java\\tscript:void 0', title: 't' }, 'x');
+          const ok = h('a', { onclick: () => clicks++, href: '#/policies' }, 'x'); ok.addEventListener('click', (e) => e.preventDefault()); ok.click();
+          return [el.getAttributeNames(), ok.getAttribute('href'), clicks];
+        }""", module)
+        assert got == [["title"], "#/policies", 1], module
+    pg.close()
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_no_page_is_wider_than_the_smallest_phone(browser, server, lang):
+    """320 px: no page can be pushed sideways. What is wide (tables, code) scrolls inside its own box."""
+    ctx = browser.new_context(viewport={"width": 320, "height": 700})
+    ctx.add_init_script(f"localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','{lang}')")
+    pg = ctx.new_page()
+    pg.goto(server + "/#/dashboard")
+    pg.wait_for_selector(".page h1")
+    bad = {}
+    for route in pg.evaluate("[...document.querySelectorAll('.hn-nav a[data-id]')].map(a => a.dataset.id)"):
+        pg.evaluate("(r) => { location.hash = '#/' + r; }", route)
+        pg.wait_for_function("(r) => document.querySelector('.hn-nav a[aria-current=page]')?.dataset.id === r && document.querySelector('.page h1')", arg=route)
+        pg.wait_for_timeout(300)
+        over = pg.evaluate("(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; })()")
+        if over > 1:
+            bad[route] = over
+    assert not bad, bad
+    ctx.close()
+
+
+@pytest.mark.parametrize("design", ["classic", "ember"])
+def test_top_bar_on_phones(browser, server, design):
+    """The state of the change is visible in the top bar at every phone width (a button, or the dot when there is nothing to do),
+    no button is outside the window, the page keeps its name, and the bar takes two rows at most."""
+    now = time.time()
+    states = {"synced": {}, "off": {"live": {"state": "absent", "expected": True}}, "dirty": {"dirty": True},
+              "pending": {"pending": {"id": "t1", "target": "host", "started": now, "deadline": now + 600, "steps": []}}}
+    bad = []
+    for lang in ("ko", "en"):
+        for name, more in states.items():
+            ctx = browser.new_context(viewport={"width": 700, "height": 700})
+            ctx.add_init_script(f"localStorage.setItem('fac.design','{design}'); localStorage.setItem('fac.lang','{lang}'); localStorage.setItem('fac.target','host')")
+            body = {"pending": None, "dirty": False, "now": now, "last_event": None, "alerts": [], "live": {"state": "loaded", "expected": True}} | more
+            ctx.route("**/api/apply/status*", lambda r, _q, body=body: r.fulfill(json=body))
+            pg = ctx.new_page()
+            pg.goto(server + "/#/policies")
+            pg.wait_for_selector(f".visor.{name}")
+            for w in (320, 360, 390, 430, 480, 520, 600):
+                pg.set_viewport_size({"width": w, "height": 700})
+                pg.wait_for_timeout(120)
+                bad += [(lang, name, w, x) for x in pg.evaluate("""() => {
+                  const bar = document.querySelector('.hn-topbar'), seen = (e) => e.getBoundingClientRect().width > 5, out = [];
+                  if (bar.offsetHeight > 100) out.push('height ' + bar.offsetHeight);
+                  for (const b of bar.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && (r.left < 0 || r.right > innerWidth)) out.push('outside: ' + (b.ariaLabel || b.innerText)); }
+                  if (![...bar.querySelectorAll('.visor .vbtn, .visor .state-dot')].some(seen)) out.push('empty state');
+                  if (bar.querySelector('.hn-crumb').getBoundingClientRect().width < 48) out.push('no page name');
+                  return out; }""")]
+            ctx.close()
+    assert not bad, bad
 
 
 DETACHED = """function () {

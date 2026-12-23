@@ -1,4 +1,4 @@
-/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.0.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
+/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.2.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
    1. FAC's own CSS variables become aliases of the --hn-* tokens, so every existing page follows the four modes
       (Ember/Classic x light/dark). Firewall-specific colours stay FAC's: actions (NAT, IPS, reject), zones,
       categories and the dark instrument "scope". The primary button keeps Firewall Orange (FAC brand, ADOPTION §4).
@@ -37,24 +37,36 @@ body.hn { font-size: var(--fs-m); background: var(--hn-bg-side); }
 .hn-actions .fac-target { display: flex; align-items: center; gap: 6px; }
 .hn-actions .tb-label { font-size: var(--hn-fs-xs); color: var(--hn-text-3); white-space: nowrap; }
 .hn-actions .fac-lang { margin-left: 2px; }
-@media (max-width: 1180px) { .hn-actions .tb-label, .hn-actions .visor .vlabel { display: none; } }
+.hn-actions .visor .vbtn .short { display: none; }
+@media (max-width: 1180px) {
+  .hn-actions .tb-label { display: none; }
+  .hn-actions .visor { position: relative; }      /* the state word leaves the screen, not the page: a screen reader still says it */
+  .hn-actions .visor .vlabel { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (max-width: 860px) {
   .fac-main > .banners { margin: 0 -16px 12px; }
+  [data-design="ember"] .fac-main > .banners { margin-inline: -14px; }
+}
+/* also where the menu stands open beside a short bar (861 px and up): the name of the page keeps its place */
+@media (max-width: 960px) {
   .hn-actions .fac-lang button[aria-pressed="true"] { display: none; }   /* one button: the other language */
   .hn-actions .visor .vtgt, .hn-actions .visor .prompt { display: none; }
 }
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   .hn-actions .visor .vbtn:not(.primary) { display: none; }
   .hn-actions .seg button { padding-left: 7px; padding-right: 7px; }
 }
 /* the smallest phones: brightness stays in the layout picker, so its own button gives way; no button is ever squeezed */
 .hn-topbar > .hn-menu-btn, .hn-tools > * { flex: none; }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
+  .hn-actions .visor .vbtn .full { display: none; } .hn-actions .visor .vbtn .short { display: inline; }
   .hn-tools > button:first-child { display: none; }
   .hn-actions { gap: 6px; }
   .hn-actions .visor { padding-left: 8px; gap: 6px; }
-  /* the dots repeat what the buttons already say (pressed target, Apply/Confirm shown): they give way to the language */
-  .hn-actions .tgt-dot, .hn-actions .visor .state-dot { display: none; }
+  /* a dot that repeats what a button already says (pressed target, Apply/Confirm shown) gives way to the language; without a button
+     the dot is all that is left of the state (in sync, or the rules are not in the kernel) and stays */
+  .hn-actions .tgt-dot, .hn-actions .visor:is(.pending, .dirty) .state-dot { display: none; }
+  .hn-actions .visor:is(.synced, .off) { padding: 0 8px; }
   .hn-actions .seg button { padding-left: 5px; padding-right: 5px; font-size: 12px; }
 }
 

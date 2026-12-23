@@ -15,7 +15,7 @@ HN = ROOT / "frontend" / "hn"
 
 def test_vendored_foundation_is_unchanged():
     lock = json.loads((HN / "hn-foundation.lock.json").read_text())
-    assert lock["package"] == "hacknyang-shared-foundation" and lock["version"] == "1.0.0"
+    assert lock["package"] == "hacknyang-shared-foundation" and lock["version"] == "1.2.0"
     for rel, digest in lock["files"].items():
         assert hashlib.sha256((HN / rel).read_bytes()).hexdigest() == digest, f"{rel} was edited: change css/fac-hsf.css instead"
     assert not (HN / "fonts").exists()            # FAC serves its own copies of the two fonts (--no-fonts)
@@ -27,12 +27,17 @@ def test_brand_file_sets_only_the_brand_slots():
     assert names == {"hn-brand", "hn-brand-strong", "hn-brand-soft", "hn-brand-text", "hn-brand-ring"}
 
 
-def test_index_loads_the_foundation_before_the_page():
+def test_index_loads_the_foundation_where_hsf_says():
+    """HSF INTEGRATION: only the small boot script stops the first paint, the foundation is at the end of the body (no defer: the
+    console is drawn by script), and both have the same data- attributes or the two would disagree about the mode."""
     html = (ROOT / "frontend/index.html").read_text()
-    order = [html.index(x) for x in ('src="hn/dist/hn-foundation.js"', 'href="hn/dist/hn-foundation.css"', 'href="css/fac.brand.css"',
-                                      'href="css/app.css"', 'href="css/fac-hsf.css"', 'src="js/app.js"')]
+    order = [html.index(x) for x in ('src="hn/dist/hn-boot.js"', 'href="hn/dist/hn-foundation.css"', 'href="css/fac.brand.css"',
+                                      'href="css/app.css"', 'href="css/fac-hsf.css"', "</head>", 'id="app"', 'src="hn/dist/hn-foundation.js"', 'src="js/app.js"')]
     assert order == sorted(order)
-    assert 'data-hn-prefix="fac"' in html and 'data-hn-design="classic"' in html
+    tags = re.findall(r"<script[^>]*hn/dist/[^>]*>", html)
+    assert len(tags) == 2 and not any("defer" in t or "async" in t for t in tags)
+    own = [set(re.findall(r'data-hn-(?!auto)[\w-]+="[^"]*"', t)) for t in tags]
+    assert own[0] == own[1] == {'data-hn-prefix="fac"', 'data-hn-design="classic"'}
 
 
 def test_only_gui_files_are_compressed(tmp_path, monkeypatch):

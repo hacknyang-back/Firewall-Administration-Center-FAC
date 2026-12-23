@@ -4,7 +4,7 @@
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.4.3-D7263D" alt="v0.4.3">
+    <img src="https://img.shields.io/badge/version-v0.4.4-D7263D" alt="v0.4.4">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
@@ -19,16 +19,18 @@
 FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으로 컴파일해 Linux 커널에 적용합니다. 운영자는 콘솔에서 **어떤 규칙에 적중했는지**, **NAT가 주소와 포트를 어떻게 바꿨는지**, **적용 결과를 언제 확정해야 하는지** 확인합니다. 학습자는 같은 콘솔에서 적용 대상을 **Practice Lab**으로 바꿔, 네트워크 네임스페이스 안의 실제 트래픽으로 결과를 비교합니다.
 
 > [!WARNING]
-> **이전 버전을 쓰고 있다면 v0.4.3으로 올리세요.** v0.3.0과 v0.4.0-local.x의 방화벽 적용·복구·시작 과정과 로그인 세션 처리, v0.4.1의 앱 제어 스케줄과 IDS 이벤트 처리에 있던 문제를 고쳤습니다. v0.4.3은 화면 틀을 바꾼 버전이며 보안 수정은 v0.4.2와 같습니다. [업데이트 안내](SECURITY.md)
+> **이전 버전을 쓰고 있다면 v0.4.4로 올리세요.** v0.3.0과 v0.4.0-local.x의 방화벽 적용·복구·시작 과정과 로그인 세션 처리, v0.4.1의 앱 제어 스케줄과 IDS 이벤트 처리에 있던 문제를 고쳤습니다. v0.4.4는 공통 화면 틀의 화면 쪽 보안 수정을 담았습니다. [업데이트 안내](SECURITY.md)
 
 > [!IMPORTANT]
-> **실제 호스트 검증은 아직 남아 있습니다.** v0.4.3은 격리된 네트워크 네임스페이스의 실제 엔진과 자동 테스트로 확인했습니다. 실제 장비의 방화벽 적용, 자동 롤백, 재부팅, 실제 NIC는 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [남은 검증](NEXT.md)
+> **실제 호스트 검증은 아직 남아 있습니다.** v0.4.4는 격리된 네트워크 네임스페이스의 실제 엔진과 자동 테스트로 확인했습니다. 실제 장비의 방화벽 적용, 자동 롤백, 재부팅, 실제 NIC는 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [나중에 확인할 것](docs/TO_VERIFY.md)
 
 ![실습 랩을 대상으로 처리량, 세션, 차단 패킷, 보안 엔진 상태, 실시간 토폴로지, 위협 스트림을 보여 주는 대시보드](docs/screenshots/readme/dashboard.webp)
 
 ## v0.4에서 달라진 것
 
-**v0.4.3** (2026-12-23)은 관리 콘솔을 HackNyang 제품 공통 화면 틀(HackNyang Shared Foundation 1.0.0)로 옮긴 버전입니다. 메뉴와 위쪽 막대가 공통 틀이 되었고, **클래식**(기본)과 **엠버** 두 모양을 각각 밝게·어둡게 고를 수 있습니다. FAC의 주황색(Firewall Orange)과 이지스 마스코트, 메뉴는 그대로입니다. 확인 대기·롤백·차단 경고는 본문 맨 위에 고정되어 휴대폰 너비에서도 확인 버튼이 보입니다. 숨긴 탭은 갱신을 멈추고, 읽기가 멈추면 이유를 보여 줍니다. 방화벽 적용·확인·자동 복구의 동작과 보안 수정은 v0.4.2와 같습니다.
+**v0.4.4** (2026-12-23)는 공통 화면 틀을 HackNyang Shared Foundation 1.2.0으로 올리고 **좁은 화면**을 고친 버전입니다. 33개 화면 모두 320px 너비까지 옆으로 넘치지 않고, 위쪽 막대는 많아도 두 줄이며, 적용 상태와 확인 버튼이 늘 보입니다. 서버가 "+60초"에 답하지 않아도 확인과 롤백은 기다리지 않고 바로 갑니다. 클래식은 옅은 바탕 위의 흰 카드로 바뀌었습니다. 방화벽 적용·확인·자동 복구의 동작은 v0.4.3과 같습니다.
+
+**v0.4.3** (2026-12-23)은 관리 콘솔을 HackNyang 제품 공통 화면 틀로 옮긴 버전입니다. 메뉴와 위쪽 막대가 공통 틀이 되었고, **클래식**(기본)과 **엠버** 두 모양을 각각 밝게·어둡게 고를 수 있습니다. FAC의 주황색(Firewall Orange)과 이지스 마스코트, 메뉴는 그대로입니다. 확인 대기·롤백·차단 경고는 본문 맨 위에 고정되어 휴대폰 너비에서도 확인 버튼이 보입니다. 숨긴 탭은 갱신을 멈추고, 읽기가 멈추면 이유를 보여 줍니다. 방화벽 적용·확인·자동 복구의 동작과 보안 수정은 v0.4.2와 같습니다.
 
 **v0.4.2** (2026-12-21)는 요일을 지정한 앱 제어 스케줄과 IDS 이벤트 읽기를 고쳤습니다. v0.4.1에서 올렸다면 구성을 한 번 다시 적용하세요. 아래는 v0.4.0-local.2 이전과 비교한 전체 변화입니다.
 
@@ -47,7 +49,7 @@ flowchart LR
     LOCK -->|"확정 구성 복원"| DONE
 ```
 
-| 영역 | 이전 | v0.4.3 |
+| 영역 | 이전 | v0.4.4 |
 | --- | --- | --- |
 | 부팅과 복원 | FAC 서비스가 뜬 뒤 규칙을 올림 | 차단 룰셋을 먼저 올리고 확정 구성으로 바꿈. DNS·IPS 같은 보조 엔진은 실패해도 방화벽과 분리해 표시 |
 | 적용 창 | 엔진별 검증 결과 | 적용 대상과 **바뀌는 항목 목록**을 함께 보여 주고, 확인은 새 연결에서만 인정 |
@@ -57,11 +59,11 @@ flowchart LR
 | 앱 제어 스케줄 | 시간대에 따라 설정과 다른 시각에 동작 | 서버의 현지 요일과 시각 기준, 자정을 넘는 스케줄도 시작 요일을 따름 |
 | 접근성 | 출발지·목적지·서비스 선택에 마우스 필요 | 키보드만으로 정책을 만들 수 있음 |
 | 장기 운영 | 로그·캡처·리비전에 상한 없음 | 상한과 회전. 감사 로그는 지우지 않고 압축 |
-| 화면 틀 | FAC 전용 메뉴와 상단 막대, 라이트·다크 | HackNyang 공통 틀, 클래식·엠버 × 밝게·어둡게. 숨긴 탭은 갱신 멈춤, 읽기 30초 제한과 실패 이유 표시 |
+| 화면 틀 | FAC 전용 메뉴와 상단 막대, 라이트·다크 | HackNyang 공통 틀, 클래식·엠버 × 밝게·어둡게. 숨긴 탭은 갱신 멈춤, 읽기 30초 제한과 실패 이유 표시. 휴대폰 너비 320px까지 맞음 |
 
-| 확인한 것 | 이전 | v0.4.3 |
+| 확인한 것 | 이전 | v0.4.4 |
 | --- | --- | --- |
-| 백엔드·커널·보안 시험 | 497개 통과 | **556개 통과**, 실패 0 |
+| 백엔드·커널·보안 시험 | 497개 통과 | **557개 통과**, 실패 0 |
 | 실제 Lab에서 자동으로 끝까지 실행하는 실습 | 30개 중 25개 | **30개 모두** |
 | 화면 감사 | 372개 화면 | **720개 화면**(클래식 480, 엠버 240), 문제 0 |
 | 대시보드 CPU (v0.4.2 대비, 2026-12-22 측정) | 150 ms/s | **60 ms/s** |
@@ -117,7 +119,7 @@ flowchart LR
 
 ## 화면 갤러리
 
-모두 **v0.4.3에서 촬영한 실제 화면**입니다(2026-12-23, 클래식 모양). 격리된 Practice Lab에서 실제 nftables, conntrack, Suricata, dnsmasq에 테스트 트래픽을 흘리며 촬영했습니다. 주소는 문서용 주소(203.0.113.0/24 등)입니다.
+모두 **v0.4.4에서 촬영한 실제 화면**입니다(2026-12-23, 클래식 모양). 격리된 Practice Lab에서 실제 nftables, conntrack, Suricata, dnsmasq에 테스트 트래픽을 흘리며 촬영했습니다. 주소는 문서용 주소(203.0.113.0/24 등)입니다.
 
 ### 정책과 NAT
 
@@ -181,20 +183,21 @@ flowchart LR
 | **v0.4.1 릴리스** | 2026-12-21 · v0.4.1 | 백엔드·통합 **549 통과**, 브라우저·실습 **114 통과**, 실패 0 · 화면 480개 문제 0 · 새 설치와 업그레이드를 격리 환경에서 확인 |
 | **v0.4.2 릴리스** | 2026-12-21 · v0.4.2 | 백엔드·통합 **552 통과**, 브라우저·실습 **114 통과**, 실패 0 · 화면 80개 재확인 문제 0 · 배포 파일로 새 설치, v0.3.0과 v0.4.1에서 업그레이드를 격리 환경에서 확인 |
 | **v0.4.3 릴리스** | 2026-12-23 · v0.4.3 | 백엔드·통합 **556 통과**, 브라우저·실습 **132 통과**, 실패 0 · 화면 720개(클래식·엠버) 문제 0 · 출시 전 검토에서 결함 2건 수정 · 새 설치와 v0.4.2에서 업그레이드를 격리 환경에서 확인 |
+| **v0.4.4 릴리스** | 2026-12-23 · v0.4.4 | 백엔드·통합 **557 통과**, 브라우저·실습 **151 통과**, 실패 0 · 화면 720개(클래식·엠버) 문제 0, 320px 너비 넘침 0 · 새 설치, v0.4.3에서 업그레이드, 복구 패키지를 격리 환경에서 확인 |
 
-**검증하지 않은 것**: 실제 호스트 적용·자동 롤백, 재부팅 뒤 복원, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 자동화로 실행하지 않았으며 [NEXT.md](NEXT.md)에 순서대로 적었습니다.
+**검증하지 않은 것**: 실제 호스트 적용·자동 롤백, 재부팅 뒤 복원, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 할 일과 합격 기준은 [나중에 확인할 것](docs/TO_VERIFY.md)에 순서대로 적었습니다.
 
 ## Security & Trust
 
 FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을 어떤 도구로 검사했고 무엇을 고쳤으며 무엇을 검사하지 못했는지** 공개합니다. 이 기록은 안전을 보장하는 인증이 아닙니다.
 
-- **v0.4.3에서 다시 한 검사** (2026-12-23): Bandit과 Semgrep(새 지적 없음), pip-audit(알려진 취약점 0), Gitleaks(전체 이력과 릴리스 트리 0건), 입력 검증과 접근 통제 시험
+- **v0.4.4에서 다시 한 검사** (2026-12-23): Bandit(새 지적 없음), Semgrep(바뀐 화면 파일만, 새 지적 없음), pip-audit(알려진 취약점 0), Gitleaks(전체 이력 0건), 입력 검증과 접근 통제 시험
 - **다시 하지 않은 검사**: OWASP ZAP(DAST), ClamAV, strace 행위 관찰, 실제 AI 제공자 연결. 마지막 실행은 2026-12-10입니다. 그래서 콘솔의 보안 검증 화면은 "검증한 버전과 다름"을 표시합니다.
 - **마지막 전체 검사**: 2026-12-10, 커밋 `20d6190`. 공통 검사 10개 분야를 실행해 PASS 7, FIXED 2, ACCEPTED RISK 1(CSP의 인라인 스타일 허용).
 
-| 분야 | 마지막 전체 검사 (2026-12-10, `20d6190`) | v0.4.3 |
+| 분야 | 마지막 전체 검사 (2026-12-10, `20d6190`) | v0.4.4 |
 | --- | --- | --- |
-| SAST (Bandit, Semgrep) | PASS | 다시 실행 |
+| SAST (Bandit, Semgrep) | PASS | 다시 실행 (Semgrep은 바뀐 화면 파일만) |
 | 의존성 (pip-audit) | PASS | 다시 실행 |
 | 비밀정보 (Gitleaks) | PASS | 다시 실행 |
 | DAST (OWASP ZAP) | ACCEPTED RISK | 미실행 |
@@ -230,7 +233,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 09-A | Standalone AI Security & Regression | Completed |
 | 10-A | Local AI Research Release (`v0.4.0-local.1`, `local.2`) | Completed ([기록](docs/LOCAL_RELEASE.md)) |
 | 10-B | GitHub Backup | Completed |
-| 10-C | Aegis Hardening · **v0.4.1, v0.4.2, v0.4.3 정식 릴리스** (v0.4.3: HackNyang 공통셋 화면 틀) | Completed. 실제 호스트 검증 대기 |
+| 10-C | Aegis Hardening · **v0.4.1 ~ v0.4.4 정식 릴리스** (v0.4.3: HackNyang 공통셋 화면 틀, v0.4.4: HSF 1.2.0과 휴대폰 화면) | Completed. 실제 호스트 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -245,9 +248,9 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | N4 | 탭별 로그인의 사용성 개선 검토 (현재 방식 유지) | 사용 기록 수집 |
 | N5 | 공개판 v0.3.0 후속 보안 대응 | [업데이트 안내](SECURITY.md) 게시 |
 | N6 | 실사용에서 발견되는 추가 개선 사항 | 상시 |
-| N7 | 화면 성능의 남은 한계: 첫 화면이 v0.4.2보다 약 60~76 ms 늦음, 숨겼던 탭이 다시 보일 때 요청이 몰림 | 기록. 다른 장비와 실제 브라우저에서 측정 필요 |
+| N7 | 화면 성능의 남은 한계: 첫 화면이 v0.4.2보다 약 60~76 ms 늦음 | 기록. 다른 장비와 실제 브라우저에서 측정 필요 |
 
-개발은 v0.4.3에서 끝났습니다. 라이선스, AI 제공자 정책, v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
+기능 개발은 끝났습니다. 라이선스, AI 제공자 정책, v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
 
 ### AI 탑승 (선택 기능)
 
@@ -257,7 +260,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 - 변경은 사용자 승인 뒤에만 적용하고 모든 행동을 감사 로그에 남깁니다.
 - **본인 컴퓨터에서 본인 계정으로 쓰는 경우만 확인했습니다.** 여러 사람이 쓰거나 다른 사람에게 배포하려면 제공자 조건을 먼저 확인하세요.
 
-구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다. AI가 없는 기준선은 `v0.3.0` 태그로 보존하지만, 사용은 v0.4.3을 권합니다. 어댑터는 기본 설치에 들어가지 않습니다.
+구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다. AI가 없는 기준선은 `v0.3.0` 태그로 보존하지만, 사용은 v0.4.4를 권합니다. 어댑터는 기본 설치에 들어가지 않습니다.
 
 ## 빠른 시작
 
@@ -266,7 +269,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 ### 1. 설치와 환경 진단
 
 ```bash
-git clone --branch v0.4.3 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.4.4 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all
 sudo /opt/fac/run.sh --doctor
@@ -274,10 +277,10 @@ sudo /opt/fac/run.sh --doctor
 
 `--with-all`은 Suricata, dnsmasq, WireGuard 등 선택 엔진을 함께 설치합니다. 기본 설치 경로는 `/opt/fac`, 서비스는 `fac.service`입니다. 이미 설치한 VM에서 다시 실행하면 데이터, 구성, TLS 키, 관리자 비밀번호를 그대로 둔 채 프로그램만 바꿉니다. [설치 옵션과 백업·복원](docs/RESTORE.md)
 
-받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.4.3)의 `SHA256SUMS-v0.4.3.txt`로 설치본을 대조합니다.
+받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.4.4)의 `SHA256SUMS-v0.4.4.txt`로 설치본을 대조합니다.
 
 ```bash
-tests/security/integrity.sh check SHA256SUMS-v0.4.3.txt /opt/fac
+tests/security/integrity.sh check SHA256SUMS-v0.4.4.txt /opt/fac
 ```
 
 ### 2. 최초 로그인

@@ -244,7 +244,7 @@ export async function renderAppctrl(el, ctx) {
     const sec = input(8, { type: 'number', min: 2, max: 60, class: 'input sm', style: { width: '64px', flex: 'none' }, 'aria-label': t('app.ndpiSec') });
     const out = h('div');
     box.replaceChildren(panel(t('app.ndpi'), h('div.stack', { style: { gap: '10px' } },
-      h('div.row', { style: { gap: '6px' } }, ifSel, sec, h('span.faint', t('app.ndpiSec')), h('span.grow'),
+      h('div.row.wrap', { style: { gap: '6px' } }, ifSel, sec, h('span.faint', t('app.ndpiSec')), h('span.grow'),
         btn(t('app.ndpiRun'), { sm: true, kind: 'primary', icon: 'capture', onclick: async () => {
           const r = await api.post('/security/apps/ndpi', { target: tg, iface: ifSel.value, seconds: sec.getValue() || 8 });
           out.replaceChildren(!r.ok ? callout('warn', 'alert', h('p', r.error || 'nDPI failed'))

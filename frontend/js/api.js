@@ -15,6 +15,33 @@ export class ApiError extends Error {
 // limit here: an apply may take long, and its outcome is decided and kept by the server (confirm window, rollback).
 const READ_TIMEOUT_MS = 30000;
 
+// A browser opens at most six connections to one server (HTTP/1.1). Page reads take five at most, so when they hang, one is left for the
+// apply status, a confirm or a rollback. One page takes four at most: a tab that is shown again does not ask for everything in the same
+// moment, and what the page before left unanswered is not in the way of the page on the screen. Its reads are not cancelled: a save may
+// be waiting for one.
+const MAX_READS = 5, MAX_PAGE_READS = 4;
+let reading = 0, page = { reading: 0 };
+const waiting = [];
+function next() {
+  while (reading < MAX_READS) {
+    const can = waiting.filter((w) => w.page.reading < MAX_PAGE_READS);
+    const w = can.find((x) => x.page === page) || can[0];   // the page on the screen comes before the one that was left
+    if (!w) return;
+    waiting.splice(waiting.indexOf(w), 1);
+    reading += 1; w.page.reading += 1; w.go();
+  }
+}
+// The time limit counts from the call: when nothing answers, the whole page says so after 30 s, also what was still waiting for its turn.
+// Where answers do come, only slowly, a read that had to wait gets the whole time.
+async function inTurn(ask) {
+  const mine = page, called = Date.now();
+  await new Promise((go) => { waiting.push({ page: mine, go }); next(); });
+  const left = mine.answered >= called ? READ_TIMEOUT_MS : Math.max(1, called + READ_TIMEOUT_MS - Date.now());
+  try { const r = await ask(left); mine.answered = Date.now(); return r; } finally { reading -= 1; mine.reading -= 1; next(); }
+}
+/** The page on the screen is left: the next one takes its own turns. */
+export function leavePage() { page = { reading: 0 }; }
+
 // The login lives in this tab only and travels in a header. A cookie would also be sent to every other
 // web server on the same host, whatever its port.
 export const session = {
@@ -57,8 +84,12 @@ async function req(method, path, body, o) {
   return (r.headers.get('content-type') || '').includes('json') ? r.json() : r.text();
 }
 const client = (o) => ({
-  get: (p, more) => req('GET', p, undefined, { signal: AbortSignal.timeout(READ_TIMEOUT_MS), ...o, ...more }),
-  post: (p, b = {}) => req('POST', p, b, o),
+  /** ``urgent``: not one of the page reads that take turns: the apply status, the login, the configuration and the apply dialog */
+  get: (p, { urgent, ...more } = {}) => {
+    const ask = (ms = READ_TIMEOUT_MS) => req('GET', p, undefined, { signal: AbortSignal.timeout(ms), ...o, ...more });
+    return urgent ? ask() : inTurn(ask);
+  },
+  post: (p, b = {}, more) => req('POST', p, b, { ...o, ...more }),
   put: (p, b) => req('PUT', p, b, o),
   del: (p) => req('DELETE', p, undefined, o),
   blob: async (p) => (await send('GET', p, undefined, o)).blob(),

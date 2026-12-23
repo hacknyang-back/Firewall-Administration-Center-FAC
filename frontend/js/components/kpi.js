@@ -30,6 +30,7 @@ function cell(it) {
     const v = it.value == null ? '–' : String(it.value);
     // a word state ("Unapplied changes") wraps at a smaller size instead of being cut with an ellipsis
     val.classList.toggle('is-text', !/^[-–\d.,\s%]/.test(v));
+    val.classList.toggle('is-long', v.length > 10);   // an address: one line on a phone, in smaller figures
     val.title = v;
     put(val, h('span', v), it.unit ? h('small', it.unit) : null);
     note.textContent = it.note || '';

@@ -107,7 +107,7 @@ code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
 /* narrow screens: the text takes its own row and the buttons wrap below it, never off the edge (Confirm must stay reachable) */
 @media (max-width: 860px) {
   .banner { flex-wrap: wrap; row-gap: 8px; padding: 9px 16px; }
-  .banner .ptext, .banner .banner-text { flex: 1 1 calc(100% - 40px); }
+  .banner .ptext, .banner .banner-text, .banner > span:not([class]) { flex: 1 1 calc(100% - 40px); }
   .banner .grow { display: none; }
 }
 .countbar { height: 4px; border-radius: 2px; background: rgba(0,0,0,.08); width: 140px; overflow: hidden; }
@@ -799,7 +799,7 @@ button.ev-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--fac-orange); }
 .ev-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ev-title b { font-size: 12.5px; color: var(--scope-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sev { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 3px; flex: none; line-height: 16px; }
-.sev.s1 { background: var(--deny); color: #fff; } .sev.s2 { background: rgba(217,154,6,.25); color: #F2C14E; } .sev.s3 { background: #1C2836; color: var(--scope-text-2); }
+.sev.s1 { background: #C5333A; color: #fff; } .sev.s2 { background: rgba(217,154,6,.25); color: #F2C14E; } .sev.s3 { background: #1C2836; color: var(--scope-text-2); }
 .ev-flow { font-family: var(--font-mono); font-size: 11px; color: var(--scope-text-2); display: flex; gap: 5px; flex-wrap: wrap; }
 .ev-flow .arr { color: var(--scope-text-3); }
 .ev-detail { color: var(--scope-text-3); font-family: var(--font-ui); }
@@ -1013,8 +1013,20 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
   .page { padding: 14px 12px 40px; }
   .page-head { flex-wrap: wrap; align-items: flex-start; }
   .page-head h1 { font-size: 20px; }
-  .page-head .actions { margin-left: 0; justify-content: flex-start; }
+  .page-head .actions { margin-left: 0; justify-content: flex-start; min-width: 0; }
+  /* what does not fit beside the panel title or in one row goes below it: nothing is pushed off the page */
+  :is(.panel-head, .scope-head):has(.tools button) { flex-wrap: wrap; }
+  :is(.panel-head, .scope-head) .tools:has(button) { flex: 0 1 auto; flex-wrap: wrap; }
+  .page .seg { max-width: 100%; flex-wrap: wrap; }
 }
+/* two columns of about 150 px: a number with its unit ("25.8 Kbps") gets the row for itself, the small curve the next one */
+@media (max-width: 480px) {
+  .kpi { grid-template-areas: "lbl lbl" "val val" "note spark"; align-content: start; }
+  .kpi:has(.kpi-spark > svg) { grid-template-areas: "lbl lbl" "val val" "spark spark" "note note"; }
+  .kpi-spark { justify-self: start; padding: 4px 0 2px; }
+}
+@media (max-width: 480px) { .kpi-val.is-long { font-size: 16px; } .chip { height: auto; min-height: 21px; padding-block: 3px; white-space: normal; } }
+@media (max-width: 360px) { .kpi-val { font-size: 17px; } .kpi-val.is-long { font-size: 13.5px; } }
 
 /* Status vocabulary, shared by LEDs, chips, callouts and toasts: ok / warn / bad (deny) / info / off.
    Callouts carry the status in a left rule and the icon colour, not only the tint. */
@@ -1074,6 +1086,7 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .trust-detail dd { max-width: 95ch; }
 .trust-findings { min-width: 860px; }
 .trust-findings td { vertical-align: top; font-size: 13px; }
+.trust-findings td:first-child { white-space: nowrap; }
 .trust-limits { margin: 0; padding-left: 18px; line-height: 1.7; }
 .trust-legend dt { align-self: center; }
 .trust-source { margin: 4px 0 0; font-size: 12.5px; }
@@ -1090,6 +1103,15 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .trust-public-bar img { width: 40px; height: 35px; }
 .trust-public-bar .grow { flex: 1; }
 .trust-stack { display: grid; gap: 16px; }
+
+.flow4 { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }
+.flow4 > li { padding: 4px 14px; }
+.flow4 > li + li { border-left: 1px solid var(--border); }
+.flow4 > li > .faint { font-size: 12px; margin-top: 4px; }
+@media (max-width: 480px) { .flow4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; } .flow4 > li:nth-child(odd) { border-left: 0; } }
+.about-hero { display: flex; align-items: center; gap: 24px; padding: 28px; border: 0; background: var(--nav-bg); color: #C9D1DA; }
+.about-hero > img { width: 120px; height: 105px; flex: none; }
+@media (max-width: 480px) { .about-hero { flex-wrap: wrap; padding: 20px; gap: 14px; } }
 
 .chg-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .chg-list .bad { color: var(--deny-ink); }

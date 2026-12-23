@@ -17,7 +17,7 @@ import { errMsg, codeBlock, btn, callout } from './ui.js';
 
 registerStrings('ko', {
   'af.engines': '엔진별 검증 결과', 'af.steps': '엔진별 적용 단계', 'af.restored': '자동 복구된 엔진', 'af.rbResults': '엔진별 롤백 결과', 'af.extend': '+60초',
-  'af.extended': '확인 시간을 60초 늘렸습니다', 'af.ok': '통과', 'af.fail': '실패', 'af.skip': '건너뜀', 'af.cmds': '실행 명령 {n}개', 'af.checking': '엔진 검증 중…',
+  'af.extended': '확인 시간을 60초 늘렸습니다', 'af.extendLate': '"+60초"에 답이 없습니다. 늘어났는지 알 수 없으니 화면의 남은 시간을 기준으로 하세요.', 'af.ok': '통과', 'af.fail': '실패', 'af.skip': '건너뜀', 'af.cmds': '실행 명령 {n}개', 'af.checking': '엔진 검증 중…',
   'af.blocked': '검증을 통과하지 못해 적용할 수 없습니다', 'af.applyFail': '{engine} 적용 실패: 앞서 적용한 엔진을 이전 상태로 되돌렸습니다', 'af.autoRb': '확인 시간이 지나 자동으로 롤백했습니다',
   'af.rbTitle': '롤백 결과', 'af.applyTitle': '적용 결과', 'af.total': '전체 {ms} ms', 'af.noEngines': '검증할 추가 엔진이 없습니다',
   'af.changes': '이번에 바뀌는 것', 'af.noChanges': '실행 중인 구성과 같습니다.', 'af.firstApply': '이 대상에 처음 적용합니다. 후보 구성 전체가 새로 들어갑니다.',
@@ -27,7 +27,7 @@ registerStrings('ko', {
 });
 registerStrings('en', {
   'af.engines': 'Validation per engine', 'af.steps': 'Apply steps per engine', 'af.restored': 'Engines restored automatically', 'af.rbResults': 'Rollback per engine', 'af.extend': '+60 s',
-  'af.extended': 'Confirm window extended by 60 s', 'af.ok': 'passed', 'af.fail': 'failed', 'af.skip': 'skipped', 'af.cmds': '{n} commands', 'af.checking': 'Validating engines…',
+  'af.extended': 'Confirm window extended by 60 s', 'af.extendLate': 'There is no answer to "+60 s". It is not certain that the window was extended: go by the time left on the screen.', 'af.ok': 'passed', 'af.fail': 'failed', 'af.skip': 'skipped', 'af.cmds': '{n} commands', 'af.checking': 'Validating engines…',
   'af.blocked': 'Validation failed, so this cannot be applied', 'af.applyFail': '{engine} failed to apply: the engines applied before it were restored', 'af.autoRb': 'The confirm window expired and FAC rolled back automatically',
   'af.rbTitle': 'Rollback result', 'af.applyTitle': 'Apply result', 'af.total': 'total {ms} ms', 'af.noEngines': 'No additional engines to validate',
   'af.changes': 'What changes', 'af.noChanges': 'Same as the running configuration.', 'af.firstApply': 'First apply to this target: the whole candidate is new.',
@@ -129,7 +129,7 @@ async function openApply(tg) {
   const to = input(timeoutDefault, { type: 'number', min: 0, max: 3600 });
   const valBox = h('div', h('p.faint.sm', t('af.checking')));
   const chgBox = h('div', h('p.faint.sm', t('common.loading')));
-  Promise.all([api.get('/config/running?target=' + tg), api.get('/config')])
+  Promise.all([api.get('/config/running?target=' + tg, { urgent: true }), api.get('/config', { urgent: true })])
     .then(([run, cand]) => chgBox.replaceChildren(changeList(run, cand)), (e) => chgBox.replaceChildren(h('p.faint.sm', errMsg(e))));
   return new Promise((resolve) => {
     let sent = false;
@@ -179,20 +179,29 @@ async function openApply(tg) {
 
 let lastSteps = null;
 
-// Confirm, rollback and extend act on the one pending change, one at a time. A second click on the same action (in the
-// banner, the visor or the countdown) gets the answer of the first; another action waits for it, then runs on what is
-// pending by then (the server refuses a rollback or extend when nothing is pending any more).
-let acting = null, actingFn = null;
-const exclusive = (fn) => (...a) => {
-  if (acting && actingFn === fn) return acting;
-  const run = (acting || Promise.resolve()).catch(() => {}).then(() => fn(...a));
-  acting = run; actingFn = fn;
-  run.catch(() => {}).finally(() => { if (acting === run) { acting = null; actingFn = null; } });
+// Extend, confirm and rollback act on the change that is pending when they are clicked, and name it (id). A second click on the same
+// action (in the banner, the visor or the countdown) gets the answer of the first. Between different actions the later kind in this
+// list is the stronger one: it never waits for a weaker one, so a "+60 s" without an answer holds back neither a confirm nor a
+// rollback. A weaker one waits for a stronger one, because that decides. Their order is safe with the server: it takes one at a time
+// and refuses whatever arrives for a change that is no longer pending.
+const KINDS = ['extend', 'confirm', 'rollback'];
+const flying = new Map();   // kind -> { id, run, stop }
+const action = (kind, fn) => (arg) => {
+  const id = getApply().pending?.id;
+  const same = (k) => (flying.get(k)?.id === id ? flying.get(k) : null);
+  if (same(kind)) return same(kind).run;
+  if (kind !== 'extend') same('extend')?.stop.abort();   // more time is not needed any more: end it without a word
+  const stronger = KINDS.slice(KINDS.indexOf(kind) + 1).map((k) => same(k)?.run).filter(Boolean);
+  const stop = new AbortController();
+  const run = (async () => {
+    if (stronger.length) await Promise.allSettled(stronger);
+    try { return await fn(id, arg, stop); } finally { if (flying.get(kind)?.stop === stop) flying.delete(kind); }
+  })();
+  flying.set(kind, { id, run, stop });
   return run;
 };
 
-export const confirmNow = exclusive(async () => {
-  const id = getApply().pending?.id;
+export const confirmNow = action('confirm', async (id) => {
   let r;
   // only a connection made after the change proves that this browser still gets in; the server closes the older ones
   for (let i = 0; i < 10; i += 1) {
@@ -204,15 +213,22 @@ export const confirmNow = exclusive(async () => {
   if (r.ok) toast(t('apply.committed', { rev: r.revision }), 'ok'); else toast(r.error || t('err.unknown'), 'error');
   return r;
 });
-export const rollbackNow = exclusive(async () => {
-  const r = await api.post('/rollback', { id: getApply().pending?.id });
+export const rollbackNow = action('rollback', async (id) => {
+  const r = await api.post('/rollback', { id });
   await refreshApply();
   if (r.ok) toast(t('apply.rolledBack'), 'warn'); else toast(r.error || t('err.unknown'), 'error');
   if ((r.results || []).length) showResult(t('af.rbTitle'), h('div.mini-h', t('af.rbResults')), stepTimeline(r.results));
   return r;
 });
-export const extendNow = exclusive(async (seconds = 60) => {
-  const r = await api.post('/confirm/extend', { seconds, id: getApply().pending?.id });
+const EXTEND_WAIT_MS = 10000;
+export const extendNow = action('extend', async (id, seconds, stop) => {
+  let r, late = false;
+  const limit = setTimeout(() => { late = true; stop.abort(); }, EXTEND_WAIT_MS);
+  try { r = await api.post('/confirm/extend', { seconds, id }, { signal: stop.signal }); } catch (e) {
+    if (!stop.signal.aborted) throw e;
+    if (late) { toast(t('af.extendLate'), 'error'); refreshApply(); }   // it may still have arrived: the server's deadline is what counts
+    return { ok: false };
+  } finally { clearTimeout(limit); }
   await refreshApply();
   if (r.ok) toast(t('af.extended'), 'ok'); else toast(r.error || t('err.unknown'), 'error');
   return r;
@@ -250,10 +266,13 @@ export function countdownModal() {
   const extB = btn(t('af.extend'), { sm: true, icon: 'plus', attrs: { 'data-testid': 'confirm-extend' }, onclick: async () => { try { if ((await extendNow(60)).ok) total = null; } catch (e) { toast(errMsg(e), 'error'); } } });
   const stepsBox = h('div');
   const lost = h('div', { role: 'alert' });
-  let m;
+  const text = h('p.muted', { style: { margin: 0 } });
+  let m, shown;
   const tick = (st) => {
     const p = st.pending;
     if (!p) { close(); return; }
+    // another change can become the pending one while this is open (another tab): the buttons act on that one, so the text names it
+    if (shown !== p.id) { shown = p.id; total = null; stepsBox.replaceChildren(); text.textContent = t('apply.confirmBody', { target: tName(p.target || target.get()) }); }
     const s = secondsLeft(p);
     const msg = !st.lost ? '' : s === 0 ? t('af.lostOver') : t('af.lost');
     if (lost.textContent !== msg) lost.replaceChildren(msg ? callout('bad', 'alert', h('p', msg)) : '');
@@ -266,7 +285,7 @@ export function countdownModal() {
   };
   m = openModal({
     title: t('apply.confirmTitle'), dismissable: false, focusSelf: true,
-    body: h('div', h('p.muted', { style: { margin: 0 } }, t('apply.confirmBody', { target: tName(getApply().pending?.target || target.get()) })), num,
+    body: h('div', text, num,
       h('div.countbar', { style: { width: '100%' } }, bar), lost, h('div.extend-row', extB), stepsBox),
     footer: [rbB, confirmB],
     onClose: () => { openCountdown = null; off(); stop(); },
@@ -279,4 +298,6 @@ export function countdownModal() {
   const stop = window.HN.every(1000, () => { tick(getApply()); reading ||= refreshApply().finally(() => { reading = null; }); });
   function close() { if (openCountdown) m.close(); }
 }
+/** The login ended: the countdown cannot be dismissed and would lie over the login screen. The banner shows the change after signing in. */
+export function closeCountdown() { openCountdown?.close(); }
 export { errMsg };

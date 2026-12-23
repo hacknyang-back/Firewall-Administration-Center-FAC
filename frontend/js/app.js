@@ -1,11 +1,11 @@
 // HackNyang FAC admin console: frame (HackNyang Shared Foundation), banners, hash router, login.
 import { h, t, getLang, setLang, onLangChange, toast, navigate, getTheme, setTheme } from './core.js';
 import './strings.js';
-import { api, eduApi, isDraftOpen, session, target } from './api.js';
+import { api, eduApi, isDraftOpen, leavePage, session, target } from './api.js';
 import { icon } from './components/icons.js';
 import { CAT, empty, errorState, loading, btn } from './components/ui.js';
 import { onApply, startPolling, stopPolling, getApply, invalidateConfig, refreshApply } from './state.js';
-import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, extendNow } from './components/applyflow.js';
+import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, closeCountdown, extendNow } from './components/applyflow.js';
 
 /* ------------------------------------------------------------------ routes */
 const NAV = [
@@ -103,7 +103,7 @@ function renderVisor(st) {
   if (st.pending) {
     v.classList.add('pending');
     v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label),
-      h('button.vbtn.primary', { type: 'button', onclick: countdownModal }, t('pending.confirm')));
+      h('button.vbtn.primary', { type: 'button', onclick: countdownModal, 'aria-label': t('pending.confirm') }, h('span.full', t('pending.confirm')), h('span.short', t('common.confirm'))));
   } else if (st.dirty) {
     v.classList.add('dirty');
     const vb = h('button.vbtn', { type: 'button', onclick: () => validateNow().catch((e) => toast(String(e.message), 'error')) }, t('visor.validate'));
@@ -181,13 +181,14 @@ function renderBanner(st) {
 // An AI session is visible on every page, with one click to the stop controls.
 let aiRunning = false;
 // a failed read keeps the last known answer: "could not read" is not "no AI session" (the connection notice says the rest)
-async function checkAi() {
+const once = HN.createShare();   // asked by the frame, by its timer and by every page: one request at a time
+const checkAi = () => once('ai', async () => {
   if (showingLogin) return;
   try {
     const on = (await api.get('/agent/state?since=1000000')).session?.status === 'active';
     if (on !== aiRunning) { aiRunning = on; renderBanner(getApply()); }
   } catch { /* keep */ }
-}
+});
 
 let labUp = false;
 async function checkLab() {
@@ -226,13 +227,13 @@ function buildShell() {
   // the countdown of a pending change moves without the server; the AI notice is read on its own, slower clock
   shellTimers.push(HN.every(1000, () => { const st = getApply(); if (st.pending) renderBanner(st); }));
   shellTimers.push(HN.every(15000, checkAi));
-  checkAi();
   route();
+  checkAi();
 }
 let onApplyOff = null;
 
 /* ------------------------------------------------------------------ router */
-function stopPage() { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; }
+function stopPage() { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; leavePage(); }
 
 async function route() {
   if (!refs.content) return;
@@ -254,7 +255,8 @@ async function route() {
   const ctx = {
     api: r.edu ? eduApi : api, target, t, lang: getLang(), h, navigate, toast, params, query,
     onCleanup: (f) => cleanups.push(f),
-    // a page timer: only while the tab is shown, at once when it is shown again, never over a read that is still on its way
+    // a page timer: only while the tab is shown, never over a read that is still on its way; shown again, the timers whose value is
+    // older than their interval read one after another (100 ms apart), the others when they are due
     every: (ms, fn, opts) => { const stop = window.HN.every(ms, fn, opts); cleanups.push(stop); return stop; },
     isCurrent: () => seq === renderSeq,
     rerender: () => route(),
@@ -310,7 +312,7 @@ function openPalette() {
 
 /* ------------------------------------------------------------------ login */
 function renderLogin() {
-  stopPage(); stopPolling(); dropShell();
+  stopPage(); stopPolling(); dropShell(); closeCountdown();
   refs = {};
   const user = h('input.input', { id: 'login-user', name: 'username', autocomplete: 'username', value: 'admin', required: true });
   const pass = h('input.input', { id: 'login-pass', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
@@ -359,9 +361,9 @@ async function logout() {
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   try {
-    const s = await api.get('/session');   // unauthenticated probe: no 401 noise
+    const s = await api.get('/session', { urgent: true });   // unauthenticated probe: no 401 noise
     if (!s.authenticated) return renderLogin();
-    me = await api.get('/me');
+    me = await api.get('/me', { urgent: true });
   } catch (e) {
     if (e.status === 401) return renderLogin();
     root.replaceChildren(h('div', { style: { padding: '60px' } }, empty(t('err.title'), t('err.network'), btn(t('common.retry'), { icon: 'refresh', onclick: boot }), { error: true })));
@@ -369,8 +371,9 @@ async function boot() {
   }
   showingLogin = false;
   invalidateConfig();
+  startPolling();   // before the frame and the page: a tab that is shown again asks in the order in which its timers were started
   buildShell();
-  startPolling();
+  refreshApply();
   checkLab();
 }
 

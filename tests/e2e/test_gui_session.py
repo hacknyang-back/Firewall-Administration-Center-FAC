@@ -89,6 +89,27 @@ def swap_status(page, handler):
     page._status_route = handler
 
 
+def test_reads_that_hang_hold_back_neither_the_next_page_nor_the_apply_dialog_nor_the_login(pg, base):
+    """What a page left unanswered is not in the way of the next one, of the apply dialog or of a new login."""
+    held = []
+    for part in ("security", "analytics", "dns", "vpn", "qos", "agent"):
+        pg.route(f"**/api/{part}/**", lambda r: held.append(r))
+    pg.goto(base + "/#/threats")
+    pg.wait_for_timeout(1500)
+    assert len(held) >= 4
+    pg.set_default_timeout(5000)      # the reads above end after 30 s only
+    pg.locator(".visor .vbtn").last.click()
+    pg.locator(".modal :focus").wait_for()   # the dialog takes the keyboard a moment after it is drawn
+    pg.keyboard.press("Escape")
+    pg.goto(base + "/#/policies")
+    pg.get_by_text("LAN-to-Internet-Web").first.wait_for()
+    pg.locator(".hn-side-foot button").first.click()   # sign out
+    pg.fill("#login-pass", PW)
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".visor")
+    pg.get_by_text("LAN-to-Internet-Web").first.wait_for()
+
+
 def test_the_session_is_not_a_cookie_and_downloads_still_work(pg, base):
     assert pg.context.cookies() == []
     assert len(pg.evaluate("sessionStorage.getItem('fac.session')")) > 30
@@ -230,29 +251,131 @@ def test_an_apply_dialog_closed_with_escape_or_outside_opens_again(pg, base):
     for close in (lambda: pg.keyboard.press("Escape"), lambda: pg.locator(".scrim").click(position={"x": 5, "y": 5})):
         pg.get_by_role("button", name="Apply…").click()
         dlg.wait_for()
+        dlg.locator(":focus").wait_for()   # the dialog takes the keyboard a moment after it is drawn
         close()
         dlg.wait_for(state="detached")
     pg.get_by_role("button", name="Apply…").click()
     dlg.wait_for()
 
 
-def test_a_confirm_clicked_while_an_extension_is_on_its_way_is_still_sent(pg, base):
-    """Confirm, extend and roll back run one at a time, and a second action is never swallowed by the first."""
+def pending(page, now, id_="abc"):
+    status(page, pending={"id": id_, "target": "host", "started": now, "deadline": now + 40, "remaining": 40, "user": "admin", "message": "", "steps": []}, now=now)
+
+
+def hold_actions(page):
+    """Every confirm, rollback and extend is recorded and stays unanswered until the test answers it: sent = [(action, body, route)]."""
+    sent = []
+    for what, path in (("extend", "confirm/extend"), ("confirm", "confirm"), ("rollback", "rollback")):
+        page.route(f"**/api/{path}", lambda r, _q, what=what: sent.append((what, r.request.post_data_json, r)))
+    return sent
+
+
+def names(sent):
+    return [(w, b.get("id")) for w, b, _ in sent]
+
+
+@pytest.mark.parametrize("button,action,answer,said", [
+    ("Confirm (commit)", "confirm", {"ok": True, "revision": 8}, "Committed as revision 8"),
+    ("Roll back", "rollback", {"ok": True, "state": "rolled_back", "results": []}, "Rolled back")])
+@pytest.mark.parametrize("where", ["dialog", "banner"])
+def test_an_extension_without_an_answer_holds_nothing_back(pg, base, button, action, answer, said, where):
+    """"+60 s" gets no answer: a confirm or a rollback is sent at once, for the change on the screen, and gets its own answer.
+    The extension is given up without an error message about it."""
+    pending(pg, time.time())
+    pg.locator(".banner.pending").wait_for()
+    sent = hold_actions(pg)
+    if where == "dialog":
+        pg.locator(".visor .vbtn").click()
+        box = pg.get_by_role("dialog")
+    else:
+        box = pg.locator(".banner.pending")
+    box.get_by_role("button", name="+60 s").click()
+    pg.wait_for_timeout(200)
+    assert names(sent) == [("extend", "abc")]
+    box.get_by_role("button", name=button).click()
+    pg.wait_for_timeout(300)
+    assert names(sent) == [("extend", "abc"), (action, "abc")]
+    sent[1][2].fulfill(json=answer)
+    pg.locator(".toast", has_text=said).wait_for()
+    pg.wait_for_timeout(300)
+    assert pg.locator(".toast-error").count() == 0, pg.locator(".toasts").inner_text()
+
+
+def test_actions_name_the_change_that_was_on_the_screen(pg, base):
+    """A rollback does not wait for a confirm without an answer. A confirm clicked during a rollback waits for it (the rollback
+    decides) and still names the change it was clicked for, also when another change is pending by then."""
+    pending(pg, time.time())
+    bar = pg.locator(".banner.pending")
+    bar.wait_for()
+    sent = hold_actions(pg)
+    bar.get_by_role("button", name="Confirm (commit)").click()
+    pg.wait_for_timeout(200)
+    bar.get_by_role("button", name="Roll back").click()
+    pg.wait_for_timeout(300)
+    assert names(sent) == [("confirm", "abc"), ("rollback", "abc")]
+    sent[0][2].fulfill(json={"ok": False, "error": "nothing is waiting for confirmation"})
+    pg.wait_for_function("() => !document.querySelector('.banner.pending .btn.primary.busy')")
+    bar.get_by_role("button", name="Confirm (commit)").click()
+    pg.wait_for_timeout(300)
+    assert len(sent) == 2                                        # waits for the rollback
+    pending(pg, time.time(), "next")                             # by the time it ends another change is pending
+    sent[1][2].fulfill(json={"ok": True, "state": "rolled_back", "results": []})
+    pg.wait_for_timeout(600)
+    assert names(sent)[2:] == [("confirm", "abc")]               # the server refuses it: "another apply is pending now"
+
+
+def test_the_countdown_goes_when_the_login_ends(pg, base):
+    """The countdown cannot be dismissed. When the login ends while it is open it must not lie over the login screen: the way back to
+    the pending change is to sign in, and the banner shows it again."""
+    pending(pg, time.time())
+    pg.locator(".banner.pending").wait_for()
+    pg.locator(".visor .vbtn").click()
+    pg.get_by_role("dialog").wait_for()
+    assert call(pg, "POST", "/logout")["status"] == 200
+    pg.locator("#login-pass").wait_for()
+    assert pg.locator(".modal, .scrim").count() == 0
+    pg.set_default_timeout(5000)
+    pg.fill("#login-pass", PW)
+    pg.locator("form button[type=submit]").click()
+    pg.locator(".banner.pending").wait_for()
+
+
+def test_the_countdown_follows_the_pending_change(pg, base):
+    """While the countdown is open the pending change can become another one (another tab, another target): text, seconds and bar are its."""
     now = time.time()
-    status(pg, pending={"id": "abc", "target": "host", "started": now, "deadline": now + 40, "remaining": 40, "user": "admin", "message": "", "steps": []}, now=now)
-    pg.get_by_role("button", name="Confirm (commit)").first.wait_for()
+    pending(pg, now)
+    pg.locator(".banner.pending").wait_for()
     pg.locator(".visor .vbtn").click()
     dlg = pg.get_by_role("dialog")
-    sent, held = [], []
-    pg.route("**/api/confirm/extend", lambda r: (sent.append("extend"), held.append(r)))
-    pg.route("**/api/confirm", lambda r: (sent.append(("confirm", r.request.post_data_json)), r.fulfill(json={"ok": True, "revision": 8})))
-    dlg.get_by_test_id("confirm-extend").click()
-    dlg.get_by_role("button", name="Confirm (commit)").click()
-    pg.wait_for_timeout(500)
-    assert sent == ["extend"]                 # the confirm waits for the extension ...
-    held[0].fulfill(json={"ok": True})
-    pg.get_by_text("Committed as revision 8").wait_for()
-    assert sent == ["extend", ("confirm", {"id": "abc"})]    # ... and is then sent, not answered by it
+    dlg.get_by_text("Host", exact=False).first.wait_for()
+    before = dlg.locator("p.muted").inner_text()
+    status(pg, pending={"id": "next", "target": "lab", "started": now, "deadline": now + 400, "remaining": 400, "user": "admin", "message": "",
+                        "steps": [{"engine": "nftables", "ok": True, "ms": 1}]}, now=now)
+    pg.wait_for_function("(b) => document.querySelector('.modal p.muted').textContent !== b", arg=before)
+    assert "Practice Lab" in dlg.locator("p.muted").inner_text() and "Practice Lab" not in before
+    assert 380 < int(dlg.locator(".big-count").inner_text().rstrip("s")) <= 400
+    pg.wait_for_timeout(1200)
+    assert 90 < pg.evaluate("parseFloat(document.querySelector('.modal .countbar > i').style.width)") <= 100
+    assert dlg.locator("details").count() == 1
+
+
+def test_an_extension_without_an_answer_says_so_and_can_be_repeated(pg, base):
+    """After 10 s the button is free again and the screen says that the extension is not certain (never "extended")."""
+    pending(pg, time.time())
+    pg.clock.install()
+    pg.reload()
+    bar = pg.locator(".banner.pending")
+    pg.clock.run_for(5000)
+    bar.wait_for()
+    sent = hold_actions(pg)
+    bar.get_by_role("button", name="+60 s").click()
+    pg.clock.run_for(9000)
+    assert pg.locator(".toast").count() == 0
+    pg.clock.run_for(1500)
+    pg.get_by_text("no answer to").wait_for()
+    bar.get_by_role("button", name="+60 s").click()
+    pg.wait_for_timeout(200)
+    assert names(sent) == [("extend", "abc")] * 2
 
 
 def test_old_values_are_not_shown_as_live(pg, base):
