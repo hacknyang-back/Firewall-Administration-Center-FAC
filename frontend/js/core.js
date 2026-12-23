@@ -22,6 +22,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const SVG_TAGS = new Set(['svg', 'g', 'path', 'rect', 'circle', 'line', 'polyline', 'polygon', 'text', 'tspan', 'defs',
   'linearGradient', 'stop', 'marker', 'title', 'clipPath', 'use', 'ellipse', 'foreignObject', 'pattern', 'mask']);
 
+// The same rule as HN.h (HSF 1.2.0): a text value never becomes a handler or a script address.
+const inert = (k, v) => (/^on/i.test(k) && typeof v !== 'function')
+  || (/^(xlink:)?href$/i.test(k) && /^(java|vb)script:/i.test(String(v).replace(/[\0-\x20\s]/g, '')));
+
 export function h(tag, attrs, ...children) {
   if (attrs == null || typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs)) {
     if (attrs !== undefined && attrs !== null) children.unshift(attrs);
@@ -38,7 +42,7 @@ export function h(tag, attrs, ...children) {
   if (id) el.setAttribute('id', id);
   if (classes.length) el.setAttribute('class', classes.join(' '));
   for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false || k === 'svg') continue;
+    if (v === undefined || v === null || v === false || k === 'svg' || inert(k, v)) continue;
     if (k === 'class' || k === 'className') {
       const cur = el.getAttribute('class');
       const extra = Array.isArray(v) ? v.filter(Boolean).join(' ') : v;

@@ -333,6 +333,21 @@ def test_dashboard_failure_is_not_shown_as_live(browser, server):
     ctx.close()
 
 
+def test_text_never_becomes_a_handler_or_a_script_address(browser, server):
+    """FAC builds its pages with its own h() (admin pages and education pages): the rule of HN.h in HSF 1.2.0 holds there too."""
+    pg = browser.new_page()
+    pg.goto(server + "/#/dashboard")
+    for module in ("core.js", "edu/dom.js"):
+        got = pg.evaluate("""async (m) => {
+          const { h } = await import('/js/' + m); let clicks = 0;
+          const el = h('a', { onclick: 'void 0', onClick: 'void 0', href: ' java\\tscript:void 0', title: 't' }, 'x');
+          const ok = h('a', { onclick: () => clicks++, href: '#/policies' }, 'x'); ok.addEventListener('click', (e) => e.preventDefault()); ok.click();
+          return [el.getAttributeNames(), ok.getAttribute('href'), clicks];
+        }""", module)
+        assert got == [["title"], "#/policies", 1], module
+    pg.close()
+
+
 @pytest.mark.parametrize("lang", ["ko", "en"])
 def test_no_page_is_wider_than_the_smallest_phone(browser, server, lang):
     """320 px: no page can be pushed sideways. What is wide (tables, code) scrolls inside its own box."""
