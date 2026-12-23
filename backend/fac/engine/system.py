@@ -28,6 +28,7 @@ def get_links(ns: str | None = None) -> list[dict]:
         info = l.get("linkinfo", {})
         out.append({
             "name": name,
+            "index": l.get("ifindex"),
             "state": l.get("operstate"),
             "flags": l.get("flags", []),
             "mtu": l.get("mtu"),

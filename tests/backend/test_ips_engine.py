@@ -419,3 +419,13 @@ def test_a_block_that_nft_did_not_delete_stays_on_record(tmp_path, monkeypatch):
     err["text"] = "Error: Could not process rule: No such file or directory"
     assert bm.remove("lab", "198.51.100.7", source="ai")["ok"] and bm.is_blocked("lab", "198.51.100.7")  # not the AI's block
     assert bm.remove("lab", "198.51.100.7")["ok"] and not bm.is_blocked("lab", "198.51.100.7")
+
+
+def test_capture_sockets_are_counted_per_interface():
+    text = """sk               RefCnt Type Proto  Iface R Rmem   User   Inode
+00000000a1 3      3    0003   2     1 0      0      101
+00000000a2 3      3    0003   2     1 0      0      102
+00000000a3 3      3    0003   3     0 0      0      103
+00000000a4 3      3    88cc   4     1 0      0      104
+"""
+    assert suricata.capture_sockets(text) == {2: 2}  # not running, or for one protocol only (lldp): not a capture

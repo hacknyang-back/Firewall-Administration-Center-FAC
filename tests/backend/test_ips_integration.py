@@ -264,6 +264,17 @@ def test_ips_mode_inline_or_fallback(env):
     assert not blocked(d, "203.0.113.50")  # dropped by Suricata itself, not by active response
 
 
+def test_a_connection_right_after_the_start_is_seen(env):
+    # the control socket answers before the capture sockets are open: "started" must mean that nothing is missed any more
+    store, _, d, mon = env
+    cfg = store.candidate()
+    for n in range(4):
+        assert suricata.start(cfg, d, "lab", "ids")["ok"]
+        name = f"start{n}.example"
+        assert lab.http_probe("fac-lan", "203.0.113.60", 80, name)["result"]["ok"]
+        assert wait_for(mon, lambda: any(e.get("host") == name for e in mon.recent["http"]), 8), f"start {n}: the connection was not seen"
+
+
 def test_disable_ids_stops_engine(env):
     store, am, d, _ = env
     data = store.candidate().model_dump()

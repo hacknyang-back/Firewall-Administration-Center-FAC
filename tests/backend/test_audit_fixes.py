@@ -112,14 +112,15 @@ def test_unknown_revision_is_404_not_500(data_dir, monkeypatch):
 
 
 def test_lab_observe_returns_this_connections_conntrack_entry_among_many(monkeypatch):
-    # AUD-10: after many earlier labs the probe's own entry fell outside the first 10 -> "no conntrack entry"
+    # AUD-10: after many earlier labs the probe's own entry fell outside the first 10 -> "no conntrack entry";
+    # v0.4.5: and outside the first 2000 after a speed test with many short connections
     from fac.engine import lab
     old = [{"proto": "tcp", "orig": {"src": "192.168.10.10", "dst": "203.0.113.50", "sport": str(30000 + i), "dport": "80"},
-            "reply": {"src": "203.0.113.50"}} for i in range(15)]
+            "reply": {"src": "203.0.113.50"}} for i in range(2500)]
     mine = {"proto": "udp", "orig": {"src": "192.168.10.10", "dst": "203.0.113.50", "sport": "54321", "dport": "53"},
             "reply": {"src": "203.0.113.50"}}
     monkeypatch.setattr(system, "get_counters", lambda ns=None: {"counters": {}})
-    monkeypatch.setattr(system, "get_sessions", lambda ns=None, limit=2000: {"sessions": [*old, mine], "error": None})
+    monkeypatch.setattr(system, "get_sessions", lambda ns=None, limit=2000: {"sessions": [*old, mine][:limit], "error": None})
     r = lab._observe("fac-lan", "203.0.113.50", lambda: ({"ok": True, "local": ["192.168.10.10", 54321]}, "dig"))
     assert r["conntrack"][0] is mine and len(r["conntrack"]) == 10
 

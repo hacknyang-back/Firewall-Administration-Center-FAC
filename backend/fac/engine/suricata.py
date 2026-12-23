@@ -38,6 +38,7 @@ import re
 import shlex
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 from ..models import FacConfig
@@ -634,6 +635,8 @@ def start(cfg: FacConfig, data_dir, target: str, mode: str | None = None, wait: 
         procs.spawn(data_dir, PROC_NAME, cmd, ns=_ns(target), log=str(p["log"] / "suricata.out"))
         via = "procs"
     ok = wait_ready(data_dir, target, wait)
+    if ok and mode == "ids":
+        wait_capturing(cfg, target)
     st = status(data_dir, target)
     _save_state(p, {"mode": mode, "argv": cmd, "started": time.time(), "via": via, **(_loaded(p) if ok else {})})
     if not ok:
@@ -673,6 +676,26 @@ def wait_ready(data_dir, target: str, timeout: float = 60) -> bool:
             return True
         time.sleep(0.5)
     return False
+
+
+def capture_sockets(proc_net_packet: str) -> dict[int, int]:
+    """Pure: open AF_PACKET sockets that receive everything (``ETH_P_ALL``), per interface index."""
+    rows = [l.split() for l in proc_net_packet.splitlines()[1:]]
+    return dict(Counter(int(r[4]) for r in rows if len(r) > 5 and r[3] == "0003" and r[5] == "1"))
+
+
+def wait_capturing(cfg: FacConfig, target: str, timeout: float = 10) -> None:
+    """The control socket answers before the capture threads have opened their sockets: a connection made in between
+    is never seen. Ready = every monitored interface that is up has its sockets and no more are being added.
+    An interface that cannot be opened is retried by Suricata itself, so a timeout is not an error."""
+    ns, seen, t0 = _ns(target), None, time.time()
+    up = {l["index"] for l in system.get_links(ns) if l["name"] in monitor_interfaces(cfg) and "UP" in l["flags"]}
+    while time.time() - t0 < timeout:
+        now = capture_sockets(runner.run(["cat", "/proc/net/packet"], ns=ns, record=False).stdout)
+        if now == seen and up <= set(now):
+            return
+        seen = now
+        time.sleep(0.25)
 
 
 def sc(data_dir, target: str, command: str, timeout: float = 30) -> dict:

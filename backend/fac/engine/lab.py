@@ -270,7 +270,7 @@ def _observe(src: str, dst: str, fn) -> dict:
         if d > 0:
             hits.append({"rule": k, "chain": v["chain"], "packets": d})
     src_ip = host_ip(src)
-    sessions = [s for s in system.get_sessions(FW)["sessions"]
+    sessions = [s for s in system.get_sessions(FW, 1_000_000)["sessions"]
                 if s["orig"].get("dst") == dst or s["reply"].get("src") == dst or s["orig"].get("src") == src_ip]
     # conntrack -L is in hash order: after many earlier labs this connection's own entry
     # must not fall outside the first 10 (it did, and the GUI said "no conntrack entry")
