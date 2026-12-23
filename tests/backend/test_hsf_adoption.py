@@ -15,7 +15,7 @@ HN = ROOT / "frontend" / "hn"
 
 def test_vendored_foundation_is_unchanged():
     lock = json.loads((HN / "hn-foundation.lock.json").read_text())
-    assert lock["package"] == "hacknyang-shared-foundation" and lock["version"] == "1.1.0"
+    assert lock["package"] == "hacknyang-shared-foundation" and lock["version"] == "1.2.0"
     for rel, digest in lock["files"].items():
         assert hashlib.sha256((HN / rel).read_bytes()).hexdigest() == digest, f"{rel} was edited: change css/fac-hsf.css instead"
     assert not (HN / "fonts").exists()            # FAC serves its own copies of the two fonts (--no-fonts)
