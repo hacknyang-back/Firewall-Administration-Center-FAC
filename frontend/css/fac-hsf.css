@@ -69,6 +69,7 @@ body.hn { font-size: var(--fs-m); background: var(--hn-bg-side); }
   .hn-actions .visor:is(.synced, .off) { padding: 0 8px; }
   .hn-actions .seg button { padding-left: 5px; padding-right: 5px; font-size: 12px; }
 }
+@media (max-width: 340px) { .hn-actions { gap: 4px; } .hn-actions .seg button { padding-left: 4px; padding-right: 4px; } }  /* English, Confirm shown: 7px too wide for two rows */
 
 /* reduced motion: FAC's pages keep their 1 ms rule (end states of one-shot animations), the shared frame gets none at all:
    a 1 ms transition still animates for a frame and a menu that just appeared missed the focus (HSF 1.0.0 CHANGELOG) */
