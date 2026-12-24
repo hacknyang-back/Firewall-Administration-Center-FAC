@@ -490,3 +490,34 @@ def test_frame_leaves_nothing_behind(browser, server):
     assert b[1] - a[1] <= 60 and b[2] - a[2] <= 9, (a, b)  # all nodes and listeners, read after a collection
     assert not [p for p in pg.problems if "[hn-shell]" in p or "pageerror" in p], pg.problems
     ctx.close()
+
+
+def test_a_page_left_while_loading_stays_quiet(browser, server):
+    """The dashboard is left while it still waits for the configuration. When the answer comes it must not start its timers any more:
+    they used to go into the clean-up list of the next page, so the left dashboard kept asking the server and stayed in memory until
+    the next change of page (the cause of the now and then failing test_frame_leaves_nothing_behind)."""
+    ctx, pg = _open(browser, server, route="policies")
+    pg.wait_for_load_state("networkidle")
+    held, asked = [], []
+    pg.route("**/api/config", lambda r: held.append(r))
+    pg.on("request", lambda r: asked.append(r.url.split("/api")[-1]))
+    pg.evaluate("location.hash = '#/dashboard'")
+    for _ in range(80):
+        if held:
+            break
+        pg.wait_for_timeout(100)
+    assert held
+    pg.evaluate("location.hash = '#/addresses'")
+    pg.wait_for_timeout(300)
+    late = list(held)
+    for r in late:
+        r.continue_()
+    pg.unroute("**/api/config")
+    pg.wait_for_selector(".page[data-page='addresses'] h1")
+    pg.wait_for_timeout(1500)
+    asked.clear()
+    pg.wait_for_timeout(11000)       # the dashboard reads every 2, 4, 5 and 10 seconds
+    own = [u for u in asked if u.startswith(("/throughput", "/sessions", "/counters", "/dashboard", "/engines"))]
+    assert not own, own
+    assert not pg.problems, pg.problems
+    ctx.close()

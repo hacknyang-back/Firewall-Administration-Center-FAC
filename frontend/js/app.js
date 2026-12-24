@@ -237,12 +237,16 @@ function buildShell() {
 let onApplyOff = null;
 
 /* ------------------------------------------------------------------ router */
-function stopPage() { cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; leavePage(); }
+// the number goes up here, so that a page is over when it is left, also for the login screen, which no route() follows
+function stopPage() { renderSeq += 1; cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } }); cleanups = []; leavePage(); }
 
 async function route() {
   if (!refs.content) return;
   stopPage();
-  const seq = ++renderSeq;
+  const seq = renderSeq;
+  // A page goes on after its last await, even when it was left in the meantime. What it starts then must end at once: put into
+  // `cleanups` it would belong to the next page, and the left page would keep asking the server and stay in memory as long as that one.
+  const keep = (f) => { if (seq === renderSeq) cleanups.push(f); else { try { f(); } catch { /* ignore */ } } };
   const { page, params, query } = parseHash();
   const r = ROUTES[page];
   shell?.setActive(r ? page : null);   // menu, section pills and the path in the top bar
@@ -258,10 +262,10 @@ async function route() {
   el.append(loading());
   const ctx = {
     api: r.edu ? eduApi : api, target, t, lang: getLang(), h, navigate, toast, params, query,
-    onCleanup: (f) => cleanups.push(f),
+    onCleanup: keep,
     // a page timer: only while the tab is shown, never over a read that is still on its way; shown again, the timers whose value is
     // older than their interval read one after another (100 ms apart), the others when they are due
-    every: (ms, fn, opts) => { const stop = window.HN.every(ms, fn, opts); cleanups.push(stop); return stop; },
+    every: (ms, fn, opts) => { const stop = window.HN.every(ms, fn, opts); keep(stop); return stop; },
     isCurrent: () => seq === renderSeq,
     rerender: () => route(),
   };
@@ -270,7 +274,7 @@ async function route() {
     if (seq !== renderSeq) return;
     el.replaceChildren();
     const ret = await mod[r.fn](el, ctx);
-    if (typeof ret === 'function') cleanups.push(ret);
+    if (typeof ret === 'function') keep(ret);
   } catch (e) {
     if (seq !== renderSeq) return;
     console.warn('page failed', page, e);
