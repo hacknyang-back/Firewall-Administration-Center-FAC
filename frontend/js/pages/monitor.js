@@ -7,6 +7,7 @@ import { lineChart } from '../components/charts.js';
 import { confirmDialog, openDrawer } from '../components/overlay.js';
 import { icon } from '../components/icons.js';
 import { live } from '../components/live.js';
+import { endpoint } from '../components/eventfeed.js';
 import { zoneModel, sessionPair, appOf, groupBy } from '../components/netmodel.js';
 import { tupleViz } from '../components/natviz.js';
 import { catColor } from '../components/charts.js';
@@ -259,14 +260,14 @@ export async function renderFwlog(el, ctx) {
       { key: 'rule', label: t('log.rule'), render: (r) => (r.policy_id ? h('a', { href: '#/policies' }, `#${r.policy_id}`) : h('span.tag', r.rule)) },
       { key: 'in', label: t('log.in'), cls: 'mono' }, { key: 'out', label: t('log.out'), cls: 'mono' },
       { key: 'proto', label: t('common.protocol') },
-      { key: 'src', label: t('common.source'), cls: 'mono', render: (r) => `${r.src || ''}${r.spt ? ':' + r.spt : ''}` },
-      { key: 'dst', label: t('common.destination'), cls: 'mono', render: (r) => `${r.dst || ''}${r.dpt ? ':' + r.dpt : ''}` },
+      { key: 'src', label: t('common.source'), cls: 'mono', render: (r) => endpoint(r.src, r.spt) },
+      { key: 'dst', label: t('common.destination'), cls: 'mono', render: (r) => endpoint(r.dst, r.dpt) },
       { key: 'len', label: t('log.len'), num: true },
     ],
   });
   async function load() {
     try {
-      const d = await api.get('/logs/firewall?limit=500');
+      const d = await api.get('/logs/firewall?limit=500&target=' + target.get());
       srcNote.textContent = d.source ? t('log.source', { s: d.source }) : '';
       table.update(d.entries);
       wrap.replaceChildren(h('div.stack', { style: { gap: '14px' } },

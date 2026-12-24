@@ -30,6 +30,7 @@ class Auth:
         self.path = Path(data_dir) / "users.json"
         self.sessions: dict[str, dict] = {}
         self.fails: dict[str, list[float]] = {}
+        self.refused: dict[str, int] = {}  # client -> attempts refused since it was throttled
         self.lock = threading.Lock()
         if not self.path.exists():
             pw = os.environ.get("FAC_ADMIN_PASSWORD")
@@ -76,9 +77,11 @@ class Auth:
         with self.lock:
             if len(self.fails) > 10_000:  # forget addresses whose failures have aged out
                 self.fails = {k: v for k, v in self.fails.items() if v and v[-1] > now - LOGIN_WINDOW_SEC}
+                self.refused = {k: n for k, n in self.refused.items() if k in self.fails}
             f = [t for t in self.fails.get(client, []) if t > now - LOGIN_WINDOW_SEC]
             self.fails[client] = f
             if len(f) >= LOGIN_MAX_FAILS:
+                self.refused[client] = self.refused.get(client, 0) + 1
                 return int(f[0] + LOGIN_WINDOW_SEC - now) + 1
             f.append(now)
             return 0
@@ -110,6 +113,11 @@ class Auth:
             return None
         s["exp"] = now + SESSION_TTL
         return s["user"]
+
+    def known(self, tok: str | None) -> bool:
+        """Is this a live session? Unlike ``check`` it does not count as activity."""
+        s = self.sessions.get(tok or "")
+        return bool(s) and min(s["exp"], s["end"]) >= time.time()
 
     def logout(self, tok: str | None) -> None:
         self.sessions.pop(tok or "", None)

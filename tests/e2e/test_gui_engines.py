@@ -111,12 +111,12 @@ def lab():
             _req(base, "POST", "/lab/http", {"src": "fac-wan", "ip": "203.0.113.1", "user_agent": "sqlmap/1.7"})
         _req(base, "POST", "/lab/http", {"ip": "203.0.113.66", "host": "malware.badcat.example"})
         _req(base, "POST", "/lab/tls", {"ip": "203.0.113.66", "sni": "c2.badcat.example"})
-        # (no streamcat DNS query: see backend issue - an app-DNS alert currently quarantines the *client*)
         for name in ("ads.tracker.example", "p2pshare.example", "www.example.com"):
             _req(base, "POST", "/lab/dns", {"name": name})
-        _req(base, "POST", "/lab/bulk", {"src": "fac-lan", "ip": "203.0.113.60", "seconds": 2}, timeout=30)
+        # the traffic runs between two samples: a sample counts what was added since the one before it
         _req(base, "POST", "/analytics/sample?target=lab", {})
-        time.sleep(2)
+        time.sleep(1.1)     # (two samples within a second are one)
+        _req(base, "POST", "/lab/bulk", {"src": "fac-lan", "ip": "203.0.113.60", "seconds": 2}, timeout=30)
         _req(base, "POST", "/analytics/sample?target=lab", {})
         yield base
     finally:

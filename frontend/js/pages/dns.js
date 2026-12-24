@@ -29,7 +29,7 @@ registerStrings('ko', {
   'dns.upstream': '상위 DNS 서버', 'dns.upstreamHint': '한 줄에 하나 (ip 또는 ip#port)', 'dns.dohIps': 'DoH 서버 주소(tcp/443 차단)', 'dns.cats': '차단 분류', 'dns.catsSub': '내장 목록 · 켜고 끄면 후보 구성에 반영',
   'dns.blocked': '차단 도메인', 'dns.blockedHint': '한 줄에 하나 · 하위 도메인 포함', 'dns.allowList': '허용 도메인(예외)', 'dns.allowHint': '차단 분류 안에서도 이 도메인은 허용됩니다',
   'dns.lists': '가져온 목록', 'dns.import': '목록 가져오기', 'dns.listName': '이름', 'dns.listCat': '분류', 'dns.srcUrl': 'URL', 'dns.srcPath': '서버 경로', 'dns.srcPaste': '붙여넣기', 'dns.importBtn': '가져오기',
-  'dns.imported': '{name}: 도메인 {n}개 (거부 {r})', 'dns.noLists': '가져온 목록이 없습니다', 'dns.noListsText': 'hosts, AdBlock(||d^), dnsmasq, 도메인 목록 형식을 URL·경로·붙여넣기로 가져올 수 있습니다.',
+  'dns.httpList': 'http 주소에서 받은 목록입니다. 중간에서 누가 바꿨을 수 있으니 https 주소를 쓰세요.', 'dns.imported': '{name}: 도메인 {n}개 (거부 {r})', 'dns.noLists': '가져온 목록이 없습니다', 'dns.noListsText': 'hosts, AdBlock(||d^), dnsmasq, 도메인 목록 형식을 URL·경로·붙여넣기로 가져올 수 있습니다.',
   'dns.saved': 'DNS 필터 설정을 후보 구성에 저장했습니다', 'dns.preview': 'dnsmasq.conf', 'dns.blHead': 'blocklist.conf (앞부분)', 'dns.warnings': '경고',
   'dns.notInstalled': 'dnsmasq가 설치되어 있지 않습니다', 'dns.notInstalledText': '설치: sudo apt install dnsmasq-base (FAC가 자체 인스턴스를 실행합니다).', 'dns.off': 'DNS 필터가 꺼져 있습니다', 'dns.offText': '"차단 정책" 탭에서 켜고 적용하세요.',
   'dns.count': '{n}개', 'dns.entriesN': '{n}개 항목',
@@ -50,7 +50,7 @@ registerStrings('en', {
   'dns.upstream': 'Upstream DNS servers', 'dns.upstreamHint': 'one per line (ip or ip#port)', 'dns.dohIps': 'DoH server addresses (tcp/443 blocked)', 'dns.cats': 'Block categories', 'dns.catsSub': 'bundled lists · toggling writes the candidate',
   'dns.blocked': 'Blocked domains', 'dns.blockedHint': 'one per line · includes sub-domains', 'dns.allowList': 'Allowed domains (exceptions)', 'dns.allowHint': 'allowed even inside a blocked category',
   'dns.lists': 'Imported lists', 'dns.import': 'Import a list', 'dns.listName': 'Name', 'dns.listCat': 'Category', 'dns.srcUrl': 'URL', 'dns.srcPath': 'Server path', 'dns.srcPaste': 'Paste', 'dns.importBtn': 'Import',
-  'dns.imported': '{name}: {n} domains ({r} rejected)', 'dns.noLists': 'No imported lists', 'dns.noListsText': 'Import hosts, AdBlock (||d^), dnsmasq or plain domain lists from a URL, a server path or pasted text.',
+  'dns.httpList': 'This list came from an http address: anyone on the way could have changed it. Use an https address.', 'dns.imported': '{name}: {n} domains ({r} rejected)', 'dns.noLists': 'No imported lists', 'dns.noListsText': 'Import hosts, AdBlock (||d^), dnsmasq or plain domain lists from a URL, a server path or pasted text.',
   'dns.saved': 'DNS filter settings saved to the candidate', 'dns.preview': 'dnsmasq.conf', 'dns.blHead': 'blocklist.conf (head)', 'dns.warnings': 'Warnings',
   'dns.notInstalled': 'dnsmasq is not installed', 'dns.notInstalledText': 'Install: sudo apt install dnsmasq-base (FAC runs its own instance).', 'dns.off': 'The DNS filter is off', 'dns.offText': 'Turn it on in "Block policy" and apply.',
   'dns.count': '{n}', 'dns.entriesN': '{n} entries',
@@ -218,16 +218,17 @@ async function policyTab(box, ctx, tg) {
   }));
   paintCats();
   const hint = h('div');
-  const collect = () => ({ ...d, enabled: c.enabled.getValue(), block_mode: c.block_mode.value, force_redirect: c.force_redirect.getValue(), block_dot: c.block_dot.getValue(), safe_search: c.safe_search.getValue(),
+  const collect = () => ({ enabled: c.enabled.getValue(), block_mode: c.block_mode.value, force_redirect: c.force_redirect.getValue(), block_dot: c.block_dot.getValue(), safe_search: c.safe_search.getValue(),
     log_queries: c.log_queries.getValue(), cache_size: c.cache_size.getValue() ?? 10000, zones: c.zones.getValue(), upstream: c.upstream.getValue(), doh_block_ips: c.doh_block_ips.getValue(),
     blocked_domains: c.blocked_domains.getValue(), allowed_domains: c.allowed_domains.getValue(), categories: cats.map((x) => x.id).filter((id) => selCats.has(id)) });
   const save = btn(t('common.save'), { kind: 'primary', onclick: async () => {
-    try { await saveSection('dns_filter', collect()); toast(t('dns.saved'), 'ok'); hint.replaceChildren(applyHint()); } catch (e) { toast(errMsg(e), 'error'); }
+    // on top of what is saved now: a list imported since this page was opened stays in
+    try { await saveSection('dns_filter', { ...(await getConfig(true)).dns_filter, ...collect() }); toast(t('dns.saved'), 'ok'); hint.replaceChildren(applyHint()); } catch (e) { toast(errMsg(e), 'error'); }
   } });
   const listsBox = h('div');
   function paintLists() {
     listsBox.replaceChildren(lists.length ? dataTable({ rows: lists, columns: [
-      { key: 'name', label: t('dns.listName'), render: (r) => h('strong.mono', r.name) }, { key: 'category', label: t('dns.listCat') },
+      { key: 'name', label: t('dns.listName'), render: (r) => h('div', h('strong.mono', r.name), r.warning ? h('div', { style: { fontSize: '12px', color: 'var(--warn-ink)' } }, t('dns.httpList')) : null) }, { key: 'category', label: t('dns.listCat') },
       { key: 'count', label: t('dns.entries'), num: true, render: (r) => fmtNum(r.count) }, { key: 'rejected', label: '✕', num: true },
       { key: 'source', label: t('common.source'), render: (r) => h('span.mono.faint', { style: { fontSize: '12px' } }, String(r.source || '').slice(0, 48)) },
       { key: 'time', label: t('common.time'), render: (r) => fmtTime(r.time) },
@@ -249,6 +250,7 @@ async function policyTab(box, ctx, tg) {
     if (srcKind === 'url') body.url = url.getValue(); else if (srcKind === 'path') body.path = path.getValue(); else body.content = paste.value;
     const r = await api.post('/dns/lists', body);
     toast(t('dns.imported', { name: r.name, n: fmtNum(r.count), r: fmtNum(r.rejected || 0) }), 'ok');
+    if (r.warning) toast(t('dns.httpList'), 'warn');
     lists = await api.get('/dns/lists'); paintLists(); hint.replaceChildren(applyHint());
   } });
   box.replaceChildren(h('div.stack', { style: { gap: '14px' } }, hint,

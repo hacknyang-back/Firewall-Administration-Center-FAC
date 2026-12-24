@@ -25,6 +25,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import shlex
 import threading
 import time
 
@@ -323,7 +324,7 @@ def diff(cfg: FacConfig, state: dict) -> list[dict]:
     links = state["links"]
 
     def add(op, argv, why, benign=None):
-        ops.append({"op": op, "argv": argv, "cmd": " ".join(argv), "why": why, "benign": benign})
+        ops.append({"op": op, "argv": argv, "cmd": shlex.join(argv), "why": why, "benign": benign})
 
     wanted = {i.name for i in cfg.interfaces}
     # FAC VLANs that are no longer configured
@@ -381,7 +382,7 @@ def run_ops(ops: list[dict], ns: str | None) -> tuple[bool, list[dict]]:
         r = runner.run(o["argv"], ns=ns)
         benign = (not r.ok) and o.get("benign") and o["benign"] in r.stderr
         ok = r.ok or bool(benign)
-        out.append({"cmd": " ".join(r.argv), "ok": ok, "err": r.stderr.strip()[:300], "why": o.get("why")})
+        out.append({"cmd": r.cmdline, "ok": ok, "err": r.stderr.strip()[:300], "why": o.get("why")})
         if not ok:
             return False, out
     return True, out
@@ -394,7 +395,7 @@ def restore_ops(snap: dict, now: dict, names: set[str]) -> list[dict]:
     ops: list[dict] = []
 
     def add(argv, why, benign=None):
-        ops.append({"argv": argv, "cmd": " ".join(argv), "why": why, "benign": benign})
+        ops.append({"argv": argv, "cmd": shlex.join(argv), "why": why, "benign": benign})
 
     old, cur = snap["links"], now["links"]
     for n in sorted(names):
@@ -477,8 +478,8 @@ _MGMT: dict[str, float] = {}
 
 
 def note_mgmt_ip(ip: str | None) -> None:
-    """Remember the local address the GUI/API was reached through (set by the
-    netops router middleware)."""
+    """Remember the local address a logged-in GUI/API session reaches this machine through (deps.current_user):
+    an apply must not take it away."""
     if ip:
         try:
             _MGMT[str(ipaddress.ip_address(ip))] = time.time()

@@ -245,6 +245,11 @@ class QosClass(BaseModel):
 
     _n = field_validator("name")(lambda cls, v: _check_name(v))
 
+    @field_validator("match_address")
+    @classmethod
+    def _addr(cls, v: list[str]) -> list[str]:
+        return [x if NAME_RE.match(x) else _net(x) for x in v]
+
     @field_validator("match_dscp", "set_dscp")
     @classmethod
     def _dscp(cls, v):
@@ -469,6 +474,20 @@ class WireGuard(BaseModel):
         return self
 
 
+# SIDs of the generated application rules: BASE + num*10 + k (first three domains, protocol), MORE + num*100_000 + k (the rest)
+APP_SID_BASE, APP_SID_MORE = 9_200_000, 920_000_000
+CUSTOM_APP_NUM = 900  # first number of custom apps; the built-in catalogue stays below
+
+
+def sid_app_num(sid: int) -> int | None:
+    """The number of the application whose generated rule has this SID (None = not an application rule)."""
+    if APP_SID_BASE <= sid < APP_SID_BASE + 100_000:
+        return (sid - APP_SID_BASE) // 10
+    if APP_SID_MORE <= sid < APP_SID_MORE + 10_000 * 100_000:
+        return (sid - APP_SID_MORE) // 100_000
+    return None
+
+
 RULE_ACTIONS = ("alert", "drop", "reject", "rejectsrc", "rejectdst", "rejectboth", "pass")
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}\Z")
 DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(\*\.)?([a-z0-9-]{1,63}\.)*[a-z0-9-]{1,63}\Z")
@@ -482,7 +501,7 @@ def _check_cidrs(v: list[str]) -> list[str]:
 
 class ActiveResponse(BaseModel):
     """IPS-style blocking that works without NFQUEUE: matching Suricata alerts put
-    the offending address into the nft set ``fac_block4/6`` (with a timeout)."""
+    the offending address, or the pair of a client and a server, into an nft set (with a timeout)."""
 
     enabled: bool = True
     severity_threshold: int = Field(default=0, ge=0, le=4)  # 0 = off; else block alerts with severity <= N
@@ -588,6 +607,7 @@ class AppRule(BaseModel):
 
 class CustomApp(BaseModel):
     id: str
+    num: Optional[int] = Field(default=None, ge=CUSTOM_APP_NUM, le=9999)  # SID block; given once, never moves
     name: str = ""
     category: str = "custom"
     domains: list[str] = Field(default_factory=list)  # "example.com" matches it and its sub-domains
@@ -730,4 +750,25 @@ class FacConfig(BaseModel):
                         errs.append(f"nat {n.id}: unknown address {a}")
         if errs:
             raise ValueError("; ".join(errs))
+        self._number_custom_apps()
         return self
+
+    def _number_custom_apps(self) -> None:
+        """Give every custom app a number of its own (its SIDs) and forget the rule overrides of deleted apps."""
+        apps, lists = self.app_control.custom_apps, (self.ips.disabled_sids, self.ips.drop_sids, self.ips.active_response.sids)
+        if apps and all(a.num is None for a in apps):  # stored by 0.4.4 or earlier: the number was the position
+            for i, a in enumerate(apps):
+                a.num = CUSTOM_APP_NUM + i
+        taken = {sid_app_num(s) for sids in lists for s in sids}
+        used: set[int] = set()
+        for a in apps:
+            if a.num in used:
+                a.num = None
+            if a.num is not None:
+                used.add(a.num)
+        for a in apps:
+            if a.num is None:  # not a number whose old rule overrides are still stored
+                a.num = next(n for n in range(CUSTOM_APP_NUM, 10_000) if n not in used and n not in taken)
+                used.add(a.num)
+        for sids in lists:
+            sids[:] = [s for s in sids if (n := sid_app_num(s)) is None or n < CUSTOM_APP_NUM or n in used]

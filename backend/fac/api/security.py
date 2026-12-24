@@ -7,7 +7,6 @@ See docs/dev-notes/security-engines.md for request/response examples.
 """
 from __future__ import annotations
 
-import ipaddress
 import threading
 import time
 from pathlib import Path
@@ -18,9 +17,9 @@ from pydantic import BaseModel, Field
 
 from ..deps import Ctx, ctx, current_user
 from ..engine.apply import live_config
-from ..engine import appctl, ids, runner, suricata
+from ..engine import appctl, dnsfilter, ids, runner, suricata, system
 from ..engine.analytics import auto_step, get_db, resolve_period
-from ..models import AppRule
+from ..models import AppRule, _ip
 
 router = APIRouter(prefix="/api/security", tags=["security"])
 Target = Literal["host", "lab"]
@@ -94,38 +93,53 @@ def status(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(curre
     return {**st, "configured": {"enabled": cfg.ips.enabled, "mode": cfg.ips.mode,
                                  "effective_mode": suricata.effective_mode(cfg),
                                  "interfaces": suricata.monitor_interfaces(cfg),
-                                 "home_net": suricata.home_net(cfg),
+                                 "home_net": suricata.home_net(cfg, system.get_links(_ns(target))),
                                  "active_response": cfg.ips.active_response.model_dump()},
             "eve_counts": dict(m.counts), "engine_stats": (m.last_stats or {}).get("stats"),
             "blocks_active": len(bl["active"]), "app_control": {"enabled": cfg.app_control.enabled,
                                                                  "rules": len(cfg.app_control.rules)}}
 
 
-@router.post("/ids/start")
+def _engine_free(c: Ctx = Depends(ctx)):
+    """Starting, stopping and reloading the engine by hand never mixes with a running apply or rollback."""
+    if not c.am.lock.acquire(blocking=False):
+        raise HTTPException(409, "an apply or a rollback is running; try again when it is done")
+    try:
+        yield
+    finally:
+        c.am.lock.release()
+
+
+@router.post("/ids/start", dependencies=[Depends(_engine_free)])
 def ids_start(body: StartReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     cfg = _cfg(c, body.target).model_copy(deep=True)
     cfg.ips.enabled = True
     if body.mode:
         cfg.ips.mode = body.mode
     mode = suricata.effective_mode(cfg)
+    if mode == "ips" and not runner.run(["nft", "list", "chain", "inet", "fac", "ips"], ns=_ns(body.target), record=False).ok:
+        raise HTTPException(409, "the loaded ruleset sends no traffic to an inline engine: turn IPS on, choose the policies "
+                                 "to inspect and apply (or start it in IDS mode)")
     info = suricata.write_config(cfg, c.data_dir, body.target, mode)
     t = suricata.test_config(c.data_dir, body.target)
     if not t["ok"]:
         raise HTTPException(400, f"suricata -T failed: {t['error']}")
     r = suricata.start(cfg, c.data_dir, body.target, mode)
     c.store.audit(u, "ids-start", f"target={body.target} mode={mode} ok={r['ok']}", ok=r["ok"])
+    if not r["ok"]:
+        raise HTTPException(502, f"suricata did not start: {r.get('error')} {(r.get('log') or '')[-300:]}".strip())
     _monitor(c, body.target)
     return {**r, "config": info}
 
 
-@router.post("/ids/stop")
+@router.post("/ids/stop", dependencies=[Depends(_engine_free)])
 def ids_stop(body: TargetReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     r = suricata.stop(c.data_dir, body.target)
     c.store.audit(u, "ids-stop", f"target={body.target}")
     return r
 
 
-@router.post("/ids/reload")
+@router.post("/ids/reload", dependencies=[Depends(_engine_free)])
 def ids_reload(body: TargetReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     """Regenerate rule files from the target's running config and hot-reload them."""
     cfg = _cfg(c, body.target)
@@ -135,6 +149,8 @@ def ids_reload(body: TargetReq, c: Ctx = Depends(ctx), u: str = Depends(current_
     info = suricata.write_config(cfg, c.data_dir, body.target, st.get("mode") or suricata.effective_mode(cfg))
     r = suricata.reload_rules(c.data_dir, body.target)
     c.store.audit(u, "ids-reload", f"target={body.target} ok={r.get('ok')}", ok=bool(r.get("ok")))
+    if not r.get("ok"):
+        raise HTTPException(502, f"suricata still uses the previous rules: {r.get('error') or r.get('message')}")
     return {**r, "config": info}
 
 
@@ -156,7 +172,6 @@ def ids_config(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(c
 @router.get("/ids/pipeline")
 def ids_pipeline(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     """Data for the 'how a packet is inspected and blocked' visualisation."""
-    from ..engine import system
     cfg = _cfg(c, target)
     m = _monitor(c, target)
     m.poll()
@@ -178,11 +193,11 @@ def ids_pipeline(target: Target = "lab", c: Ctx = Depends(ctx), u: str = Depends
              "invalid": stats.get("decoder_invalid")},
             {"id": "detect", "rules_loaded": st.get("rules_loaded") or stats.get("rules_loaded"),
              "rules_failed": st.get("rules_failed"), "flows_active": stats.get("flows_active")},
-            {"id": "alert", "alerts_1h": len(db.events(target, kinds=["alert"], since_ts=since, limit=5000)),
-             "app_hits_1h": len(db.events(target, kinds=["app"], since_ts=since, limit=5000)),
+            {"id": "alert", "alerts_1h": db.event_count(target, since, ["alert"]),
+             "app_hits_1h": db.event_count(target, since, ["app"]),
              "engine_alerts": stats.get("alerts")},
             {"id": "respond", "active_response": cfg.ips.active_response.enabled,
-             "blocks_1h": len(db.events(target, kinds=["block"], since_ts=since, limit=5000)),
+             "blocks_1h": db.event_count(target, since, ["block"]),
              "blocks_active": len(bl["active"]), "nfq_blocked": stats.get("nfq_blocked")},
             {"id": "enforce", "set_counters": pick("fac:ips:"), "app_counters": pick("fac:app:")},
         ],
@@ -214,10 +229,8 @@ def rules_update(c: Ctx = Depends(ctx), u: str = Depends(current_user)):
 
 @router.post("/rules/{sid}")
 def rule_edit(sid: int, body: RuleEdit, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
-    cfg = c.store.candidate()
-    if not suricata.find_rule_source_line(cfg, c.data_dir, sid):
+    if not suricata.find_rule_source_line(c.store.candidate(), c.data_dir, sid):
         raise HTTPException(404, f"rule {sid} not found")
-    ips = cfg.ips
 
     def toggle(lst: list[int], on: bool | None, inverse: bool = False) -> list[int]:
         if on is None:
@@ -227,10 +240,12 @@ def rule_edit(sid: int, body: RuleEdit, c: Ctx = Depends(ctx), u: str = Depends(
         s.add(sid) if want else s.discard(sid)
         return sorted(s)
 
-    ips.disabled_sids = toggle(ips.disabled_sids, body.enabled, inverse=True)
-    ips.drop_sids = toggle(ips.drop_sids, body.drop)
-    ips.active_response.sids = toggle(ips.active_response.sids, body.block)
-    c.store.save_candidate(cfg)
+    def change(d):
+        ips = d["ips"]
+        ips["disabled_sids"] = toggle(ips["disabled_sids"], body.enabled, inverse=True)
+        ips["drop_sids"] = toggle(ips["drop_sids"], body.drop)
+        ips["active_response"]["sids"] = toggle(ips["active_response"]["sids"], body.block)
+    cfg = c.store.edit(change)
     c.store.audit(u, "ids-rule", f"sid={sid} {body.model_dump(exclude_none=True)}")
     return {"ok": True, "apply_required": True, "rule": suricata.find_rule_source_line(cfg, c.data_dir, sid)}
 
@@ -244,8 +259,15 @@ def alerts(target: Target = "lab", since_id: int = 0, limit: int = 100, severity
     _monitor(c, target).poll()
     kinds = ["alert", "app"] if kind == "all" else [kind]
     db = get_db(c.data_dir)
-    ev = db.events(target, since_id=since_id, kinds=kinds, limit=limit, severity=severity, q=q, src=src, sid=sid)
-    return {"alerts": ev, "last_id": max([e["id"] for e in ev], default=since_id)}
+    limit = max(1, min(limit, 5000))
+    match = {"since_id": since_id, "kinds": kinds, "q": q, "src": src, "sid": sid}
+    ev = db.events(target, limit=limit, severity=severity, **match)
+    missed = 0
+    if len(ev) == limit:  # more than fits: the most severe ones are never the ones left out
+        have = {e["id"] for e in ev}
+        ev += [e for e in db.events(target, limit=limit, severity=1, **match) if e["id"] not in have]
+        missed = max(0, db.event_count(target, None, severity=severity, **match) - len(ev))
+    return {"alerts": ev, "last_id": max([e["id"] for e in ev], default=since_id), "missed": missed}
 
 
 @router.get("/alerts/summary")
@@ -256,7 +278,7 @@ def alerts_summary(target: Target = "lab", period: str = "24h", c: Ctx = Depends
     step = auto_step(since, until, 60)
     k = ["alert"]
     return {"period": period, "since": since, "until": until, "step": step,
-            "total": len(db.events(target, kinds=k, since_ts=since, limit=5000)),
+            "total": db.event_count(target, since, k),
             "by_severity": db.event_counts(target, since, until, "severity", k, 10),
             "by_signature": db.event_counts(target, since, until, "signature", k, 10),
             "by_src": db.event_counts(target, since, until, "src", k, 10),
@@ -289,7 +311,6 @@ def eve_events(target: Target = "lab", types: str = "dns,http,tls", limit: int =
 
 @router.get("/blocks")
 def blocks(target: Target = "lab", history: int = 100, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
-    from ..engine import system
     r = ids.BlockManager(c.data_dir).list(target, history=max(0, min(history, 1000)))
     ctr = system.get_counters(_ns(target))["counters"]
     r["counters"] = {k: v for k, v in ctr.items() if k.startswith("fac:ips:")}
@@ -299,7 +320,7 @@ def blocks(target: Target = "lab", history: int = 100, c: Ctx = Depends(ctx), u:
 @router.post("/blocks")
 def block_add(body: BlockReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     try:
-        ip = str(ipaddress.ip_address(body.ip))
+        ip = _ip(body.ip)
     except ValueError:
         raise HTTPException(422, "invalid IP address")
     r = ids.BlockManager(c.data_dir).add(body.target, ip, reason=body.reason, source="manual",
@@ -311,17 +332,17 @@ def block_add(body: BlockReq, c: Ctx = Depends(ctx), u: str = Depends(current_us
 
 
 @router.delete("/blocks/{ip}")
-def block_remove(ip: str, target: Target = "lab", set: Optional[str] = None, c: Ctx = Depends(ctx),
-                 u: str = Depends(current_user)):
+def block_remove(ip: str, target: Target = "lab", set: Optional[str] = None, client: Optional[str] = None,
+                 c: Ctx = Depends(ctx), u: str = Depends(current_user)):
     try:
-        ip = str(ipaddress.ip_address(ip))
+        ip, client = _ip(ip), client and _ip(client)
     except ValueError:
         raise HTTPException(422, "invalid IP address")
     import re
     if set is not None and not re.match(ids.SET_RE, set):
         raise HTTPException(422, "invalid set name")
-    r = ids.BlockManager(c.data_dir).remove(target, ip, set, user=u)
-    c.store.audit(u, "unblock", f"target={target} ip={ip}", ok=r["ok"])
+    r = ids.BlockManager(c.data_dir).remove(target, ip, set, user=u, client=client)
+    c.store.audit(u, "unblock", f"target={target} ip={ip}" + (f" client={client}" if client else ""), ok=r["ok"])
     if r["error"]:
         raise HTTPException(409, f"nft did not remove the block: {r['error']}")
     if not r["ok"]:
@@ -350,11 +371,12 @@ def apps_rules(body: AppRuleReq, c: Ctx = Depends(ctx), u: str = Depends(current
     bad = [r.app for r in body.rules if r.app not in idx]
     if bad:
         raise HTTPException(422, f"unknown application(s): {bad}")
-    cfg.app_control.rules = body.rules
-    if body.enabled is not None:
-        cfg.app_control.enabled = body.enabled
-    cfg = type(cfg).model_validate(cfg.model_dump())
-    c.store.save_candidate(cfg)
+
+    def change(d):
+        d["app_control"]["rules"] = [r.model_dump() for r in body.rules]
+        if body.enabled is not None:
+            d["app_control"]["enabled"] = body.enabled
+    cfg = c.store.edit(change)
     c.store.audit(u, "app-rules", f"{len(body.rules)} rule(s), enabled={cfg.app_control.enabled}")
     return {"ok": True, "apply_required": True, "rules": [r.model_dump() for r in cfg.app_control.rules]}
 
@@ -362,7 +384,6 @@ def apps_rules(body: AppRuleReq, c: Ctx = Depends(ctx), u: str = Depends(current
 @router.get("/apps/stats")
 def apps_stats(target: Target = "lab", source: Literal["auto", "suricata", "conntrack"] = "auto",
                c: Ctx = Depends(ctx), u: str = Depends(current_user)):
-    from ..engine import system
     cfg = _cfg(c, target)
     m = _monitor(c, target)
     m.poll()
@@ -381,6 +402,7 @@ def apps_stats(target: Target = "lab", source: Literal["auto", "suricata", "conn
 
 @router.post("/apps/ndpi")
 def apps_ndpi(body: NdpiReq, c: Ctx = Depends(ctx), u: str = Depends(current_user)):
+    c.store.audit(u, "capture", f"nDPI target={body.target} {body.iface} {body.seconds}s")  # full packets, like /api/capture
     return appctl.ndpi_report(c.data_dir, _ns(body.target), body.iface, body.seconds)
 
 
@@ -395,7 +417,7 @@ def apps_dnsmasq(c: Ctx = Depends(ctx), u: str = Depends(current_user)):
 
 class _Poller:
     """One thread for the whole process: polls every registered (data_dir,
-    target) EVE file once per second so active response reacts quickly."""
+    target) EVE file once per second so active response reacts quickly, and keeps the DNS log bounded."""
 
     def __init__(self):
         self.ctxs: list = []
@@ -414,6 +436,10 @@ class _Poller:
         while not self.stop_ev.wait(1.0):
             for c in list(self.ctxs):
                 for t in ("host", "lab"):
+                    try:
+                        dnsfilter.rotate_log(t, c.data_dir)
+                    except OSError:
+                        pass
                     eve = suricata.paths(c.data_dir, t)["eve"]
                     if not eve.exists() and not eve.with_name("eve.json.1").exists():
                         continue

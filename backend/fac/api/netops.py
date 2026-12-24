@@ -3,7 +3,7 @@ post-apply verification (NET-03/04/08). Changes are applied through the normal
 /api/apply flow (network applier joins confirm/auto-rollback)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from ..deps import Target, ctx, current_user
@@ -16,16 +16,6 @@ router = APIRouter(prefix="/api/net", tags=["network"])
 class TargetBody(BaseModel):
     target: Target = "lab"
     use_running: bool = False
-
-
-def setup(app) -> None:
-    @app.middleware("http")
-    async def _mgmt_hint(request: Request, call_next):
-        # remember the local address the GUI is reached through (management address protection)
-        srv = request.scope.get("server")
-        if srv and request.url.path.startswith("/api/"):
-            network.note_mgmt_ip(srv[0])
-        return await call_next(request)
 
 
 @router.get("/state")

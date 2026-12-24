@@ -4,7 +4,7 @@
   firewall's own resolver (nat prerouting ``redirect``), so clients that use
   8.8.8.8 or the upstream directly still get filtered answers;
 * reject DNS-over-TLS (tcp/853) and DNS-over-QUIC (udp/853);
-* reject HTTPS to a list of known DoH resolver addresses.
+* reject HTTPS (TCP 443 and HTTP/3 on UDP 443) to a list of known DoH resolver addresses.
 """
 from __future__ import annotations
 
@@ -30,14 +30,12 @@ def fragment(cfg: FacConfig) -> dict:
             f'{iif} tcp dport 853 counter reject with tcp reset comment "fac:dns:dot-block"',
             f'{iif} udp dport 853 counter reject comment "fac:dns:doq-block"',
         ]
-    v4 = [x for x in d.doh_block_ips if ":" not in x]
-    v6 = [x for x in d.doh_block_ips if ":" in x]
-    if v4:
-        out["sets"].append(f"set fac_doh4 {{ type ipv4_addr; flags interval; elements = {{ {', '.join(v4)} }}; }}")
-        out["forward_pre"].append(f'{iif} ip daddr @fac_doh4 tcp dport 443 counter reject with tcp reset '
-                                  f'comment "fac:dns:doh-block"')
-    if v6:
-        out["sets"].append(f"set fac_doh6 {{ type ipv6_addr; flags interval; elements = {{ {', '.join(v6)} }}; }}")
-        out["forward_pre"].append(f'{iif} ip6 daddr @fac_doh6 tcp dport 443 counter reject with tcp reset '
-                                  f'comment "fac:dns:doh6-block"')
+    for fam, typ, name, ref in (("ip", "ipv4_addr", "fac_doh4", "doh"), ("ip6", "ipv6_addr", "fac_doh6", "doh6")):
+        ips = [x for x in d.doh_block_ips if (":" in x) == (fam == "ip6")]
+        if ips:
+            out["sets"].append(f"set {name} {{ type {typ}; flags interval; elements = {{ {', '.join(ips)} }}; }}")
+            out["forward_pre"] += [
+                f'{iif} {fam} daddr @{name} tcp dport 443 counter reject with tcp reset comment "fac:dns:{ref}-block"',
+                f'{iif} {fam} daddr @{name} udp dport 443 counter reject comment "fac:dns:{ref}-quic-block"',
+            ]
     return out

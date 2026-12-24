@@ -18,6 +18,7 @@
 import { h, t, registerStrings } from '../core.js';
 import { icon } from './icons.js';
 import { natViz } from './natviz.js';
+import { endpoint } from './eventfeed.js';
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 
 registerStrings('ko', {
@@ -122,7 +123,7 @@ export function createPipeline({ policies = null, onStage } = {}) {
       const p = st?.packet || sim.original;
       capsule.style.opacity = 1;
       capsule.classList.toggle('chg', !!st?.changed);
-      put(capsule, h('b', (p.proto || '').toUpperCase()), ` ${p.src}${p.sport ? ':' + p.sport : ''} → ${p.dst}${p.dport ? ':' + p.dport : ''}`);
+      put(capsule, h('b', (p.proto || '').toUpperCase()), ` ${endpoint(p.src, p.sport)} → ${endpoint(p.dst, p.dport)}`);
       const cw = capsule.offsetWidth || 260, rw = rail.offsetWidth || 800;
       const x = Math.max(0, Math.min(rw - cw, target.offsetLeft + target.offsetWidth / 2 - cw / 2));
       capsule.style.transform = `translateX(${x}px)`;

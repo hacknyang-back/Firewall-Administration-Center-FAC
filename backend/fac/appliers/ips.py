@@ -11,7 +11,7 @@ apply     1. re-add active blocks to ``fac_block*`` / ``app_*`` sets (the nft
              ``reload-rules`` over the unix socket (only rules changed);
              stop when IDS/IPS is disabled.
 restore   put the previous files back and return Suricata to its previous
-          state; re-add blocks.
+          state; once every engine is back, make the block sets match the list.
 """
 from __future__ import annotations
 
@@ -86,32 +86,26 @@ class IpsApplier(Applier):
     def apply(self, cfg, target, ns, ctx):
         _set_data_dir(ctx.data_dir)
         cmds: list[str] = []
-        bm = ids.BlockManager(ctx.data_dir)
-        rs = bm.resync(target)
+        mon = ids.get_monitor(ctx.data_dir, target, cfg_provider=lambda: live_config(ctx.store, target))
+        rs = mon.resync_blocks(cfg)
         if rs["restored"] or rs["failed"]:
             cmds.append(f"# re-added {rs['restored']} blocked address(es) to nft sets ({rs['failed']} failed)")
-        ids.get_monitor(ctx.data_dir, target,
-                        cfg_provider=lambda: live_config(ctx.store, target))
         was_running = suricata.installed() and suricata.running(ctx.data_dir, target)
         if not cfg.ips.enabled:
             if was_running:
                 suricata.stop(ctx.data_dir, target)
                 cmds.append(f"stop suricata ({target})")
             return {"ok": True, "error": None, "commands": cmds}
-        old = suricata.snapshot_files(ctx.data_dir, target)
         mode = suricata.effective_mode(cfg)
         info = suricata.write_config(cfg, ctx.data_dir, target, mode)
-        new = suricata.snapshot_files(ctx.data_dir, target)
         p = suricata.paths(ctx.data_dir, target)
-        yaml_changed = old["files"].get(str(p["yaml"])) != new["files"].get(str(p["yaml"]))
-        rules_changed = {k: v for k, v in old["files"].items() if k != str(p["yaml"])} != \
-                        {k: v for k, v in new["files"].items() if k != str(p["yaml"])}
-        if not was_running or yaml_changed or old.get("state", {}).get("mode") != mode:
+        change = suricata.outdated(ctx.data_dir, target)
+        if not was_running or change == "yaml" or suricata.status(ctx.data_dir, target)["mode"] != mode:
             r = suricata.start(cfg, ctx.data_dir, target, mode)
             cmds.append(r.get("command") or "suricata start")
             if not r["ok"]:
                 return {"ok": False, "error": f"{r.get('error')}: {(r.get('log') or '')[-300:]}", "commands": cmds}
-        elif rules_changed:
+        elif change == "rules":
             r = suricata.reload_rules(ctx.data_dir, target)
             cmds.append(f"suricatasc -c reload-rules {p['socket']}")
             if not r.get("ok"):
@@ -119,6 +113,10 @@ class IpsApplier(Applier):
         else:
             cmds.append(f"# suricata ({mode}) unchanged, {info['rules']} rules")
         return {"ok": True, "error": None, "commands": cmds}
+
+    def restored(self, target, ns, ctx):
+        # only now: the nftables applier (restored after this one) brought back a table with its old block sets
+        ids.get_monitor(ctx.data_dir, target).resync_blocks(live_config(ctx.store, target))
 
     def drifted(self, cfg, target, ns, ctx):
         return bool(cfg.ips.enabled) and suricata.installed() and not suricata.running(ctx.data_dir, target)
@@ -134,7 +132,6 @@ class IpsApplier(Applier):
                     return {"ok": False, "error": r.get("error")}
             elif suricata.installed() and suricata.running(ctx.data_dir, target):
                 suricata.stop(ctx.data_dir, target)
-            ids.BlockManager(ctx.data_dir).resync(target)
         except Exception as e:
             return {"ok": False, "error": str(e)}
         return {"ok": True, "error": None}

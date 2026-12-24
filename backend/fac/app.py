@@ -2,26 +2,28 @@
 from __future__ import annotations
 
 import os
+import shlex
 import time
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from . import __version__
 from .auth import Auth
 from .deps import SESSION_HEADER, current_user
 from .compiler import services as svc
-from .compiler.nft import CompileError, compile_config
+from .compiler.nft import CompileError, compile_config, for_target
 from .engine import capture as cap
 from .engine import ids, lab, network, runner, system
 from .engine.apply import ApplyManager, target_ns
 from .engine.simulator import Packet, not_evaluated, simulate
-from .models import FacConfig
+from .models import HOST_RE, IP_TEXT_RE, FacConfig, _ip
 from .store import DRAFT, Store
 
 DATA_DIR = Path(os.environ.get("FAC_DATA_DIR", "/var/lib/fac"))
@@ -34,17 +36,55 @@ SECTIONS = {  # section -> key attribute
     "zones": "name", "addresses": "name", "services": "name", "policies": "id", "nat": "id",
     "interfaces": "name", "routes": "destination",
 }
-SINGLETONS = {"settings", "qos", "dns_filter", "wireguard"}
+SINGLETONS = {"settings", "qos", "dns_filter", "wireguard", "ips", "app_control", "analytics"}
+
+
+# Largest request FAC reads. The biggest legitimate one is a pasted block list (5 MB of text, dnsfilter.MAX_IMPORT_BYTES).
+MAX_BODY = 16 * 1024 * 1024
+MAX_BODY_ANONYMOUS = 64 * 1024
+MAX_CONNECTIONS_TRACKED = 4096
+
+
+class BodyLimit:
+    """Refuse a request body that is too large before it is read into memory (ASGI middleware, outermost)."""
+
+    def __init__(self, app, known):
+        self.app, self.known = app, known  # known(session token) -> is somebody logged in?
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        head = dict(scope["headers"])
+        limit = MAX_BODY if self.known(head.get(SESSION_HEADER.encode(), b"").decode("latin-1")) else MAX_BODY_ANONYMOUS
+        refuse = JSONResponse({"detail": f"request body larger than {limit} bytes"}, status_code=413)
+        size = head.get(b"content-length", b"0")
+        if not size.isdigit() or int(size) > limit:
+            return await refuse(scope, receive, send)
+        seen = 0
+
+        async def counted():  # a chunked body has no length in advance
+            nonlocal seen
+            m = await receive()
+            seen += len(m.get("body", b""))
+            return m if seen <= limit else {"type": "http.disconnect"}  # nobody gets to use half a body
+
+        async def answer(m):
+            if seen <= limit:
+                await send(m)
+            elif m["type"] == "http.response.start":
+                await refuse(scope, receive, send)
+
+        await self.app(scope, counted, answer)
 
 
 class Login(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=1024)
 
 
 class PwChange(BaseModel):
-    current: str = ""
-    password: str
+    current: str = Field(default="", max_length=1024)
+    password: str = Field(max_length=1024)
 
 
 class Move(BaseModel):
@@ -68,11 +108,13 @@ class TargetReq(BaseModel):
 
 class KillReq(BaseModel):
     target: Target = "host"
-    proto: str
+    proto: str = Field(pattern=r"^[A-Za-z0-9-]{1,12}$")
     src: str
     dst: str
-    sport: Optional[str] = None
-    dport: Optional[str] = None
+    sport: Optional[str] = Field(default=None, pattern=r"^[0-9]{0,5}$")
+    dport: Optional[str] = Field(default=None, pattern=r"^[0-9]{0,5}$")
+
+    _a = field_validator("src", "dst")(lambda cls, v: _ip(v))
 
 
 class SimReq(BaseModel):
@@ -84,6 +126,8 @@ class SimReq(BaseModel):
     in_if: str
     target: Target = "host"
     use_running: bool = False
+
+    _a = field_validator("src", "dst")(lambda cls, v: _ip(v))
 
 
 class CapReq(BaseModel):
@@ -100,6 +144,13 @@ class ProbeReq(BaseModel):
     dst: str
     port: Optional[int] = None
     timeout: float = 2.0
+
+    @field_validator("dst")
+    @classmethod
+    def _dst(cls, v: str) -> str:
+        if not (IP_TEXT_RE.match(v) or HOST_RE.match(v)):
+            raise ValueError("dst must be an address or a host name")
+        return v
 
 
 class ExtendReq(PendingReq):
@@ -156,17 +207,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     # client (address, port) -> [first request, last request] of its TCP connection. The server drops idle
     # connections after seconds, so an entry that was quiet for a minute belongs to a new connection.
-    conns: dict[tuple, list[float]] = {}
+    conns: OrderedDict[tuple, list[float]] = OrderedDict()  # quiet for longest first
 
     def _track_connection(client) -> None:
         now = time.time()
-        if client in conns and now - conns[client][1] < 60:
-            conns[client][1] = now
-            return
-        if len(conns) > 500:
-            for k in [k for k, v in conns.items() if now - v[1] >= 60]:
-                del conns[k]
-        conns[client] = [now, now]
+        old = conns.pop(client, None)
+        conns[client] = [old[0] if old and now - old[1] < 60 else now, now]
+        while len(conns) > MAX_CONNECTIONS_TRACKED or now - next(iter(conns.values()))[1] >= 60:
+            conns.popitem(last=False)
 
     @app.middleware("http")
     async def _headers(request: Request, call_next):
@@ -213,9 +261,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return {"ok": True, "user": body.username, "token": tok}
 
     def _attempt(client: str, who: str, action: str) -> None:
-        wait = auth.attempt(client)
+        wait, refused = auth.attempt(client), auth.refused.get(client, 0)
+        # one audit line when it starts and one with the number when it is over, not one per attempt
+        if refused and not wait:
+            auth.refused.pop(client, None)
+            store.audit("system", action, f"{refused} attempt(s) from {client} were refused while throttled", ok=False)
         if wait:
-            store.audit(who, action, "throttled", ok=False)
+            if refused == 1:
+                store.audit(who, action, f"throttled: too many failed attempts from {client}", ok=False)
             raise HTTPException(429, "too many failed attempts, try again later", headers={"Retry-After": str(wait)})
 
     @app.post("/api/logout")
@@ -254,8 +307,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.put("/api/config")
     def put_config(body: dict, u: str = Depends(user)):
-        cfg = FacConfig.model_validate(unredact(body, store.candidate()))
-        store.save_candidate(cfg)
+        with store.lock:
+            cfg = FacConfig.model_validate(unredact(body, store.candidate()))
+            store.save_candidate(cfg)
         store.audit(u, "config.replace")
         return {"ok": True}
 
@@ -286,10 +340,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return {"ok": True}
 
     def _mutate(u: str, action: str, fn) -> dict:
-        d = store.candidate().model_dump()
-        fn(d)
-        cfg = FacConfig.model_validate(d)
-        store.save_candidate(cfg)
+        cfg = store.edit(fn)
         store.audit(u, action)
         return {"ok": True, "config": redact(cfg.model_dump())}
 
@@ -356,29 +407,29 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(404, "unknown settings block")
 
         def f(d):
-            d[name] = body
+            d[name] = unredact({name: body}, store.candidate())[name]
         return _mutate(u, f"{name}.update", f)
 
     # ------------------------------------------------------------ compile / apply
     @app.get("/api/compile")
-    def compile_(u: str = Depends(user)):
+    def compile_(target: Target = "host", u: str = Depends(user)):
         cfg = store.candidate()
         try:
             r = compile_config(cfg)
         except CompileError as e:
             return {"ok": False, "error": str(e)}
-        return {"ok": True, "script": r.script, "warnings": r.warnings,
+        return {"ok": True, "script": for_target(r.script, target), "warnings": r.warnings,
                 "rules": [{"kind": x.kind, "ref": x.ref, "chain": x.chain, "text": x.text} for x in r.rules]}
 
     @app.get("/api/compile/services")
     def compile_services(u: str = Depends(user)):
         cfg = store.candidate()
         return {
-            "tc": [" ".join(c) for c in svc.tc_commands(cfg)],
+            "tc": [shlex.join(c) for c in svc.tc_commands(cfg)],
             "dnsmasq": svc.dnsmasq_conf(cfg),
             "wireguard": svc.wireguard_conf(cfg, "<server private key: never shown>"),
             "suricata": svc.suricata_nfq_snippet(cfg),
-            "network": [" ".join(c) for c in network.plan(cfg)],
+            "network": [shlex.join(c) for c in network.plan(cfg)],
         }
 
 
@@ -482,8 +533,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return system.get_ruleset(target_ns(target))
 
     @app.get("/api/logs/firewall")
-    def fwlog(limit: int = 300, u: str = Depends(user)):
-        return system.get_fw_log(limit)
+    def fwlog(limit: int = 300, target: Optional[Target] = None, u: str = Depends(user)):
+        """``target``: only what the firewall of this target logged (the Lab shares the kernel log of the machine)."""
+        return system.get_fw_log(limit, target)
 
     @app.get("/api/logs/audit")
     def audit(limit: int = 200, u: str = Depends(user)):
@@ -639,6 +691,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 log.error("boot restore failed: %s", e)
 
     app.router.on_startup.append(_on_start)
+
+    app.add_middleware(BodyLimit, known=lambda tok: AUTH_DISABLED or auth.known(tok))  # added last = runs first
 
     # ------------------------------------------------------------ static GUI
     if FRONTEND.exists():

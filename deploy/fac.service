@@ -6,7 +6,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-EnvironmentFile=-/etc/fac/fac.env
+# no "-": without its settings (TLS, data folder) FAC must not start with other ones
+EnvironmentFile=/etc/fac/fac.env
 WorkingDirectory=/opt/fac
 ExecStart=/opt/fac/run.sh --prod
 Restart=on-failure

@@ -92,7 +92,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 |---|---|---|---|---|
 | CFG-01 | 후보(candidate) / 실행(running) 구성 분리, 대상(host/lab)별 running | P0 | ✅ | `store.py` |
 | CFG-02 | 검증: 모델 검증 → 컴파일 → `nft -c -f` | P0 | ✅ | `ApplyManager.validate` |
-| CFG-03 | 적용: 현재 `table inet fac` 스냅샷 → 원자적 로드 → ip_forward | P0 | ✅ | `ApplyManager.apply` |
+| CFG-03 | 적용: 현재 `table inet fac` 스냅샷 → 원자적 로드 → ip_forward | P0 | ✅ | `ApplyManager.apply`, `appliers/forwarding.py`(규칙을 올린 다음 켜고, 첫 적용을 되돌리면 원래 값) |
 | CFG-04 | 확인 대기 + 시간 초과 시 자동 롤백(기본 60초), 수동 롤백 | P0 | ✅ | Lab 테스트 `test_auto_rollback_on_timeout` |
 | CFG-05 | 리비전 저장·조회·후보로 복원 | P0 | ✅ | `/api/revisions` |
 | CFG-06 | 미적용 변경 표시, 변경 취소(discard) | P0 | ✅ | GUI “visor” 표시기 |
@@ -112,7 +112,7 @@ HackNyang **Firewall Administration Center (FAC)** v0.2.0 · 최초 작성 2026-
 | MON-01 | 대시보드: 시스템, 룰셋 상태, 정책 적중, 세션 통계, 기본 차단 수, 처리량, 엔진/IDS 상태 | P0 | ✅🟢 | `/api/dashboard` |
 | MON-02 | 실시간 세션(conntrack, IPv4+IPv6, orig/reply 튜플, NAT 배지, 패킷/바이트) 및 세션 종료 | P0 | ✅ | `get_sessions`, `kill_session`. IPv6 세션은 파서 테스트까지, 실제 트래픽 미검증 |
 | MON-03 | 인터페이스 처리량(bps/pps) 실시간 그래프 | P0 | ✅ | `get_throughput` (다중 뷰어 시 측정 창이 짧아짐: 알려진 제한) |
-| MON-04 | 방화벽 로그(커널 로그 `FAC:` 접두사 파싱, journalctl → dmesg 대체) | P0 | ✅🔵 | `get_fw_log` |
+| MON-04 | 방화벽 로그(커널 로그 `FAC:` 접두사 파싱, journalctl → dmesg 대체, 실습 랩의 줄은 `LAB` 표시로 구분) | P0 | ✅🔵 | `get_fw_log` |
 | MON-05 | ulogd2/NFLOG 기반 JSON 로그, 보존·검색 | P1 | ⬜ | 구현 없음. 방화벽 로그는 커널 로그(MON-04), 위협 이벤트 보존은 SQLite(`engine/analytics.py`) |
 | MON-06 | 보고서(일/주간 상위 정책·호스트·차단) | P1 | ✅ | |
 | MON-07 | 애플리케이션 가시성(nDPI/ntopng 연동) | P2 | ✅🔵 | nDPI 라이선스 검토 필요 |
@@ -221,7 +221,7 @@ v0.2.0의 목표는 v0.1에서 "설정 생성·미리보기"에 머물던 엔진
 |---|---|---|---|
 | SEC-01/03/04 | Suricata 7 관리(전용 suricata.yaml, `suricata -T` 검증, AF_PACKET IDS, NFQUEUE 인라인 IPS는 커널 지원 감지 후에만 생성, 미지원 시 IDS+능동 차단으로 자동 대체) | `engine/suricata.py`, `appliers/ips.py`, `compiler/fragments/ips.py` | 클라우드 IDS ✅ / 인라인 드롭 🔵 |
 | SEC-02/08 | EVE 수집(경보·flow·dns·http·tls·stats) → SQLite, 룰 검색·SID별 활성/drop/block, FAC 로컬 룰 15개, suricata-update | `engine/ids.py`, `api/security.py` | ✅ (ET Open 다운로드는 🔵) |
-| SEC-08+ | **능동 차단**: 경보 → `fac_block4/6` nft 집합(타임아웃), 수동 차단/해제, 보호 주소 제외 | `engine/ids.py` | ✅ 실제 Lab 차단·해제 |
+| SEC-08+ | **능동 차단**: 경보 → 양방향 연결을 확인한 뒤 공격자 주소(`fac_block4/6`) 또는 그 PC와 서버의 짝(`fac_cut4/6`)을 nft 집합에(타임아웃), 수동 차단/해제, 보호 주소 제외 | `engine/ids.py` | ✅ 실제 Lab 차단·해제 |
 | SEC-07 / MON-07 | 앱 제어 38종(14개 범주): IP/포트, DNS 학습(dnsmasq nftset), TLS SNI/HTTP Host, 허용/모니터/차단·존·스케줄, nDPI 오프라인 보고서 | `engine/appctl.py`, `content/apps.json`, `fragments/appctl.py` | ✅ Lab / 실제 인터넷 앱 🔵 |
 | SEC-05/06 | dnsmasq DNS 필터: 범주 목록 10종, 사용자 차단/허용, 목록 가져오기(SSRF·크기 제한), NXDOMAIN/0.0.0.0, LAN DNS 강제 리다이렉트, DoT 차단, 질의 로그·통계 | `engine/dnsfilter.py`, `appliers/dns.py`, `fragments/dns.py` | ✅ Lab / 호스트 systemd 🔵 |
 | VPN-01/02 | WireGuard: 키(0600), 커널 모듈 또는 wireguard-go, 피어·클라이언트 설정(개인키 1회 표시), 핸드셰이크·트래픽 상태, VPN 존, Lab 원격 사용자(fac-road) 실제 터널 | `engine/vpn.py`, `appliers/vpn.py` | ✅ wireguard-go / 커널 모드 🔵 |

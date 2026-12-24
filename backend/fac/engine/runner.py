@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import threading
@@ -34,10 +35,13 @@ class CmdResult:
     def ok(self) -> bool:
         return self.rc == 0
 
+    @property
+    def cmdline(self) -> str:
+        """The command as text. The GUI offers it for copying, so it has to mean the same when pasted into a shell."""
+        return shlex.join(self.argv)
+
     def as_dict(self) -> dict:
-        d = asdict(self)
-        d["cmdline"] = " ".join(self.argv)
-        return d
+        return asdict(self) | {"cmdline": self.cmdline}
 
 
 # As root, bare command names resolve only in root-owned system directories,

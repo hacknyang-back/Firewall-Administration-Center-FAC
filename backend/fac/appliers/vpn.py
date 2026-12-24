@@ -20,13 +20,13 @@ class VpnApplier(Applier):
         return vpn.snapshot(ctx.prev, cand, ctx.data_dir, target, ns)
 
     def apply(self, cfg, target, ns, ctx):
-        return vpn.apply(cfg, ctx.data_dir, target, ns, ctx.prev)
+        return vpn.apply(cfg, ctx.data_dir, target, ns, ctx.prev, activate=not ctx.restoring)
 
     def restore(self, snap, target, ns, ctx):
         return vpn.restore(snap, ctx.data_dir, target, ns)
 
     def drifted(self, cfg, target, ns, ctx):
-        return vpn.drifted(cfg, ctx.data_dir, target, ns)
+        return vpn.drifted(cfg, ctx.data_dir, target, ns, activate=not ctx.restoring)
 
 
 APPLIER = VpnApplier()

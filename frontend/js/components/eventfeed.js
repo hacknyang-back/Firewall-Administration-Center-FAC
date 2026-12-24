@@ -27,6 +27,7 @@ registerStrings('ko', {
   'ev.all': '전체', 'ev.live': '실시간', 'ev.paused': '일시정지', 'ev.none': '아직 보안 이벤트가 없습니다',
   'ev.noneText': '기본 차단이나 로그가 켜진 차단 정책에 걸린 패킷, IDS 경보가 여기에 실시간으로 쌓입니다.',
   'ev.app': '앱 탐지', 'ev.unblock': '차단 해제', 'ev.unblocked': '차단 해제: {ip}', 'ev.quarantine': '격리: {ip}', 'ev.dnsBlocked': 'DNS 차단: {name}',
+  'ev.missed': '경보가 너무 많아 심각하지 않은 {n}건은 목록에서 뺐습니다. 위쪽 개수와 보고서는 전부 센 값입니다.',
   'ev.failed': '읽지 못한 기록이 있습니다: {list}. 목록이 전부가 아닙니다.', 'ev.src.fwlog': '방화벽 로그', 'ev.src.security': 'IDS 경보', 'ev.src.response': '격리 기록', 'ev.src.dns': 'DNS 질의',
   'ev.defaultDrop': '기본 차단', 'ev.policyDrop': '정책 #{id} 차단', 'ev.policyAccept': '정책 #{id} 허용(로그)', 'ev.sev1': '심각', 'ev.sev2': '높음', 'ev.sev3': '보통',
 });
@@ -35,6 +36,7 @@ registerStrings('en', {
   'ev.all': 'All', 'ev.live': 'Live', 'ev.paused': 'Paused', 'ev.none': 'No security events yet',
   'ev.noneText': 'Packets stopped by the default drop or by logged deny policies, and IDS alerts, stream in here.',
   'ev.app': 'App hit', 'ev.unblock': 'Unblock', 'ev.unblocked': 'Unblocked {ip}', 'ev.quarantine': 'Quarantined {ip}', 'ev.dnsBlocked': 'DNS blocked: {name}',
+  'ev.missed': 'Too many alerts: {n} less severe ones are left out of this list. The counts above and the reports include all of them.',
   'ev.failed': 'Could not read: {list}. This list is not complete.', 'ev.src.fwlog': 'firewall log', 'ev.src.security': 'IDS alerts', 'ev.src.response': 'quarantine log', 'ev.src.dns': 'DNS queries',
   'ev.defaultDrop': 'Default drop', 'ev.policyDrop': 'Policy #{id} drop', 'ev.policyAccept': 'Policy #{id} accept (logged)', 'ev.sev1': 'Critical', 'ev.sev2': 'High', 'ev.sev3': 'Medium',
 });
@@ -50,6 +52,18 @@ export function toEpoch(v) {
   const d = Date.parse(s);
   return isNaN(d) ? null : d / 1000;
 }
+/** "address:port" as text; an IPv6 address gets brackets, or its last group would look like the port. */
+export const endpoint = (ip, port) => (!ip ? '–' : !port ? String(ip) : `${String(ip).includes(':') ? `[${ip}]` : ip}:${port}`);
+/** The address of such a text. */
+export const hostOf = (ep) => { const s = String(ep || ''); return /^\[(.+)\]/.exec(s)?.[1] || (s.split(':').length === 2 ? s.split(':')[0] : s); };
+/** One spelling per address, so 2001:DB8:0::5 finds 2001:db8::5. */
+/** A block of one PC towards one server (it has a client) or of an address. */
+export const pairOf = (b) => (b.client ? `${b.client} ↔ ${b.ip}` : b.ip);
+export function sameAddr(ip) {
+  const s = String(ip || '').trim();
+  if (!s.includes(':')) return s;
+  try { return new URL(`http://[${s}]`).hostname.slice(1, -1); } catch { return s; }
+}
 const ts = (raw) => (raw || '').match(/^\S+/)?.[0];
 
 /** Kernel firewall log (/api/logs/firewall entries) -> events. Accepts with logging stay as low-severity "alert"-free notes and are skipped. */
@@ -57,7 +71,7 @@ export function eventsFromFwlog(entries = []) {
   return entries.filter((e) => e.action === 'drop' || e.action === 'reject').map((e) => ({
     time: toEpoch(e.time) ?? toEpoch(ts(e.raw)),
     kind: 'block', severity: e.policy_id ? 2 : 3, engine: 'nftables', proto: e.proto,
-    src: `${e.src || '?'}${e.spt ? ':' + e.spt : ''}`, dst: `${e.dst || '?'}${e.dpt ? ':' + e.dpt : ''}`,
+    src: endpoint(e.src || '?', e.spt), dst: endpoint(e.dst || '?', e.dpt),
     title: e.policy_id ? t('ev.policyDrop', { id: e.policy_id }) : t('ev.defaultDrop'),
     detail: `${e.proto || ''} ${e.in || '–'} → ${e.out || 'local'}`.trim(), ref: e.policy_id ? '#/policies' : '#/fwlog', raw: e,
   }));
@@ -67,7 +81,7 @@ export function eventsFromFwlog(entries = []) {
 export function eventsFromIds(alerts = []) {
   return alerts.map((a) => ({
     time: toEpoch(a.time), kind: a.action === 'blocked' ? 'block' : 'alert', severity: a.severity || 3, engine: 'suricata', proto: a.proto,
-    src: `${a.src}${a.sport ? ':' + a.sport : ''}`, dst: `${a.dst}${a.dport ? ':' + a.dport : ''}`,
+    src: endpoint(a.src, a.sport), dst: endpoint(a.dst, a.dport),
     title: a.signature || 'alert', detail: [a.category, a.app, a.sid ? 'sid ' + a.sid : ''].filter(Boolean).join(' · '), ref: '#/threats', raw: a,
   }));
 }
@@ -75,15 +89,15 @@ export function eventsFromIds(alerts = []) {
 /** /api/security/alerts or /api/analytics/events row -> event. */
 export function eventFromRow(r) {
   const flow = { src: r.src, sport: r.sport, dst: r.dst, dport: r.dport, proto: r.proto };
-  const ep = (ip, port) => (ip ? `${ip}${port ? ':' + port : ''}` : '–');
   const d = r.data || {};
   const base = { id: r.id, key: 'db:' + r.id, time: r.ts, sid: r.sid, app: r.app, flow, raw: r, engine: 'suricata', proto: r.proto,
-    src: ep(r.src, r.sport), dst: ep(r.dst, r.dport), category: r.category, action: r.action };
+    src: endpoint(r.src, r.sport), dst: endpoint(r.dst, r.dport), category: r.category, action: r.action };
   if (r.kind === 'block' || r.kind === 'unblock') {
     const unb = r.kind === 'unblock';
+    const who = pairOf({ ip: r.src, client: r.dst });
     const appSet = /^app_/.test(r.action || '');
     return { ...base, kind: unb ? 'unblock' : appSet ? 'app_block' : 'block', severity: unb ? 3 : 2, engine: appSet ? 'appctl' : 'ips',
-      title: unb ? t('ev.unblocked', { ip: r.src }) : t('ev.quarantine', { ip: r.src }) + (r.signature && r.signature !== 'unblock' ? ' · ' + r.signature : ''),
+      title: unb ? t('ev.unblocked', { ip: who }) : t('ev.quarantine', { ip: who }) + (r.signature && r.signature !== 'unblock' ? ' · ' + r.signature : ''),
       detail: [r.action, d.reason, d.timeout ? d.timeout + 's' : null, d.user].filter(Boolean).join(' · '), ref: '#/threats?ip=' + encodeURIComponent(r.src || '') };
   }
   return { ...base, kind: r.kind === 'app' ? 'app' : (r.action === 'blocked' ? 'block' : 'alert'), severity: r.severity || 3,
@@ -112,8 +126,10 @@ export function eventsFromDns(rows = []) {
 
 // incremental cache for the security alert stream (poll with since_id)
 const ALERT_CACHE = {};
+const KEEP_ROWS = 1500;
 async function loadSecurity(api, tg) {
-  const c = ALERT_CACHE[tg] || (ALERT_CACHE[tg] = { last: 0, rows: [] });
+  const c = ALERT_CACHE[tg] || (ALERT_CACHE[tg] = { last: 0, rows: [], missed: 0 });
+  const since = c.last;
   let d;
   try { d = await api.get(`/security/alerts?target=${tg}&kind=all&limit=500${c.last ? '&since_id=' + c.last : ''}`); }
   catch (e) {
@@ -121,12 +137,23 @@ async function loadSecurity(api, tg) {
     throw e;
   }
   const fresh = (d.alerts || []).filter((r) => r.id > c.last);
-  if (fresh.length) { c.rows = [...fresh, ...c.rows].slice(0, 1500); c.last = Math.max(c.last, d.last_id || 0, ...fresh.map((r) => r.id)); }
-  return c.rows.map(eventFromRow);
+  if (c.last === since) c.missed += d.missed || 0;   // not when another read already brought the same rows
+  if (fresh.length) {
+    c.rows = [...fresh, ...c.rows];
+    c.last = Math.max(c.last, d.last_id || 0, ...fresh.map((r) => r.id));
+    if (c.rows.length > KEEP_ROWS) {   // a flood of small alerts must not push out the serious ones
+      const keep = new Set([...c.rows].sort((a, b) => (a.severity || 3) - (b.severity || 3) || b.id - a.id).slice(0, KEEP_ROWS));
+      c.missed += c.rows.length - KEEP_ROWS;
+      c.rows = c.rows.filter((r) => keep.has(r));
+    }
+  }
+  const events = c.rows.map(eventFromRow);
+  events.missed = c.missed;
+  return events;
 }
 
 const SOURCES = [
-  { id: 'fwlog', load: (api) => api.get('/logs/firewall?limit=300').then((d) => { if (d.error) throw new Error(d.error); return eventsFromFwlog(d.entries); }) },
+  { id: 'fwlog', load: (api, tg) => api.get(`/logs/firewall?limit=300&target=${tg}`).then((d) => { if (d.error) throw new Error(d.error); return eventsFromFwlog(d.entries); }) },
   { id: 'security', load: loadSecurity },
   { id: 'response', load: (api, tg) => api.get(`/analytics/events?target=${tg}&kinds=block,unblock&limit=300`).then((d) => (d.events || []).map(eventFromRow)) },
   { id: 'dns', load: (api, tg) => api.get(`/dns/queries?target=${tg}&status=blocked&limit=300`).then(eventsFromDns) },
@@ -143,6 +170,7 @@ export async function collectEvents(api, tg) {
     seen.add(e.key); return true;
   }).sort((a, b) => (b.time || 0) - (a.time || 0));
   events.failed = SOURCES.filter((_, i) => res[i].status === 'rejected').map((s) => s.id);   // "no events" and "could not look" differ
+  events.missed = res.reduce((n, r) => n + (r.value?.missed || 0), 0);
   return events;
 }
 
@@ -166,17 +194,18 @@ export function eventFeed({ max = 50, onSelect, filters = true, live: liveDefaul
   const pauseBtn = h('button.ev-live', { type: 'button', 'aria-pressed': String(!paused), onclick: () => { paused = !paused; paintPause(); if (!paused) render(); } });
   function paintPause() { pauseBtn.setAttribute('aria-pressed', String(!paused)); put(pauseBtn, h('span.led', { class: paused ? null : 'ok' }), paused ? t('ev.paused') : t('ev.live')); }
   paintPause();
+  const missed = () => (events.missed ? h('li.ev-empty.ev-failed', h('span', t('ev.missed', { n: events.missed.toLocaleString() }))) : null);
   const failed = () => (events.failed?.length ? h('li.ev-empty.ev-failed', h('span', t('ev.failed', { list: events.failed.map((x) => t('ev.src.' + x)).join(', ') }))) : null);
   function render() {
     if (chips) { counts.all.textContent = events.length; KINDS.forEach((k) => { counts[k].textContent = events.filter((e) => e.kind === k).length; }); }
     if (paused) return;
     const shown = events.filter((e) => !kind || e.kind === kind).slice(0, max);
     if (!shown.length) {
-      put(list, failed(), h('li.ev-empty', h('strong', t('ev.none')), h('span', t('ev.noneText'))));
+      put(list, failed(), missed(), h('li.ev-empty', h('strong', t('ev.none')), h('span', t('ev.noneText'))));
       return;
     }
     const fresh = new Set();
-    put(list, failed(), ...shown.map((e) => {
+    put(list, failed(), missed(), ...shown.map((e) => {
       const id = e.key || `${e.time}|${e.src}|${e.dst}|${e.title}`;
       const isNew = seen.size && !seen.has(id);
       fresh.add(id);

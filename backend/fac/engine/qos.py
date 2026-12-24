@@ -15,6 +15,7 @@ Leaf qdisc: fq_codel -> sfq -> pfifo, whichever the kernel has.
 from __future__ import annotations
 
 import json
+import shlex
 import re
 import threading
 import time
@@ -126,7 +127,7 @@ def _run_list(cmds, ns, benign_all=False) -> tuple[bool, list[dict]]:
     for c in cmds:
         r = runner.run(c, ns=ns)
         ok = r.ok or benign_all or ("File exists" in r.stderr and c[:3] == ["ip", "link", "add"])
-        out.append({"cmd": " ".join(r.argv), "ok": ok, "err": r.stderr.strip()[:300]})
+        out.append({"cmd": r.cmdline, "ok": ok, "err": r.stderr.strip()[:300]})
         if not ok:
             return False, out
     return True, out
@@ -349,8 +350,8 @@ def status(cfg: FacConfig, data_dir, target: str, ns) -> dict:
     c = caps()
     plan = svc.tc_plan(cfg, c)
     if st:
-        st = {**st, "commands": [" ".join(c) for c in st.get("commands", [])]}
+        st = {**st, "commands": [shlex.join(c) for c in st.get("commands", [])]}
     return {"applied": st, "live_qdiscs": live, "tc": bool(runner.which("tc")),
             "installed": bool(live and any(q["kind"] == "htb" and q["root"] for q in live)),
-            "configured": cfg.qos.model_dump(), "plan": [" ".join(x) for x in plan["commands"]],
+            "configured": cfg.qos.model_dump(), "plan": [shlex.join(x) for x in plan["commands"]],
             "leaf": plan["leaf"], "classifier": plan["classifier"], "notes": plan["notes"]}

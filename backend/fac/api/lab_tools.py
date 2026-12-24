@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from ..deps import current_user
 from ..engine import lab
+from ..models import _ip
 
 router = APIRouter(prefix="/api/lab", tags=["lab"])
 Src = Literal["fac-lan", "fac-wan", "fac-dmz"]
@@ -43,11 +44,6 @@ class BulkReq(BaseModel):
     ip: str = "203.0.113.60"
     port: int = Field(default=80, ge=1, le=65535)
     seconds: float = Field(default=3, ge=1, le=15)
-
-
-def _ip(v: str) -> str:
-    import ipaddress
-    return str(ipaddress.ip_address(v))
 
 
 @router.post("/http")

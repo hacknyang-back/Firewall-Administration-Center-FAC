@@ -352,7 +352,8 @@ def test_install_is_readable_whatever_the_source_folder_allows(tmp_path):
     src.chmod(0o700)
     text = (session.ADAPTER.parents[3] / "install.sh").read_text()
     part = text[text.index('say "Copying FAC'):text.index('say "Creating Python')]
-    subprocess.run(["bash", "-euc", "umask 022; say() { :; }; chown() { :; }\n" + part], check=True,
+    shipped = text[text.index('SHIPPED="'):text.index("# ------", text.index('SHIPPED="'))]
+    subprocess.run(["bash", "-euc", "umask 022; say() { :; }; chown() { :; }\n" + shipped + part], check=True,
                    env={"PATH": os.environ["PATH"], "SRC": str(src), "PREFIX": str(dst)})
     modes = {p.relative_to(dst).as_posix(): p.stat().st_mode & 0o777 for p in (dst, *dst.rglob("*"))}
     assert modes == {".": 0o755, "backend": 0o755, "run.sh": 0o755, "install.sh": 0o755, "backend/mcp_server.py": 0o644}

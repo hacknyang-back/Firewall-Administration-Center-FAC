@@ -9,6 +9,16 @@ table inet fac {
 		flags timeout
 	}
 
+	set fac_cut4 {
+		type ipv4_addr . ipv4_addr
+		flags timeout
+	}
+
+	set fac_cut6 {
+		type ipv6_addr . ipv6_addr
+		flags timeout
+	}
+
 	chain input {
 		type filter hook input priority filter; policy drop;
 		ip saddr @fac_block4 tcp dport != { 22, 8443 } counter packets 0 bytes 0 drop comment "fac:ips:block-in"
@@ -30,10 +40,15 @@ table inet fac {
 		type filter hook forward priority filter; policy drop;
 		ip saddr @fac_block4 counter packets 0 bytes 0 drop comment "fac:ips:block-src"
 		ip daddr @fac_block4 counter packets 0 bytes 0 drop comment "fac:ips:block-dst"
+		ip saddr . ip daddr @fac_cut4 counter packets 0 bytes 0 drop comment "fac:ips:cut"
+		ip daddr . ip saddr @fac_cut4 counter packets 0 bytes 0 drop comment "fac:ips:cut"
 		ip6 saddr @fac_block6 counter packets 0 bytes 0 drop comment "fac:ips:block-src"
 		ip6 daddr @fac_block6 counter packets 0 bytes 0 drop comment "fac:ips:block-dst"
+		ip6 saddr . ip6 daddr @fac_cut6 counter packets 0 bytes 0 drop comment "fac:ips:cut"
+		ip6 daddr . ip6 saddr @fac_cut6 counter packets 0 bytes 0 drop comment "fac:ips:cut"
 		ct state established,related counter packets 0 bytes 0 accept comment "fac:sys:est"
 		ct state invalid counter packets 0 bytes 0 drop comment "fac:sys:invalid"
+		ct state new tcp flags != syn / fin,syn,rst,ack counter packets 0 bytes 0 drop comment "fac:sys:no-syn"
 		iifname "ens34" oifname "ens33" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment "fac:pol:10"
 		iifname "ens34" oifname "ens33" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment "fac:pol:10"
 		iifname "ens34" oifname "ens33" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment "fac:pol:10"

@@ -3,6 +3,7 @@ import { h, t, getLang, setLang, onLangChange, toast, navigate, getTheme, setThe
 import './strings.js';
 import { api, eduApi, isDraftOpen, leavePage, session, target } from './api.js';
 import { icon } from './components/icons.js';
+import { closeAll } from './components/overlay.js';
 import { CAT, empty, errorState, loading, btn } from './components/ui.js';
 import { onApply, startPolling, stopPolling, getApply, invalidateConfig, refreshApply } from './state.js';
 import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, closeCountdown, extendNow } from './components/applyflow.js';
@@ -205,7 +206,10 @@ window.addEventListener('fac:draft', () => {
   invalidateConfig();
   refreshApply();
   // the configuration behind an admin page was just exchanged; a lab page (the usual cause) goes on
-  if (target.get() === 'lab' && !ROUTES[parseHash().page]?.edu && !document.querySelector('.drawer, .modal')) route();
+  if (target.get() !== 'lab' || ROUTES[parseHash().page]?.edu) return;
+  // a form that is still open was filled from the configuration that is gone: saving it would write into the other one
+  if (closeAll({ keep: true })) toast(t('draft.formClosed'), 'warn');
+  route();
 });
 
 let shellTimers = [];
@@ -312,7 +316,7 @@ function openPalette() {
 
 /* ------------------------------------------------------------------ login */
 function renderLogin() {
-  stopPage(); stopPolling(); dropShell(); closeCountdown();
+  stopPage(); stopPolling(); dropShell(); closeCountdown(); closeAll();
   refs = {};
   const user = h('input.input', { id: 'login-user', name: 'username', autocomplete: 'username', value: 'admin', required: true });
   const pass = h('input.input', { id: 'login-pass', name: 'password', type: 'password', autocomplete: 'current-password', required: true });

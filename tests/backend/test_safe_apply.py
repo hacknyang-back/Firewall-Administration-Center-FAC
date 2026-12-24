@@ -15,6 +15,7 @@ from conftest import ROOT, needs_root
 from fastapi.testclient import TestClient
 
 from fac.app import create_app
+from fac.appliers.forwarding import ForwardingApplier
 from fac.compiler.nft import compile_config, compile_lockdown, mgmt_access
 from fac.defaults import DEFAULT_CONFIG, default_config
 from fac.engine import network, runner, system
@@ -75,7 +76,7 @@ def host(tmp_path, monkeypatch):
     """This namespace is the firewall: WAN ens33 and LAN ens34, one client behind each."""
     if not ISOLATED:
         pytest.skip("host-target tests run only in an isolated namespace (tests/agent/run_rootless.sh)")
-    sh("ip", "link", "add", "ens35", "type", "dummy")
+    sh("ip", "link", "add", "ens35", "type", "veth", "peer", "name", "ens35-peer")  # some kernels have no dummy device
     for dev, (ns, fw, peer) in SIDES.items():
         sh("ip", "netns", "add", ns)
         sh("ip", "link", "add", dev, "type", "veth", "peer", "name", "eth0", "netns", ns)
@@ -156,6 +157,34 @@ def test_marker_and_snapshot_are_on_disk_before_the_first_change(host, monkeypat
     r = am.apply(confirm_timeout=30)
     assert r["state"] == "pending_confirm" and "fac:pol:10" in seen["nft"] and seen["id"] == r["id"]
     assert am.rollback()["ok"] and not am._marker("host").exists()
+
+
+def test_undoing_the_first_apply_leaves_no_open_router(host):
+    """Nothing was ever confirmed: forwarding goes back to what it was before the ruleset is taken away."""
+    am, aux = host
+    fwd = lambda: sh("sysctl", "-n", "net.ipv4.ip_forward").stdout.strip()
+    sh("sysctl", "-qw", "net.ipv4.ip_forward=0")
+    am = ApplyManager(am.store, [NftApplier(), ForwardingApplier(), aux])
+    r = am.apply(confirm_timeout=30)
+    assert r["ok"] and fwd() == "1"
+    assert am.rollback()["ok"] and state() == "absent" and fwd() == "0"
+    assert am.apply(confirm_timeout=30)["ok"] and fwd() == "1"
+    am.pending.timer.cancel()  # killed inside the confirm window; the next start finds the marker
+    am2 = ApplyManager(am.store, [NftApplier(), ForwardingApplier(), Fake()])
+    assert am2.recover()["ok"] and state() == "absent" and fwd() == "0"
+    am.pending = None
+
+
+def test_the_ruleset_stays_when_an_engine_cannot_be_switched_off(host):
+    am, aux = host
+    assert am.apply(confirm_timeout=30)["ok"]
+    am.pending.timer.cancel()
+    broken = Fake()
+    broken.fail = {"apply"}
+    am2 = ApplyManager(am.store, [NftApplier(), broken])
+    r = am2.recover()
+    assert not r["ok"] and state() != "absent" and am2.status()["alerts"][0]["kind"] == "engines"
+    am.pending = None
 
 
 def test_full_disk_changes_nothing(host, monkeypatch):

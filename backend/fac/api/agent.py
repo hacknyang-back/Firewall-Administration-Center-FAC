@@ -74,6 +74,7 @@ class OwnerReq(BaseModel):
 
 class DecisionReq(BaseModel):
     approve: bool
+    key: str  # of the proposal on the screen (state -> session.proposals[].key)
 
 
 # ------------------------------------------------------------------ administrators
@@ -136,7 +137,7 @@ def experiment_restore(m: Manager = Depends(manager), u: str = Depends(current_u
 
 @router.post("/proposals/{pid}")
 def proposal_decide(pid: str, body: DecisionReq, m: Manager = Depends(manager), u: str = Depends(current_user)):
-    return _do(m.decide, u, pid, body.approve)
+    return _do(m.decide, u, pid, body.approve, body.key)
 
 
 @router.post("/mission/start")

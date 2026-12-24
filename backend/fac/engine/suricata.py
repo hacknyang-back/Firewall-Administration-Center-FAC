@@ -31,15 +31,18 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import ipaddress
 import json
 import os
 import re
+import shlex
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 from ..models import FacConfig
-from . import procs, runner
+from . import procs, runner, system
 
 CONTENT = Path(__file__).resolve().parents[1] / "content"
 LOCAL_RULES = CONTENT / "suricata" / "fac-local.rules"
@@ -51,6 +54,7 @@ UNIT_NAME = "fac-suricata.service"
 UNIT_PATH = Path("/etc/systemd/system") / UNIT_NAME
 PROC_NAME = "suricata"
 RFC1918 = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"]
+PRIVATE = [*RFC1918, "fc00::/7"]
 FAC_CLASSTYPES = [
     "config classification: fac-app,Application control match,3",
     "config classification: fac-custom,FAC custom rule,2",
@@ -163,8 +167,20 @@ def monitor_interfaces(cfg: FacConfig) -> list[str]:
     return list(dict.fromkeys(i for z in cfg.zones for i in z.interfaces))
 
 
-def home_net(cfg: FacConfig) -> list[str]:
-    return cfg.ips.home_net or RFC1918
+def home_net(cfg: FacConfig, links: list[dict] | None = None) -> list[str]:
+    """HOME_NET: ``ips.home_net``, else the private ranges plus the networks (IPv4 and IPv6) of the inside
+    interfaces, taken from the configuration and from ``links`` (the live addresses, ``system.get_links``)."""
+    if cfg.ips.home_net:
+        return cfg.ips.home_net
+    inside = {i for z in cfg.zones if z.role != "wan" for i in z.interfaces}
+    addrs = [a for i in cfg.interfaces if i.name in inside for a in i.addresses]
+    addrs += [a for l in links or [] if l["name"] in inside for a in l.get("addresses", [])]
+    nets = [ipaddress.ip_network(n) for n in PRIVATE]
+    for a in addrs:
+        n = ipaddress.ip_interface(a).network
+        if not n.is_link_local and not any(n.version == p.version and n.subnet_of(p) for p in nets):
+            nets.append(n)
+    return [str(n) for n in nets]
 
 
 # ------------------------------------------------------------------ rules
@@ -273,11 +289,11 @@ def _ylist(items: list[str]) -> str:
     return "[" + ",".join(items) + "]"
 
 
-def render_yaml(cfg: FacConfig, p: dict[str, Path], mode: str, rule_files: list[str]) -> str:
+def render_yaml(cfg: FacConfig, p: dict[str, Path], mode: str, rule_files: list[str], links: list[dict] | None = None) -> str:
     """A compact, complete Suricata 7 configuration (no include of the distro file,
     so package upgrades cannot change FAC's behaviour)."""
     fail_open = cfg.settings.ips_fail_open
-    hn = _ylist(home_net(cfg))
+    hn = _ylist(home_net(cfg, links))
     afp = "\n".join(
         f"  - interface: {i}\n    cluster-id: {99 - n}\n    cluster-type: cluster_flow\n    defrag: yes\n"
         f"    use-mmap: yes\n    tpacket-v3: yes\n    checksum-checks: no"
@@ -484,7 +500,7 @@ def write_config(cfg: FacConfig, data_dir, target: str, mode: str | None = None,
     thr = p["base"] / "threshold.config"
     if not thr.exists():
         thr.write_text("# FAC threshold/suppress entries (suppress gen_id 1, sig_id N, track by_src, ip X)\n")
-    y = render_yaml(cfg, p, mode, sorted(files))
+    y = render_yaml(cfg, p, mode, sorted(files), system.get_links(_ns(target)))
     p["yaml"].write_text(y)
     rules_digest = hashlib.sha256("".join(files[k] for k in sorted(files)).encode()).hexdigest()[:16]
     return {"yaml": str(p["yaml"]), "rule_files": sorted(files), "mode": mode,
@@ -554,7 +570,7 @@ def _run_test(p: dict[str, Path], timeout: float) -> dict:
             warnings.append(f"{n} third-party rule(s) failed to load and will be skipped ({', '.join(sorted(bad_files))})")
         else:
             err = ("; ".join(errs[:3]) if errs else out.strip().splitlines()[-1] if out.strip() else f"rc={r.rc}")[:600]
-    return {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": " ".join(r.argv)}
+    return {"ok": ok, "error": err, "warnings": warnings, "output": out, "command": r.cmdline}
 
 
 # ------------------------------------------------------------------ process control
@@ -619,12 +635,14 @@ def start(cfg: FacConfig, data_dir, target: str, mode: str | None = None, wait: 
         procs.spawn(data_dir, PROC_NAME, cmd, ns=_ns(target), log=str(p["log"] / "suricata.out"))
         via = "procs"
     ok = wait_ready(data_dir, target, wait)
+    if ok and mode == "ids":
+        wait_capturing(cfg, target)
     st = status(data_dir, target)
-    _save_state(p, {"mode": mode, "argv": cmd, "started": time.time(), "via": via})
+    _save_state(p, {"mode": mode, "argv": cmd, "started": time.time(), "via": via, **(_loaded(p) if ok else {})})
     if not ok:
         tail = _tail_text(p["log"] / "suricata.log", 1500) or _tail_text(p["log"] / "suricata.out", 1500)
         return {"ok": False, "error": "suricata did not become ready", "log": tail, "status": st, "via": via}
-    return {"ok": True, "mode": mode, "via": via, "status": st, "command": " ".join(cmd)}
+    return {"ok": True, "mode": mode, "via": via, "status": st, "command": shlex.join(cmd)}
 
 
 def stop(data_dir, target: str) -> dict:
@@ -660,6 +678,26 @@ def wait_ready(data_dir, target: str, timeout: float = 60) -> bool:
     return False
 
 
+def capture_sockets(proc_net_packet: str) -> dict[int, int]:
+    """Pure: open AF_PACKET sockets that receive everything (``ETH_P_ALL``), per interface index."""
+    rows = [l.split() for l in proc_net_packet.splitlines()[1:]]
+    return dict(Counter(int(r[4]) for r in rows if len(r) > 5 and r[3] == "0003" and r[5] == "1"))
+
+
+def wait_capturing(cfg: FacConfig, target: str, timeout: float = 10) -> None:
+    """The control socket answers before the capture threads have opened their sockets: a connection made in between
+    is never seen. Ready = every monitored interface that is up has its sockets and no more are being added.
+    An interface that cannot be opened is retried by Suricata itself, so a timeout is not an error."""
+    ns, seen, t0 = _ns(target), None, time.time()
+    up = {l["index"] for l in system.get_links(ns) if l["name"] in monitor_interfaces(cfg) and "UP" in l["flags"]}
+    while time.time() - t0 < timeout:
+        now = capture_sockets(runner.run(["cat", "/proc/net/packet"], ns=ns, record=False).stdout)
+        if now == seen and up <= set(now):
+            return
+        seen = now
+        time.sleep(0.25)
+
+
 def sc(data_dir, target: str, command: str, timeout: float = 30) -> dict:
     """Run a suricatasc command; return {"ok", "message"} (message parsed JSON)."""
     sock = paths(data_dir, target)["socket"]
@@ -676,11 +714,33 @@ def sc(data_dir, target: str, command: str, timeout: float = 30) -> dict:
     return {"ok": r.ok and data.get("return") == "OK", "message": data.get("message"), "error": None if r.ok else r.stderr.strip()[:300]}
 
 
+def _loaded(p: dict) -> dict:
+    """Digests of the files the running engine has read (kept in its state file)."""
+    rules = hashlib.sha256()
+    for f in (p["classification"], *sorted(p["rules"].glob("*.rules"))):
+        rules.update(f.name.encode() + b"\0" + (f.read_bytes() if f.exists() else b"") + b"\0")
+    return {"yaml_loaded": hashlib.sha256(p["yaml"].read_bytes()).hexdigest() if p["yaml"].exists() else "",
+            "rules_loaded": rules.hexdigest()}
+
+
+def outdated(data_dir, target: str) -> str | None:
+    """What the running engine has not read yet: "yaml" (needs a restart), "rules" (needs a reload) or None.
+    The files alone do not tell: a start or a reload by hand, or one that failed, may lie in between."""
+    p = paths(data_dir, target)
+    st, now = _load_state(p), _loaded(p)
+    return next((k for k in ("yaml", "rules") if st.get(f"{k}_loaded") != now[f"{k}_loaded"]), None)
+
+
 def reload_rules(data_dir, target: str) -> dict:
+    p = paths(data_dir, target)
+    read = _loaded(p)
     r = sc(data_dir, target, "reload-rules", timeout=180)
     if r.get("ok"):
         stats = sc(data_dir, target, "ruleset-stats")
         r["ruleset"] = stats.get("message")
+        if isinstance(r["ruleset"], list) and r["ruleset"] and r["ruleset"][0].get("rules_loaded") == 0:
+            return {**r, "ok": False, "error": "no rule was loaded"}  # Suricata answers "done" to that, too
+        _save_state(p, {**_load_state(p), "rules_loaded": read["rules_loaded"]})
     return r
 
 

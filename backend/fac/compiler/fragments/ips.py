@@ -4,6 +4,8 @@
   manual blocks and Suricata active response (``engine/ids.py``) work in every
   mode, also on kernels without nft_queue. Elements are re-added after each
   apply by ``appliers/ips.py`` (the table is replaced atomically).
+  ``fac_cut4`` / ``fac_cut6`` hold pairs (client . server) instead: used when
+  only the client's own words point at the server, so nobody else loses it.
   Rules sit at the very top of forward (existing sessions are cut, too) and
   input (except management ports, so an operator cannot lock himself out).
 * The ``ips`` base chain (forward, priority filter + 10) queues every packet
@@ -26,12 +28,17 @@ def fragment(cfg: FacConfig) -> dict:
 
     st = cfg.settings
     sets = ["set fac_block4 { type ipv4_addr; flags timeout; }",
-            "set fac_block6 { type ipv6_addr; flags timeout; }"]
+            "set fac_block6 { type ipv6_addr; flags timeout; }",
+            "set fac_cut4 { type ipv4_addr . ipv4_addr; flags timeout; }",
+            "set fac_cut6 { type ipv6_addr . ipv6_addr; flags timeout; }"]
     fwd = []
     inp = []
     for fam, s in (("ip", "fac_block4"), ("ip6", "fac_block6")):
         fwd.append(f'{fam} saddr @{s} counter drop comment "fac:ips:block-src"')
         fwd.append(f'{fam} daddr @{s} counter drop comment "fac:ips:block-dst"')
+        cut = s.replace("block", "cut")
+        fwd.append(f'{fam} saddr . {fam} daddr @{cut} counter drop comment "fac:ips:cut"')
+        fwd.append(f'{fam} daddr . {fam} saddr @{cut} counter drop comment "fac:ips:cut"')
         if st.allow_mgmt_ports:
             ports = ", ".join(str(p) for p in st.allow_mgmt_ports)
             inp.append(f'{fam} saddr @{s} tcp dport != {{ {ports} }} counter drop comment "fac:ips:block-in"')

@@ -10,6 +10,7 @@ from fac.defaults import DEFAULT_CONFIG
 from fac.engine import ids, suricata
 from fac.engine.analytics import get_db
 from fac.models import FacConfig
+from test_response_evidence import Seen, conn
 
 
 def cfg_with(**over):
@@ -51,7 +52,7 @@ def test_transform_rules_overrides():
 def test_monitor_interfaces_and_home_net():
     cfg = cfg_with()
     assert suricata.monitor_interfaces(cfg) == ["ens34", "ens35"]  # inside of the firewall
-    assert suricata.home_net(cfg) == suricata.RFC1918
+    assert suricata.home_net(cfg) == suricata.PRIVATE
     cfg = cfg_with(ips={"interfaces": ["ens33"], "home_net": ["10.1.0.0/16"]})
     assert suricata.monitor_interfaces(cfg) == ["ens33"] and suricata.home_net(cfg) == ["10.1.0.0/16"]
 
@@ -70,7 +71,7 @@ def test_render_yaml(tmp_path):
     assert y.startswith("%YAML 1.1\n---")
     assert "- interface: ens34" in y and "- interface: ens35" in y and "checksum-checks: no" in y
     assert f"filename: {p['socket']}" in y and "exception-policy: ignore" in y and "midstream: true" in y
-    assert 'HOME_NET: "[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]"' in y
+    assert 'HOME_NET: "[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,fc00::/7]"' in y
 
 
 def test_write_config_is_deterministic(tmp_path):
@@ -182,32 +183,40 @@ def test_parse_flow_dns_http_tls_stats_anomaly():
 
 
 # ------------------------------------------------------------------ active response decisions
+# (what counts as evidence: test_response_evidence.py)
+
+SEEN = Seen(conn("203.0.113.50", "172.16.10.10", 8080))
+
 
 def test_decide_block_rule_metadata_uses_attacker_side():
     cfg = cfg_with(ips={"enabled": True})
-    d = ids.decide_block(ids.parse_event(ALERT), cfg)
-    assert d == {"ip": "203.0.113.50", "set": "fac_block4", "reason": "rule-metadata", "app": None, "timeout": 3600}
-    # C2 rule: target:src_ip (the client is the victim) -> the server is blocked
+    d = ids.decide_block(ids.parse_event(ALERT), cfg, evidence=SEEN)
+    assert d == {"ip": "203.0.113.50", "set": "fac_block4", "reason": "rule-metadata", "app": None, "timeout": 3600, "conn": None}
+    # C2 rule: target:src_ip (the client is the victim) -> the server side is blocked
     c2 = dict(ALERT, src_ip="192.168.10.10", dest_ip="203.0.113.66",
               alert=dict(ALERT["alert"], source={"ip": "203.0.113.66"}, target={"ip": "192.168.10.10"}))
-    assert ids.decide_block(ids.parse_event(c2), cfg)["ip"] == "203.0.113.66"
+    assert ids.decide_block(ids.parse_event(c2), cfg, evidence=Seen(conn("192.168.10.10", "203.0.113.66", 8080)))["ip"] == "203.0.113.66"
 
 
 def test_decide_block_filters():
     e = ids.parse_event(ALERT)
-    assert ids.decide_block(e, cfg_with()) is None  # IDS off
-    assert ids.decide_block(e, cfg_with(ips={"enabled": True, "active_response": {"enabled": False}})) is None
-    assert ids.decide_block(e, cfg_with(ips={"enabled": True, "active_response": {"never_block": ["203.0.113.0/24"]}})) is None
-    assert ids.decide_block(e, cfg_with(ips={"enabled": True}), protected=["203.0.113.50"]) is None
+
+    def decide(alert, cfg, protected=None):
+        return ids.decide_block(alert, cfg, protected, SEEN)
+    assert decide(e, cfg_with(ips={"enabled": True})) and decide(e, cfg_with()) is None  # IDS off
+    assert decide(e, cfg_with(ips={"enabled": True, "active_response": {"enabled": False}})) is None
+    assert decide(e, cfg_with(ips={"enabled": True, "active_response": {"never_block": ["203.0.113.0/24"]}})) is None
+    assert decide(e, cfg_with(ips={"enabled": True}), protected=["203.0.113.50"]) is None
     plain = ids.parse_event(dict(ALERT, alert={**ALERT["alert"], "metadata": {}}))
-    assert ids.decide_block(plain, cfg_with(ips={"enabled": True})) is None
-    assert ids.decide_block(plain, cfg_with(ips={"enabled": True, "active_response": {"severity_threshold": 1}}))["reason"] == "severity<=1"
-    assert ids.decide_block(plain, cfg_with(ips={"enabled": True, "active_response": {"sids": [9000001]}}))["reason"] == "sid"
-    assert ids.decide_block(plain, cfg_with(ips={"enabled": True, "drop_sids": [9000001]}))["reason"] == "sid"
+    assert decide(plain, cfg_with(ips={"enabled": True})) is None
+    assert decide(plain, cfg_with(ips={"enabled": True, "active_response": {"severity_threshold": 1}}))["reason"] == "severity<=1"
+    assert decide(plain, cfg_with(ips={"enabled": True, "active_response": {"sids": [9000001]}}))["reason"] == "sid"
+    assert decide(plain, cfg_with(ips={"enabled": True, "drop_sids": [9000001]}))["reason"] == "sid"
     cat = cfg_with(ips={"enabled": True, "active_response": {"categories": ["Web Application Attack"]}})
-    assert ids.decide_block(plain, cat)["reason"] == "category"
+    assert decide(plain, cat)["reason"] == "category"
     forced = cfg_with(ips={"enabled": True, "active_response": {"target": "dst"}})
-    assert ids.decide_block(e, forced)["ip"] == "172.16.10.10"
+    d = decide(e, forced)
+    assert d["ip"] == "172.16.10.10" and d["conn"]["client"] == "203.0.113.50"  # a server: only for this client
 
 
 def test_decide_block_app_control():
@@ -215,8 +224,8 @@ def test_decide_block_app_control():
         **ALERT["alert"], "signature_id": 9200030, "severity": 3, "source": {"ip": "203.0.113.62"},
         "target": {"ip": "192.168.10.10"}, "metadata": {"fac_app": ["streamcat"], "fac_action": ["block"]}}))
     cfg = cfg_with(app_control={"enabled": True, "rules": [{"app": "streamcat", "action": "block"}]})
-    d = ids.decide_block(alert, cfg)
-    assert d["set"] == "app_streamcat_4" and d["ip"] == "203.0.113.62" and d["app"] == "streamcat"
+    d = ids.decide_block(alert, cfg, evidence=Seen(conn("192.168.10.10", "203.0.113.62", 8080)))
+    assert d["set"] == "app_streamcat_c4" and d["ip"] == "203.0.113.62" and d["app"] == "streamcat"
     mon = cfg_with(ips={"enabled": True}, app_control={"enabled": True, "rules": [{"app": "streamcat", "action": "monitor"}]})
     assert ids.decide_block(alert, mon) is None  # visibility rules never quarantine hosts
 
@@ -225,11 +234,12 @@ def test_decide_block_app_control():
 
 class FakeRun:
     def __init__(self):
-        self.calls = []
+        self.calls, self.inputs = [], []
 
     def __call__(self, argv, ns=None, input=None, timeout=15, record=True):
         from fac.engine.runner import CmdResult
         self.calls.append((list(argv), ns))
+        self.inputs.append(input)
         out = '{"nftables": []}' if argv[:3] == ["nft", "-j", "list"] else ""
         return CmdResult(list(argv), 0, out, "", 0, 0)
 
@@ -237,6 +247,7 @@ class FakeRun:
 def test_monitor_ingests_incrementally_and_blocks(tmp_path, monkeypatch):
     fake = FakeRun()
     monkeypatch.setattr(ids.runner, "run", fake)
+    monkeypatch.setattr(ids.Evidence, "connection", lambda self, a: SEEN.connection(a))
     cfg = cfg_with(ips={"enabled": True})
     m = ids.EveMonitor(tmp_path, "lab", cfg_provider=lambda: cfg)
     m._protected_cache = (9e18, ["203.0.113.1"])
@@ -261,14 +272,14 @@ def test_monitor_ingests_incrementally_and_blocks(tmp_path, monkeypatch):
     m.path.write_text(json.dumps(dns) + "\n")
     assert m.poll()["lines"] == 1
     # offset persisted across monitor instances
-    m2 = ids.EveMonitor(tmp_path, "lab")
+    m2 = ids.EveMonitor(tmp_path, "lab", lambda: cfg)
     assert m2.offset == m.offset and m2.poll()["lines"] == 0
 
 
 def test_monitor_rotates_a_large_event_log_without_losing_lines(tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(suricata, "sc", lambda d, t, cmd, **kw: asked.append(cmd) or {"ok": True})
-    m = ids.EveMonitor(tmp_path, "lab")
+    m = ids.EveMonitor(tmp_path, "lab", lambda: None)
     m.ROTATE_BYTES = 300
     m.path.parent.mkdir(parents=True)
     line = json.dumps({"event_type": "dns", "timestamp": ALERT["timestamp"], "dns": {"type": "query", "rrname": "a.example"}}) + "\n"
@@ -277,7 +288,7 @@ def test_monitor_rotates_a_large_event_log_without_losing_lines(tmp_path, monkey
     assert m.old_path.exists() and not m.path.exists()
     with open(m.old_path, "a") as f:  # Suricata still writes to the renamed file until it reopens
         f.write(line)
-    assert ids.EveMonitor(tmp_path, "lab").offset == m.offset
+    assert ids.EveMonitor(tmp_path, "lab", lambda: None).offset == m.offset
     assert m.poll()["lines"] == 1 and asked == ["reopen-log-files"] * 2
     with open(m.old_path, "a") as f:
         f.write(line)
@@ -288,7 +299,7 @@ def test_monitor_rotates_a_large_event_log_without_losing_lines(tmp_path, monkey
 
 def test_monitor_goes_on_after_an_unfinished_line_in_the_rotated_file(tmp_path, monkeypatch):
     monkeypatch.setattr(suricata, "sc", lambda *a, **kw: {"ok": True})
-    m = ids.EveMonitor(tmp_path, "lab")
+    m = ids.EveMonitor(tmp_path, "lab", lambda: None)
     m.path.parent.mkdir(parents=True)
     line = json.dumps({"event_type": "dns", "timestamp": ALERT["timestamp"], "dns": {"type": "query", "rrname": "a.example"}}) + "\n"
     m.path.write_text(line)
@@ -317,7 +328,10 @@ def test_block_manager_add_remove_resync_and_expiry(tmp_path, monkeypatch):
     assert {e["ip"] for e in lst["active"]} == {"198.51.100.7", "2001:db8::1"}
     fake.calls.clear()
     assert bm.resync("lab") == {"restored": 2, "failed": 0}
-    assert any(c[0][-1] == "{ 2001:db8::1 }" for c in fake.calls if c[0][1] == "add")  # permanent: no timeout
+    assert bm._nft("fac-fw", [("add", e, e["timeout"]) for e in lst["active"]]) == [None, None]
+    script = fake.inputs[-1].splitlines()  # one transaction
+    assert "add element inet fac fac_block6 { 2001:db8::1 }" in script  # permanent: no timeout
+    assert "add element inet fac fac_block4 { 198.51.100.7 timeout 60s }" in script
     assert bm.remove("lab", "198.51.100.7")["ok"]
     assert not bm.remove("lab", "198.51.100.7")["ok"]
     st = bm._load("lab")
@@ -358,8 +372,9 @@ def test_same_content_is_tested_once(tmp_path, monkeypatch):
     runs, ok = [], [True]
     monkeypatch.setattr(suricata, "_TESTED", {})
     monkeypatch.setattr(suricata, "installed", lambda: True)
+    monkeypatch.setattr(suricata.system, "get_links", lambda ns: [])
     monkeypatch.setattr(suricata, "version", lambda: "6.0.4")
-    monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: runs.append(argv) or SimpleNamespace(ok=ok[0], rc=0, stdout="", stderr="", argv=argv))
+    monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: runs.append(argv) or suricata.runner.CmdResult(argv, 0 if ok[0] else 1, "", "", 0, 0.0))
     cfg = FacConfig.model_validate(DEFAULT_CONFIG)
     cfg.ips.enabled = True
 
@@ -380,8 +395,9 @@ def test_two_rule_tests_never_run_at_the_same_time(tmp_path, monkeypatch):
     runs = []
     monkeypatch.setattr(suricata, "_TESTED", {})
     monkeypatch.setattr(suricata, "installed", lambda: True)
+    monkeypatch.setattr(suricata.system, "get_links", lambda ns: [])
     monkeypatch.setattr(suricata, "version", lambda: "6.0.4")
-    monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: (runs.append(1), time.sleep(0.3)) and SimpleNamespace(ok=True, rc=0, stdout="", stderr="", argv=argv))
+    monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: (runs.append(1), time.sleep(0.3)) and suricata.runner.CmdResult(argv, 0, "", "", 0, 0.0))
     suricata.write_config(FacConfig.model_validate(DEFAULT_CONFIG), tmp_path, "lab", "ids")
     ts = [threading.Thread(target=suricata.test_config, args=(tmp_path, "lab")) for _ in range(2)]
     [t.start() for t in ts]
@@ -403,3 +419,13 @@ def test_a_block_that_nft_did_not_delete_stays_on_record(tmp_path, monkeypatch):
     err["text"] = "Error: Could not process rule: No such file or directory"
     assert bm.remove("lab", "198.51.100.7", source="ai")["ok"] and bm.is_blocked("lab", "198.51.100.7")  # not the AI's block
     assert bm.remove("lab", "198.51.100.7")["ok"] and not bm.is_blocked("lab", "198.51.100.7")
+
+
+def test_capture_sockets_are_counted_per_interface():
+    text = """sk               RefCnt Type Proto  Iface R Rmem   User   Inode
+00000000a1 3      3    0003   2     1 0      0      101
+00000000a2 3      3    0003   2     1 0      0      102
+00000000a3 3      3    0003   3     0 0      0      103
+00000000a4 3      3    88cc   4     1 0      0      104
+"""
+    assert suricata.capture_sockets(text) == {2: 2}  # not running, or for one protocol only (lldp): not a capture

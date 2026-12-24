@@ -15,6 +15,7 @@ below); non-DNS datagrams still get the JSON echo.
 Each command prints one JSON object.
 """
 import json
+import os
 import socket
 import ssl
 import struct
@@ -219,20 +220,31 @@ def http(ip, port, host, path="/", ua="FAC-Lab/1.0", timeout=3.0):
     _out(res, t0)
 
 
+def dns_reply_matches(query, reply):
+    """Is this the answer to our question (RFC 5452 section 9.1: same id, same question)?"""
+    return (len(reply) >= len(query) and reply[:2] == query[:2] and bool(reply[2] & 0x80) and reply[4:6] == query[4:6]
+            and reply[12:len(query)].lower() == query[12:].lower())
+
+
 def dns(server, name, timeout=2.0):
     t0 = time.time()
     res = {"proto": "dns", "server": server, "name": name, "ok": False, "rcode": None, "answers": [],
            "error": None}
-    q = struct.pack(">HHHHHH", 0x4641, 0x0100, 1, 0, 0, 0)
+    q = os.urandom(2) + struct.pack(">HHHHH", 0x0100, 1, 0, 0, 0)
     q += b"".join(bytes([len(p)]) + p.encode() for p in name.strip(".").split(".")) + b"\x00"
     q += struct.pack(">HH", 1, 1)
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(timeout)
-        s.sendto(q, (server, 53))
-        res["local"] = s.getsockname()
-        data, _ = s.recvfrom(2048)
-        s.close()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect((server, 53))  # the kernel drops what does not come from this server
+            res["local"] = s.getsockname()
+            s.send(q)
+            while True:
+                s.settimeout(max(0.001, t0 + timeout - time.time()))
+                data = s.recv(2048)
+                if dns_reply_matches(q, data):
+                    break
+                if time.time() - t0 >= timeout:
+                    raise socket.timeout
         _tid, flags, _qd, an, _ns, _ar = struct.unpack(">HHHHHH", data[:12])
         res["rcode"] = {0: "NOERROR", 2: "SERVFAIL", 3: "NXDOMAIN", 5: "REFUSED"}.get(flags & 0xF, str(flags & 0xF))
         _q, off = parse_qname(data)

@@ -82,7 +82,7 @@ def test_login_throttled_per_client(client):
         assert login(client, "wrong-password").status_code == 401
     r = login(client)
     assert r.status_code == 429 and int(r.headers["retry-after"]) > 0
-    assert any(x["detail"] == "throttled" and not x["ok"] for x in client.app.state.store.audit_tail())
+    assert any(x["detail"].startswith("throttled") and not x["ok"] for x in client.app.state.store.audit_tail())
 
 
 def test_throttle_window_expires(tmp_path, monkeypatch):
@@ -217,6 +217,12 @@ def test_unusable_tls_files_never_mean_clear_text_on_the_network(tmp_path):
     r = _run_prod(tmp_path, FAC_TLS_CERT=str(crt), FAC_TLS_KEY=str(key))
     assert "--host 0.0.0.0" in r.stdout and f"--ssl-keyfile {key}" in r.stdout
     assert "--no-proxy-headers" in r.stdout  # the client address is never taken from a header
+
+
+def test_no_certificate_means_this_machine_only(tmp_path):
+    r = _run_prod(tmp_path)
+    assert "--host 127.0.0.1" in r.stdout and "--ssl" not in r.stdout and "warning" in r.stderr
+    assert "--host 10.0.0.5" in _run_prod(tmp_path, FAC_HOST="10.0.0.5").stdout  # somebody insists (own TLS in front)
 
 
 def test_no_default_admin_password(tmp_path, monkeypatch):

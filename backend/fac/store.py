@@ -31,9 +31,21 @@ KEEP_REVISIONS = 500
 AUDIT_ROTATE_BYTES = 5 * 1024 * 1024
 
 
+def clean_text(x):
+    """Text from outside may hold half of a surrogate pair, which no file and no answer can carry as UTF-8."""
+    if isinstance(x, str):
+        return x.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    if isinstance(x, dict):
+        return {clean_text(k): clean_text(v) for k, v in x.items()}
+    return [clean_text(v) for v in x] if isinstance(x, (list, tuple)) else x
+
+
 class Store:
     def __init__(self, data_dir: str | os.PathLike):
         self.dir = Path(data_dir)
+        self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self.dir.stat().st_mode & 0o077 and self.dir.stat().st_uid == os.geteuid():
+            self.dir.chmod(0o700)  # keys, password hash, captures: for the owner only
         self.rev_dir = self.dir / "revisions"
         self.rev_dir.mkdir(parents=True, exist_ok=True)
         (self.dir / "rulesets").mkdir(exist_ok=True)
@@ -46,7 +58,7 @@ class Store:
     def write_text(self, path: Path, text: str) -> None:
         """Atomic and on disk before it counts: a power loss leaves the old or the new file, never half of one."""
         tmp = path.with_suffix(".tmp")
-        with open(tmp, "w") as f:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
@@ -63,13 +75,29 @@ class Store:
     def candidate(self) -> FacConfig:
         with self.lock:
             # no draft yet: a lab starts from what the administrator has
-            p = self.draft if DRAFT.get() and self.draft.exists() else self.dir / "candidate.json"
-            return FacConfig.model_validate_json(p.read_text())
+            if DRAFT.get() and self.draft.exists():
+                return FacConfig.model_validate_json(self.draft.read_text())
+            return self.admin_candidate()
+
+    def admin_candidate(self) -> FacConfig:
+        """The administrator's candidate, also while a practice lab is served."""
+        with self.lock:
+            return FacConfig.model_validate_json((self.dir / "candidate.json").read_text())
 
     def save_candidate(self, cfg: FacConfig) -> None:
         with self.lock:
             FacConfig.model_validate(cfg.model_dump())  # full re-validation incl. references
             self._write(self.draft if DRAFT.get() else self.dir / "candidate.json", cfg.model_dump())
+
+    def edit(self, change) -> FacConfig:
+        """Read the candidate, let ``change(dict)`` alter it, save it: one step, so two requests at the same time
+        (two tabs, two administrators) cannot lose each other's change."""
+        with self.lock:
+            d = self.candidate().model_dump()
+            change(d)
+            cfg = FacConfig.model_validate(d)
+            self.save_candidate(cfg)
+            return cfg
 
     def _running_path(self, target: str) -> Path:
         return self.dir / ("running.json" if target == "host" else f"running-{target}.json")
@@ -121,10 +149,10 @@ class Store:
 
     # ---- audit ---------------------------------------------------------
     def audit(self, user: str, action: str, detail: str = "", ok: bool = True, meta: dict | None = None) -> None:
-        rec = {"time": time.time(), "user": user, "action": action, "detail": detail, "ok": ok}
+        rec = {"time": time.time(), "user": user[:64], "action": action[:200], "detail": detail[:4000], "ok": ok}
         if meta:  # AI Agent Boarding: actor, provider, session, experiment, approval
             rec["meta"] = meta
-        line = json.dumps(rec, ensure_ascii=False)
+        line = json.dumps(clean_text(rec), ensure_ascii=False)
         p = self.dir / "audit.log"
         try:
             with self.lock:

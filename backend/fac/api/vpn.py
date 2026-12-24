@@ -5,6 +5,7 @@ Private keys: the server key is never returned. A peer key generated here is
 returned exactly once (``client_config`` in the POST /peers response)."""
 from __future__ import annotations
 
+import functools
 import ipaddress
 from pathlib import Path
 from typing import Literal, Optional
@@ -17,7 +18,7 @@ from ..compiler import services as svc
 from ..deps import Target, ctx, current_user
 from ..engine import lab, network, vpn
 from ..engine.apply import target_ns
-from ..models import FacConfig
+from ..models import FacConfig, _ip
 
 router = APIRouter(prefix="/api/vpn", tags=["vpn"])
 LAB_PEER = "lab-road"
@@ -51,6 +52,15 @@ class RoadProbe(BaseModel):
     proto: Literal["tcp", "udp", "icmp"] = "tcp"
     dst: str = "192.168.10.10"
     port: Optional[int] = Field(default=22, ge=1, le=65535)
+
+
+def _one_at_a_time(f):
+    """These read the configuration, change it and save it: nobody else saves in between."""
+    @functools.wraps(f)
+    def run(*a, c, **kw):
+        with c.store.lock:
+            return f(*a, c=c, **kw)
+    return run
 
 
 def _save(c, cfg: FacConfig, u: str, action: str) -> FacConfig:
@@ -108,14 +118,21 @@ def pubkey(target: Target = "lab", u: str = Depends(current_user), c=Depends(ctx
 
 
 @router.post("/keys/rotate")
+@_one_at_a_time
 def rotate(body: TargetBody, u: str = Depends(current_user), c=Depends(ctx)):
-    pub = vpn.rotate_server_key(c.store.candidate(), c.data_dir, body.target)
+    cfg = c.store.candidate()
+    pub = vpn.rotate_server_key(cfg, c.data_dir, body.target)
+    if cfg.wireguard.private_key:  # a key kept in the configuration (v0.1) would go on being used
+        d = cfg.model_dump()
+        d["wireguard"]["private_key"] = None
+        c.store.save_candidate(FacConfig.model_validate(d))
     c.store.audit(u, "vpn.key.rotate", body.target)
     return {"ok": True, "public_key": pub,
             "note": "apply to activate; every client config must be updated with the new public key"}
 
 
 @router.post("/zone")
+@_one_at_a_time
 def zone(u: str = Depends(current_user), c=Depends(ctx)):
     cfg, name = ensure_zone(c.store.candidate())
     _save(c, cfg, u, f"vpn.zone {name}")
@@ -123,6 +140,7 @@ def zone(u: str = Depends(current_user), c=Depends(ctx)):
 
 
 @router.post("/peers")
+@_one_at_a_time
 def add_peer(body: PeerReq, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     if any(p.name == body.name for p in cfg.wireguard.peers):
@@ -146,6 +164,7 @@ def add_peer(body: PeerReq, u: str = Depends(current_user), c=Depends(ctx)):
 
 
 @router.put("/peers/{name}")
+@_one_at_a_time
 def update_peer(name: str, body: PeerUpdate, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     d = cfg.model_dump()
@@ -159,6 +178,7 @@ def update_peer(name: str, body: PeerUpdate, u: str = Depends(current_user), c=D
 
 
 @router.delete("/peers/{name}")
+@_one_at_a_time
 def delete_peer(name: str, u: str = Depends(current_user), c=Depends(ctx)):
     cfg = c.store.candidate()
     d = cfg.model_dump()
@@ -190,6 +210,7 @@ def _road_key_path(c) -> Path:
 
 
 @router.post("/lab/road/setup")
+@_one_at_a_time
 def road_setup(u: str = Depends(current_user), c=Depends(ctx)):
     """Prepare the candidate for the road-warrior exercise: enable WireGuard,
     put wg0 in a VPN zone and (re)create peer ``lab-road`` whose key FAC keeps
@@ -225,7 +246,7 @@ def road_connect(u: str = Depends(current_user), c=Depends(ctx)):
         raise HTTPException(409, "run /api/vpn/lab/road/setup and apply to the lab first")
     if not cfg.wireguard.enabled:
         raise HTTPException(409, "WireGuard is not enabled in the lab running configuration")
-    spub = vpn.server_public_key(cfg, c.data_dir, "lab")
+    spub = vpn.live_public_key(cfg.wireguard.interface, target_ns("lab"))
     if not spub:
         raise HTTPException(409, "the lab WireGuard server has no key yet; apply to the lab first")
     conf = svc.wireguard_client_conf(cfg, LAB_PEER, spub, kp.read_text().strip(), _endpoint(cfg, "lab"),
@@ -248,5 +269,5 @@ def road_status(u: str = Depends(current_user), c=Depends(ctx)):
 
 @router.post("/lab/road/probe")
 def road_probe(body: RoadProbe, u: str = Depends(current_user)):
-    dst = str(ipaddress.ip_address(body.dst))
+    dst = _ip(body.dst)
     return lab.probe(lab.ROAD, body.proto, dst, body.port if body.proto != "icmp" else None, 2.0)

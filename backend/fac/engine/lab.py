@@ -127,7 +127,7 @@ def create(data_dir: Path) -> dict:
 
     def do(argv, ns=None):
         r = runner.run(argv, ns=ns)
-        steps.append({"cmd": " ".join(r.argv), "ok": r.ok, "err": r.stderr.strip()[:200]})
+        steps.append({"cmd": r.cmdline, "ok": r.ok, "err": r.stderr.strip()[:200]})
         return r
 
     if _exists(FW):
@@ -270,7 +270,7 @@ def _observe(src: str, dst: str, fn) -> dict:
         if d > 0:
             hits.append({"rule": k, "chain": v["chain"], "packets": d})
     src_ip = host_ip(src)
-    sessions = [s for s in system.get_sessions(FW)["sessions"]
+    sessions = [s for s in system.get_sessions(FW, 1_000_000)["sessions"]
                 if s["orig"].get("dst") == dst or s["reply"].get("src") == dst or s["orig"].get("src") == src_ip]
     # conntrack -L is in hash order: after many earlier labs this connection's own entry
     # must not fall outside the first 10 (it did, and the GUI said "no conntrack entry")
@@ -334,7 +334,7 @@ def probe(src: str, proto: str, dst: str, port: int | None, timeout: float = 2.0
             r = runner.run(["ping", "-c", "1", "-W", str(int(max(1, timeout))), dst], ns=src, timeout=timeout + 3)
             res = {"proto": "icmp", "dst": dst, "ok": r.ok, "error": None if r.ok else "no reply",
                    "reply": r.stdout.strip().splitlines()[1] if r.ok and len(r.stdout.splitlines()) > 1 else None}
-            return res, " ".join(r.argv)
+            return res, r.cmdline
         res = run_agent(src, ["probe", proto, dst, port, timeout], timeout + 3)
         return res, f"ip netns exec {runner.labns(src)} {proto}-connect {dst}:{port}"
     return _observe(src, dst, fn)

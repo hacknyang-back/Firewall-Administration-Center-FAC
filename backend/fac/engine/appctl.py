@@ -34,10 +34,11 @@ import json
 import time
 from pathlib import Path
 
-from ..models import FacConfig
+from ..models import APP_SID_BASE as SID_BASE  # + num*10 + k: the first three domains and the protocol rule
+from ..models import APP_SID_MORE as SID_MORE  # + num*100_000 + k: all further domains
+from ..models import FacConfig, sid_app_num  # noqa: F401
 
 CATALOG = Path(__file__).resolve().parents[1] / "content" / "apps.json"
-SID_BASE = 9_200_000  # + num*10 + k
 DAYS = {"mon": "Monday", "tue": "Tuesday", "wed": "Wednesday", "thu": "Thursday", "fri": "Friday",
         "sat": "Saturday", "sun": "Sunday"}
 WELL_KNOWN = {("tcp", 80): "http", ("tcp", 443): "https", ("udp", 443): "quic", ("udp", 53): "dns",
@@ -61,13 +62,8 @@ def catalog(cfg: FacConfig | None = None) -> list[dict]:
     """Built-in apps + custom apps of ``cfg`` (custom ids override built-ins)."""
     apps = {a["id"]: dict(a, custom=False) for a in _catalog_raw()["apps"]}
     if cfg is not None:
-        used = {a["num"] for a in apps.values()}
-        for i, c in enumerate(cfg.app_control.custom_apps):
-            num = 900 + i
-            while num in used:
-                num += 1
-            used.add(num)
-            apps[c.id] = {"id": c.id, "name": c.name or c.id, "category": c.category or "custom", "num": num,
+        for c in cfg.app_control.custom_apps:
+            apps[c.id] = {"id": c.id, "name": c.name or c.id, "category": c.category or "custom", "num": c.num,
                           "domains": list(c.domains), "tcp_ports": list(c.tcp_ports), "udp_ports": list(c.udp_ports),
                           "port_exclusive": bool(c.tcp_ports or c.udp_ports), "ips": list(c.ips), "app_proto": None,
                           "risk": 1, "lab": False, "description": "", "custom": True}
@@ -106,8 +102,9 @@ def validate_catalog(apps: list[dict]) -> list[str]:
 
 # ------------------------------------------------------------------ names
 
-def set_name(app_id: str, fam: int, static: bool = False) -> str:
-    return f"app_{app_id}_{'s' if static else ''}{fam}"
+def set_name(app_id: str, fam: int, kind: str = "") -> str:
+    """kind: "" learned server addresses | "s" static addresses | "c" single connections (client . server . proto . port)"""
+    return f"app_{app_id}_{kind}{fam}"
 
 
 def active_rules(cfg: FacConfig) -> list:
@@ -127,10 +124,15 @@ def controlled_apps(cfg: FacConfig) -> list[dict]:
 
 
 def app_action(cfg: FacConfig, app_id: str) -> str | None:
-    for r in active_rules(cfg):
-        if r.app == app_id:
-            return r.action
-    return None
+    """``block`` when any rule blocks the app (who is blocked is decided by the ordered rules in nftables)"""
+    actions = [r.action for r in active_rules(cfg) if r.app == app_id]
+    return "block" if "block" in actions else actions[0] if actions else None
+
+
+def names_app(cfg: FacConfig, app_id: str, name: str | None) -> bool:
+    """Is ``name`` one of the domains of this app (or below one)?"""
+    a = app_index(cfg).get(app_id)
+    return bool(a) and match_domain(name, {d: app_id for d in a["domains"]}) is not None
 
 
 # ------------------------------------------------------------------ dnsmasq
@@ -182,29 +184,32 @@ def suricata_rules(cfg: FacConfig) -> list[str]:
     """Per-app detection rules (classtype fac-app, metadata fac_app <id>).
 
     Visibility rules are generated for every controlled app (any action);
-    ``block`` apps carry ``fac_action block`` so active response adds the
-    server address to the app's nft set; in inline IPS mode they become
-    ``drop``. ``target:src_ip`` marks the client as the protected side."""
+    ``block`` apps carry ``fac_action block`` so active response cuts the
+    connection, or adds the server address to the app's nft set when FAC's own
+    resolver confirmed the name (``ids.decide_block``). ``target`` marks the
+    client as the protected side. The protocol rule waits for the answer of the
+    server: what a client sends does not show what the server is."""
     out = []
     for a in controlled_apps(cfg):
         act = app_action(cfg, a["id"])
         meta = f"fac_app {a['id']}" + (", fac_action block" if act == "block" else "")
         base = a["num"] * 10 + SID_BASE
-        for k, d in enumerate(a["domains"][:3]):
+        for k, d in enumerate(a["domains"]):
             c = _content("." + d)
+            sid = base + k * 3 if k < 3 else SID_MORE + a["num"] * 100_000 + (k - 3) * 3
             out.append(f'alert tls any any -> any any (msg:"FAC APP {a["name"]} TLS SNI {d}"; flow:established,to_server; '
                        f'tls.sni; dotprefix; content:"{c}"; endswith; nocase; classtype:fac-app; target:src_ip; '
-                       f'metadata:{meta}; sid:{base + k * 3}; rev:1;)')
+                       f'metadata:{meta}; sid:{sid}; rev:1;)')
             out.append(f'alert http any any -> any any (msg:"FAC APP {a["name"]} HTTP host {d}"; flow:established,to_server; '
                        f'http.host; dotprefix; content:"{c}"; endswith; classtype:fac-app; target:src_ip; '
-                       f'metadata:{meta}; sid:{base + k * 3 + 1}; rev:1;)')
+                       f'metadata:{meta}; sid:{sid + 1}; rev:1;)')
             out.append(f'alert dns any any -> any any (msg:"FAC APP {a["name"]} DNS query {d}"; dns.query; dotprefix; '
                        f'content:"{c}"; endswith; nocase; classtype:fac-app; metadata:fac_app {a["id"]}; '
-                       f'sid:{base + k * 3 + 2}; rev:1;)')
+                       f'sid:{sid + 2}; rev:1;)')
         if a.get("app_proto"):
             out.append(f'alert ip any any -> any any (msg:"FAC APP {a["name"]} protocol {a["app_proto"]}"; '
-                       f'app-layer-protocol:{a["app_proto"]}; flow:to_server; classtype:fac-app; target:src_ip; '
-                       f'metadata:{meta}; threshold:type limit, track by_src, count 1, seconds 60; sid:{base + 9}; rev:1;)')
+                       f'app-layer-protocol:{a["app_proto"]}; flow:to_client; flowbits:isnotset,fac_{a["id"]}; '
+                       f'flowbits:set,fac_{a["id"]}; classtype:fac-app; target:dest_ip; metadata:{meta}; sid:{base + 9}; rev:2;)')
     return out
 
 

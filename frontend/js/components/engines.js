@@ -35,19 +35,9 @@ registerStrings('en', {
   'eng.missing': 'missing', 'eng.available': 'available', 'eng.fallback': 'fallback', 'eng.candidate': 'candidate', 'eng.running': 'running',
 });
 
-export const SINGLETON_FALLBACK = new Set(['ips', 'app_control', 'analytics']);
-
 /** Save one top-level config block into the candidate. */
 export async function saveSection(name, body) {
-  let r;
-  if (!SINGLETON_FALLBACK.has(name)) {
-    try { r = await api.put('/settings/' + name, body); } catch (e) { if (e.status !== 404) throw e; r = null; }
-  }
-  if (!r) {
-    const cfg = await api.get('/config');
-    cfg[name] = body;
-    r = await api.put('/config', cfg);
-  }
+  const r = await api.put('/settings/' + name, body);
   invalidateConfig();
   refreshApply();
   return r;

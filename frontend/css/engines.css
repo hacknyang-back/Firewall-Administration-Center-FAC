@@ -388,6 +388,8 @@ tr.clickable { cursor: pointer; }
 .ab-provider { display: grid; gap: 8px; justify-items: start; align-content: start; padding: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); }
 .ab-provider.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .ab-provider label { display: flex; align-items: center; gap: 8px; }
+.ab-warn { margin: 0; padding: 8px 10px; border-left: 3px solid var(--warn); background: var(--surface-2); font-size: 12.5px; }
+.ab-warn ul { margin: 4px 0 0; padding-left: 18px; }
 .ab-err { margin: 0; font-size: 12.5px; color: var(--deny-ink); overflow-wrap: anywhere; }
 .ab-consent { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: var(--text-2); max-width: 75ch; }
 .ab-consent input { margin-top: 3px; }

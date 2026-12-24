@@ -101,7 +101,7 @@ const client = (o) => ({
   },
 });
 export const api = client({});
-export const eduApi = { ...client({ edu: true }), admin: api };
+export const eduApi = client({ edu: true });
 
 // Current apply/monitor target: 'host' (this machine) or 'lab' (practice namespaces)
 export const target = {

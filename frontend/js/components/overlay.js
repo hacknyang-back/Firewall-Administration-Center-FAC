@@ -1,7 +1,17 @@
 // Drawer (side panel for create/edit forms), modal, and confirm dialog.
 // Focus is trapped inside, Esc closes, focus returns to the opener.
+// closeAll() ends every open one at once: what a dialog shows (a VPN private key) or edits belongs to the login and to
+// the configuration it was opened with.
 import { h, t } from '../core.js';
 import { icon } from './icons.js';
+
+const open = new Set();
+/** ``keep``: leave the ones that are about the running firewall (countdown of a change), not about a form. */
+export function closeAll({ keep = false } = {}) {
+  const gone = [...open].filter((o) => !(keep && o.keep));
+  gone.forEach((o) => o.close());
+  return gone.length;
+}
 
 function trap(container, onClose) {
   const prev = document.activeElement;
@@ -29,7 +39,9 @@ export function openDrawer({ title, body, footer = [], onClose, width }) {
     h('div.drawer-body', body),
     footer.length ? h('div.drawer-foot', footer) : null);
   let restore, dirty = false, asking = false;
-  function close() { scrim.remove(); drawer.remove(); restore && restore(); onClose && onClose(); window.removeEventListener('hashchange', close); }
+  const me = { close };
+  open.add(me);
+  function close() { open.delete(me); scrim.remove(); drawer.remove(); restore && restore(); onClose && onClose(); window.removeEventListener('hashchange', close); }
   // Esc or a click outside is easily an accident: typed values are only thrown away on request
   async function leave() {
     if (asking) return;
@@ -47,14 +59,16 @@ export function openDrawer({ title, body, footer = [], onClose, width }) {
   return { close, el: drawer };
 }
 
-export function openModal({ title, body, footer = [], wide = false, onClose, dismissable = true, focusSelf = false }) {
+export function openModal({ title, body, footer = [], wide = false, onClose, dismissable = true, focusSelf = false, keep = false }) {
   const scrim = h('div.scrim');
   const titleId = 'md-' + Math.random().toString(36).slice(2, 8);
   const modal = h('div.modal', { tabindex: -1, class: wide ? 'wide' : null, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
     h('div.modal-body', h('h2', { id: titleId }, title), body),
     footer.length ? h('div.modal-foot', footer) : null);
   let restore;
-  function close() { scrim.remove(); modal.remove(); restore && restore(); onClose && onClose(); }
+  const me = { close, keep };
+  open.add(me);
+  function close() { open.delete(me); scrim.remove(); modal.remove(); restore && restore(); onClose && onClose(); }
   if (dismissable) scrim.addEventListener('click', close);
   document.body.append(scrim, modal);
   restore = trap(modal, dismissable ? close : () => {});

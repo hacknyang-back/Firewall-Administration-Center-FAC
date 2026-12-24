@@ -154,7 +154,7 @@
 | `journalctl -k`, `--grep` | https://man7.org/linux/man-pages/man1/journalctl.1.html | 문서 | ✅ |
 | NIST SP 800-61 Rev.3 (CSF 2.0 Detect/Respond로 정리 — 본문 수정 반영) | https://csrc.nist.gov/pubs/sp/800/61/r3/final | 문서 | ✅(수정 반영) |
 | NIST SP 800-92 로그 관리 | https://csrc.nist.gov/pubs/sp/800/92/final | 문서 | ✅ |
-| FAC 로그 접두어 `FAC:P90:D`, `FAC:FWD:D`, `FAC:IN:D` | — | 코드 + compile 결과 | ✅ |
+| FAC 로그 접두어 `FAC:P90:D`, `FAC:FWD:D`, `FAC:IN:D` (실습 랩에서는 뒤에 `LAB`) | — | 코드 + compile 결과 | ✅ |
 | 실제 커널 로그 읽기 | — | 실습: `GET /api/logs/firewall` → 이 컨테이너에서는 항목 0개(커널 로그 접근 불가). UI는 안내 문구 + 예시 로그로 대체 | ⚠️ 환경 제한 |
 
 ---
@@ -350,7 +350,7 @@
 |---|---|---|---|
 | ids-detect | IDS 없이는 공격이 기록 없이 통과, IDS 모드에서는 통과 + 경보 | 1차: HTTP 200, 경보 0개 → `ips.enabled=true, mode=ids` 적용(`suricata -T` 검증 후 시작) → 2차: HTTP 200 + EVE 경보 **SID 9000001**(severity 1, action allowed). EVE 필드(flow_id, src/dest, http.user_agent) 카드로 해석 | ✅ |
 | active-response | 경보 → `fac_block4` 격리 → 다음 패킷 차단 → 해제 후 복구 | `nft add element inet fac fac_block4 { 203.0.113.50 timeout 600s }`, `fac:ips:block-src` 카운터 증가(3 pkts), 해제 후 HTTP 200. NFQUEUE 점검: 이 커널은 `nft -c` queue 문을 거부 → FAC가 IDS+능동 대응으로 자동 대체(경고) | ✅ / 인라인 IPS ⚠️VMware |
-| c2-callback | C2 이름 질의(SID 9000010)와 TLS SNI `c2.badcat.example`(SID 9000011, fac_action block) → 목적지 203.0.113.66 격리 | 경보 2종 수신, 다음 비콘 차단, `target:src_ip` 의미(감염 PC = 피해자) 설명 | ✅ |
+| c2-callback | C2 이름 질의(SID 9000010)와 TLS SNI `c2.badcat.example`(SID 9000011, fac_action block) → 192.168.10.10과 203.0.113.66 사이 차단(`fac_cut4`, v0.4.5) | 경보 2종 수신, 다음 비콘이 `fac:ips:cut`에서 차단, `target:src_ip` 의미(감염 PC = 피해자) 설명 | ✅ |
 | dns-filter | 카테고리 차단 NXDOMAIN, 53번 우회 강제 리다이렉트, 허용 목록 우선 | `ads.tracker.example` → NXDOMAIN(category ads), `www.example.com` → 203.0.113.60. 203.0.113.50 직접 질의 → 여전히 NXDOMAIN, `fac:dns:redirect` +1. 허용 목록 후 NOERROR 203.0.113.61(`allowed_by`). 통계: 질의 3, 차단 1 | ✅ |
 | app-control | StreamCat 동영상만 차단, 웹은 정상, monitor 모드는 기록만 | SNI `video.streamcat.example`(203.0.113.62) 차단 / www 정상, monitor 전환 후 둘 다 통과 + 앱 적중 기록, 앱별 트래픽 표 | ✅ |
 | vpn-road | 터널 없이는 LAN SSH 불가, 핸드셰이크 후 10.99.0.2 → 192.168.10.10:22 통과, 끊으면 다시 불가 | `/api/vpn/lab/road/setup|connect|probe|disconnect`, 핸드셰이크 0 s 전, rx/tx 308 B / 220 B. 이 환경은 커널 모듈 없이 **wireguard-go(userspace)** | ✅ / 커널 WireGuard ⚠️VMware |
@@ -385,7 +385,7 @@
 | vpn | `vpn-live` | WireGuard 핸드셰이크(148 B/92 B) + 실제 터널 상태 |
 | qos | `qos-live` | 1초마다 갱신되는 HTB 클래스 막대(rate/ceil/측정값) |
 | app-id | `app-live` | 차단/허용 비교 |
-| threat-intel | `c2-live` | SNI 경보 → 목적지 격리 |
+| threat-intel | `c2-live` | SNI 경보 → 그 PC와 서버 사이 차단 |
 | segmentation | `quarantine-live` | 침해된 DMZ 서버 격리 |
 | change-mgmt | `apply-status`, `rollback-live` | 엔진 적용 순서, 자동 롤백 카운트다운 |
 

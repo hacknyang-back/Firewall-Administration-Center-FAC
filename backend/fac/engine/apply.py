@@ -37,8 +37,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..compiler.nft import CompileError, compile_config, compile_lockdown, mgmt_access, trusted_ifaces
-from ..models import FacConfig
+from ..compiler.nft import CompileError, compile_config, compile_lockdown, for_target, mgmt_access, trusted_ifaces
+from ..models import FacConfig, Settings
 from ..store import DRAFT, Store
 from . import network, runner, system
 
@@ -61,6 +61,7 @@ class ApplyContext:
     data_dir: Any
     user: str = "admin"
     prev: FacConfig | None = None  # running config of the target before this apply
+    restoring: bool = False  # the confirmed configuration is loaded again: nothing new may start to count
 
 
 class Applier:
@@ -95,6 +96,9 @@ class Applier:
     def restore(self, snap: Any, target: str, ns: str | None, ctx: ApplyContext) -> dict:
         return {"ok": True, "error": None}
 
+    def restored(self, target: str, ns: str | None, ctx: ApplyContext) -> None:
+        """Every engine is back (restore runs in reverse order): align what depends on the others."""
+
     def drifted(self, cfg: FacConfig, target: str, ns: str | None, ctx: ApplyContext) -> bool:
         """True when the live engine no longer matches the running config even
         though the config sections did not change (reboot, Lab re-created,
@@ -120,13 +124,9 @@ class NftApplier(Applier):
         return runner.run(["nft", "-f", "-"], ns=ns, input=script)
 
     def apply(self, cfg, target, ns, ctx):
-        script = compile_config(cfg).script
+        script = for_target(compile_config(cfg).script, target)
         r = self._load(script, ns)
-        cmds = [" ".join(r.argv)]
-        if r.ok and cfg.settings.ip_forward:
-            f = runner.run(["sysctl", "-w", "net.ipv4.ip_forward=1"], ns=ns)
-            cmds.append(" ".join(f.argv))
-        return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": cmds}
+        return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": [r.cmdline]}
 
     def restore(self, snap, target, ns, ctx):
         script = "table inet fac\ndelete table inet fac\n" + (snap or "")
@@ -235,7 +235,7 @@ class ApplyManager:
                     "script": res.script, "warnings": res.warnings, "engines": []}
         r = runner.run(argv, ns=ns, input=stdin)
         errors = [] if r.ok else [r.stderr.strip()]
-        warnings = list(res.warnings)
+        warnings = list(res.warnings) + self._open_connection_warnings(cfg, target)
         if target == "host":
             errors += network.missing_zone_nics(cfg)
             warnings += self._host_warnings(cfg)
@@ -253,7 +253,32 @@ class ApplyManager:
                             "warnings": v.get("warnings", [])})
         stage = "kernel" if not engines[0]["ok"] else ("engines" if errors else "ok")
         return {"ok": not errors, "stage": stage, "errors": errors, "script": res.script, "warnings": warnings,
-                "rules": len(res.rules), "command": " ".join(r.argv), "engines": engines}
+                "rules": len(res.rules), "command": r.cmdline, "engines": engines}
+
+    def _open_connection_warnings(self, cfg: FacConfig, target: str) -> list[str]:
+        """Changes that only new connections notice: NAT and the inspection mark are decided by the first packet."""
+        prev = self.store.running_or_none(target)
+        if prev is None:
+            return []
+
+        def inspected(c: FacConfig) -> set:
+            if not c.ips.enabled or c.ips.mode != "ips":
+                return set()
+            return {"all"} if c.ips.inline_scope == "all" else {p.id for p in c.policies if p.enabled and p.ips}
+
+        def dns(c: FacConfig) -> bool:
+            return c.dns_filter.enabled and c.dns_filter.force_redirect
+
+        def forwards(c: FacConfig) -> list[dict]:
+            return [n.model_dump(exclude={"id", "name", "description"}) for n in c.nat if n.type == "dnat" and n.enabled]
+
+        what = [text for changed, text in (
+            (inspected(cfg) - inspected(prev) and "all" not in inspected(prev), "inline IPS inspection"),
+            (dns(cfg) and not dns(prev), "the DNS redirect"),
+            (any(n not in forwards(cfg) for n in forwards(prev)), "a removed or changed port forward"),
+        ) if changed]
+        return [f"connections that are already open keep their old treatment, so {' and '.join(what)} takes effect for new "
+                "connections only; end the open ones on the Sessions page"] if what else []
 
     def _host_warnings(self, cfg: FacConfig) -> list[str]:
         """What could cost the operator the access to this machine (shown before the apply)."""
@@ -482,22 +507,42 @@ class ApplyManager:
                 failed = [{"engine": "nftables", "ok": False, "error": f"the confirmed configuration is unreadable: {e}"[:400]}]
                 self._alert(target, "lockdown" if ld["ok"] else "unprotected", reason, failed)
                 return {"ok": False, "target": target, "action": "lockdown", "steps": failed}
-            if cfg is None:  # nothing was ever confirmed: the state before the first apply is "no FAC table"
-                r = runner.run(["nft", "delete", "table", "inet", "fac"], ns=target_ns(target))
-                ok = r.ok or system.ruleset_absent(r.stderr)
-                steps = [{"engine": "nftables", "ok": ok, "error": None if ok else r.stderr.strip()}]
-                self.store.audit(user, "recover", f"unconfirmed first apply on {target}: FAC table removed", ok=ok)
-                if ok:
-                    self._settled(target)
-                else:
-                    self._alert(target, "unprotected", reason, steps)
-                return {"ok": ok, "target": target, "action": "disable", "steps": steps}
+            if cfg is None:
+                return self._undo_first_apply(user, target, reason)
             return self._restore_engines(cfg, user, target, reason, nft_text, only_drifted)
+
+    def _undo_first_apply(self, user: str, target: str, reason: str) -> dict:
+        """Nothing was ever confirmed: the state before the first apply is "no FAC". The engines are switched
+        off first (VPN, forwarding, ...); the table goes last and stays if one of them could not be stopped."""
+        ns, ctx = target_ns(target), self._ctx(user, target)
+        off, steps = FacConfig(settings=Settings(ip_forward=False)), []
+        for a in reversed(self.appliers):
+            if isinstance(a, NftApplier) or a.name == "network":  # addresses are no way in; they stay as they are
+                continue
+            try:
+                res = a.apply(off, target, ns, ctx)
+            except Exception as e:
+                res = {"ok": False, "error": f"internal error: {e}"}
+            steps.append({"engine": a.name, "ok": bool(res.get("ok")), "error": res.get("error")})
+        failed = [s for s in steps if not s["ok"]]
+        if not failed:
+            r = runner.run(["nft", "delete", "table", "inet", "fac"], ns=ns)
+            ok = r.ok or system.ruleset_absent(r.stderr)
+            steps.append({"engine": "nftables", "ok": ok, "error": None if ok else r.stderr.strip()})
+            failed = [s for s in steps if not s["ok"]]
+        self.store.audit(user, "recover", f"unconfirmed first apply on {target}: "
+                         + (f"failed={[s['engine'] for s in failed]}" if failed else "engines off, FAC table removed"), ok=not failed)
+        if failed:
+            self._alert(target, "engines", reason, failed)
+        else:
+            self._settled(target)
+        return {"ok": not failed, "target": target, "action": "disable", "steps": steps}
 
     def _restore_engines(self, cfg: FacConfig, user: str, target: str, reason: str, nft_text: str | None,
                          only_drifted: bool) -> dict:
         ns = target_ns(target)
         ctx = self._ctx(user, target)
+        ctx.restoring = True
         active, drift = list(self.appliers), []
         if only_drifted:
             for a in self.appliers:
@@ -549,6 +594,11 @@ class ApplyManager:
             except Exception as e:
                 r = {"ok": False, "error": f"internal error: {e}"}
             out.append({"engine": a.name, **r})
+        for a, _ in snaps:
+            try:
+                a.restored(target, ns, ctx)
+            except Exception as e:
+                next(r for r in out if r["engine"] == a.name).update(ok=False, error=f"internal error: {e}")
         return out
 
     def _pending(self, apply_id: str | None) -> PendingApply | dict:

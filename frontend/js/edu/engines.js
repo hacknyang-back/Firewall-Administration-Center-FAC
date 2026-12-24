@@ -18,13 +18,14 @@ import { store, sleep } from './dom.js';
 export const LAB_BLOCK_IPS = ['203.0.113.50', '203.0.113.60', '203.0.113.61', '203.0.113.62', '203.0.113.63', '203.0.113.64',
   '203.0.113.65', '203.0.113.66', '203.0.113.80', '172.16.10.10', '192.168.10.10'];
 export const EDU_BLOCK_REASON = 'edu lab';
+const blockKey = (x) => [x.client || '', x.ip, x.set || 'fac_block4'].join('|');
 /* SIDs of the FAC local rules the labs trigger. Text = backend/fac/content/suricata/fac-local.rules
  * (tests/test_content.py checks the copy stays identical). */
 export const FAC_RULES = {
-  9000001: 'alert http any any -> any any (msg:"FAC Web attack tool User-Agent (sqlmap)"; flow:established,to_server; http.user_agent; content:"sqlmap"; nocase; classtype:web-application-attack; target:dest_ip; metadata:fac_action block, fac_lab web-attack; sid:9000001; rev:1;)',
+  9000001: 'alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"FAC Web attack tool User-Agent (sqlmap)"; flow:established,to_server; http.user_agent; content:"sqlmap"; nocase; classtype:web-application-attack; target:dest_ip; metadata:fac_action block, fac_lab web-attack; sid:9000001; rev:2;)',
   9000010: 'alert dns any any -> any any (msg:"FAC DNS query for known malware domain (badcat.example)"; dns.query; dotprefix; content:".badcat.example"; endswith; nocase; classtype:trojan-activity; target:src_ip; metadata:fac_lab malware-dns; sid:9000010; rev:1;)',
-  9000011: 'alert tls any any -> any any (msg:"FAC TLS connection to C2 server (SNI badcat.example)"; flow:established,to_server; tls.sni; dotprefix; content:".badcat.example"; endswith; nocase; classtype:command-and-control; target:src_ip; metadata:fac_action block, fac_lab c2-tls; sid:9000011; rev:1;)',
-  9000012: 'alert http any any -> any any (msg:"FAC HTTP request to malware host (badcat.example)"; flow:established,to_server; http.host; dotprefix; content:".badcat.example"; endswith; classtype:trojan-activity; target:src_ip; metadata:fac_action block, fac_lab malware-http; sid:9000012; rev:1;)',
+  9000011: 'alert tls any any -> any any (msg:"FAC TLS connection to C2 server (SNI badcat.example)"; flow:established,to_server; tls.sni; dotprefix; content:".badcat.example"; endswith; nocase; classtype:command-and-control; target:src_ip; metadata:fac_action block, fac_match name, fac_lab c2-tls; sid:9000011; rev:2;)',
+  9000012: 'alert http any any -> any any (msg:"FAC HTTP request to malware host (badcat.example)"; flow:established,to_server; http.host; dotprefix; content:".badcat.example"; endswith; classtype:trojan-activity; target:src_ip; metadata:fac_action block, fac_match name, fac_lab malware-http; sid:9000012; rev:2;)',
 };
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -57,7 +58,7 @@ export function makeEngines(k) {
     async baseline() {
       if (store.get(engKey())) return store.get(engKey());
       const b = { blocks: [], ids: null, road: false, time: Date.now() };
-      try { b.blocks = (await e.blocks()).active.map((x) => x.ip + '|' + (x.set || 'fac_block4')); } catch { /* ignore */ }
+      try { b.blocks = (await e.blocks()).active.map(blockKey); } catch { /* ignore */ }
       try {
         const st = await api.get('/security/status?target=lab');
         b.ids = { running: !!st.running, mode: st.mode || null, configured: !!(st.configured && st.configured.enabled) };
@@ -83,8 +84,7 @@ export function makeEngines(k) {
       try {
         const keep = new Set(b.blocks || []);
         for (const x of (await e.blocks()).active) {
-          const key = x.ip + '|' + (x.set || 'fac_block4');
-          if (!keep.has(key) && (LAB_BLOCK_IPS.includes(x.ip) || x.reason === EDU_BLOCK_REASON)) await e.unblock(x.ip, x.set).catch(() => null);
+          if (!keep.has(blockKey(x)) && (LAB_BLOCK_IPS.includes(x.ip) || x.reason === EDU_BLOCK_REASON)) await e.unblock(x.ip, x.set, x.client).catch(() => null);
         }
       } catch { /* ignore */ }
       try {
@@ -156,7 +156,7 @@ export function makeEngines(k) {
       return { entry: null, blocks: await e.blocks() };
     },
     block: (ip, timeout = 600) => api.post('/security/blocks', { target: 'lab', ip, timeout, reason: EDU_BLOCK_REASON }),
-    unblock: (ip, set) => api.del(`/security/blocks/${encodeURIComponent(ip)}?target=lab${set ? '&set=' + encodeURIComponent(set) : ''}`),
+    unblock: (ip, set, client) => api.del(`/security/blocks/${encodeURIComponent(ip)}?target=lab${set ? '&set=' + encodeURIComponent(set) : ''}${client ? '&client=' + encodeURIComponent(client) : ''}`),
 
     // ------------------------------------------------------------ DNS filter
     dns: {

@@ -18,8 +18,9 @@ def _can_netns() -> bool:
     if os.geteuid() != 0 or not shutil.which("ip") or not shutil.which("nft"):
         return False
     import subprocess
-    r = subprocess.run(["ip", "netns", "add", "fac-probe-check"], capture_output=True)
-    subprocess.run(["ip", "netns", "del", "fac-probe-check"], capture_output=True)
+    name = f"fac-probe-{os.getpid()}"  # several test runs may start at the same time
+    r = subprocess.run(["ip", "netns", "add", name], capture_output=True)
+    subprocess.run(["ip", "netns", "del", name], capture_output=True)
     return r.returncode == 0
 
 

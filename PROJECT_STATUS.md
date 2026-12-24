@@ -1,16 +1,17 @@
-# PROJECT STATUS — HackNyang FAC Aegis v0.4.4
+# PROJECT STATUS — HackNyang FAC Aegis v0.4.5
 
-최종 갱신: 2026-12-23. **v0.4.4 정식 릴리스** (HackNyang 공통 화면 틀 HSF 1.2.0, 휴대폰 화면과 확인 대기 창 수정, 방화벽 적용·복구 동작은 v0.4.3과 같음). 기능 개발은 끝났고 다음은 실제 VM 검증입니다([나중에 확인할 것](docs/TO_VERIFY.md), [NEXT.md](NEXT.md), [ROADMAP](docs/ROADMAP.md)).
+최종 갱신: 2026-12-23. **v0.4.5** (전체 보안 점검에서 찾은 약점 51개 수정, [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)). 기능 개발은 끝났고 다음은 실제 VM 검증입니다([나중에 확인할 것](docs/TO_VERIFY.md), [NEXT.md](NEXT.md), [ROADMAP](docs/ROADMAP.md)).
 
 | 구분 | 상태 |
 |---|---|
-| 자동 테스트, 격리 네임스페이스의 실제 엔진, 화면 감사 | 통과 (`VERIFICATION.md` v0.4.4 절) |
-| 새 설치, v0.4.3에서 업그레이드 | 격리 환경에서 통과 (apt와 systemd 단계는 제외) |
+| 자동 테스트, 격리 네임스페이스의 실제 엔진, 화면 감사 | 통과 (`VERIFICATION.md` v0.4.5 절) |
+| 새 설치, v0.4.4에서 업그레이드 | 격리 환경에서 통과 (apt와 systemd 단계는 제외) |
 | **호스트 적용·자동 복구·재부팅·실제 NIC** | **미검증** (폐기용 VM에서 `tests/vmware/verify_host_rollback.py`) |
-| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.4에서 미검증 |
+| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.5에서 미검증 |
 | Safari·Firefox·실제 휴대폰, 다른 장비의 성능 | 미검증 (헤드리스 Chromium만) |
 | 이전 버전 사용자 | 업데이트 안내 게시 (`SECURITY.md`) |
-| HackNyang 공통셋(HSF 1.2.0) | v0.4.4에 포함. 남은 한계는 `NEXT.md` N7 |
+| 전체 보안 점검 (2026-12-23) | 약점 51개 모두 수정 (높음 1, 중간 9, 낮음 41). 위험이 거의 없는 14개와 확인하지 못한 3개가 남음 |
+| HackNyang 공통셋(HSF 1.2.0) | v0.4.4부터 포함. 남은 한계는 `NEXT.md` N7 |
 | 향후 검토 | 라이선스, AI 제공자 정책, v0.3.0 별도 패치 (`docs/ROADMAP.md`) |
 
 이전 기록: 2026-12-12 (로컬 AI 연구 빌드 v0.4.0-local.2, 브랜드 수정판. AI 기능은 v0.4.0-local.1과 같음). 아래 §0 이후는 v0.2.1 시점 기록을 그대로 둡니다 · 요구사항별 상태는 `docs/REQUIREMENTS.md`(§7 v0.2.0 요약), 엔진별 상세는 `docs/dev-notes/*.md`.
@@ -32,6 +33,7 @@
 | 10-A | Local AI Research Release | Completed: 로컬 릴리스 `v0.4.0-local.1`, 브랜드 수정판 `v0.4.0-local.2` (2026-12-12, `docs/LOCAL_RELEASE.md`) |
 | 10-B | GitHub Backup | Completed: 브랜치, 태그, 복구 패키지 보관 (2026-12-11). 이 저장소가 지금의 공식 공개 저장소 |
 | 10-C | Aegis Hardening · v0.4.1 ~ v0.4.4 정식 릴리스 (안정성·정직한 화면·실습 분리, v0.4.3 공통 화면 틀, v0.4.4 HSF 1.2.0과 휴대폰 화면) | Completed (2026-12-23). 호스트·재부팅 검증 대기 |
+| 10-E | 전체 보안 점검과 v0.4.5 (자동 차단의 증거 확인, 적용·설치 순서, 기록의 상한) | Completed (2026-12-23). 호스트·재부팅 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -52,7 +54,7 @@ v0.3.0은 AI 기능이 없는 독립형 제품 기준선입니다. 단계별 커
 
 skip 5개: `FAC_EDU_LAB=1` 전용 3개(test_edu_labs, test_edu_seclabs, test_edu_smoke 첫 ping → 위 교육 e2e에서 별도 실행해 통과), `test_dns_learning_fills_app_set_and_blocks`(Ubuntu dnsmasq no-nftset), 콘텐츠 신선도 1개(root PATH에 node 없음 → 일반 사용자로 실행해 187 passed).
 
-불안정 테스트: `tests/e2e/test_gui_engines.py::test_reports_period_kpis_toplists_exports`는 분석 샘플러가 상위 목록 6개를 채웠는지에 의존합니다(단독 실행 시 데이터 부족으로 실패, 모듈 전체 실행 시 통과). 제품 결함이 아니라 테스트 데이터 타이밍 문제로 판단해 그대로 두었습니다.
+불안정 테스트: `tests/e2e/test_gui_engines.py::test_reports_period_kpis_toplists_exports`는 분석 샘플러가 상위 목록 6개를 채웠는지에 의존합니다(단독 실행 시 데이터 부족으로 실패, 모듈 전체 실행 시 통과). 제품 결함이 아니라 테스트 데이터 타이밍 문제로 판단해 그대로 두었습니다. (v0.4.5에서 고쳤습니다. 시험용 트래픽을 두 샘플 사이에 흘려야 하는데 첫 샘플 전에 흘리고 있었습니다.)
 
 v0.2.1에서 고친 실환경 오류는 `CHANGELOG.md` [0.2.1] 참고 (nft 1.0.2 집합 조회, Suricata 6 앱 룰, dnsmasq nftset 미지원, wireguard-go 이름, Suricata 소켓 경로 길이, doctor 오탐 3건, UI 9건).
 

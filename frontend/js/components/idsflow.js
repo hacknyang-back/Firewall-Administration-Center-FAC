@@ -26,10 +26,10 @@ registerStrings('ko', {
   'idf.packets': '패킷', 'idf.drops': '커널 드롭', 'idf.bytes': '바이트', 'idf.invalid': '잘못된 패킷', 'idf.rules': '로드된 규칙', 'idf.failed': '실패', 'idf.flows': '활성 플로우',
   'idf.alerts1h': '경보(1시간)', 'idf.appHits': '앱 탐지', 'idf.engineAlerts': '엔진 누적', 'idf.blocks1h': '격리(1시간)', 'idf.blocksActive': '격리 중', 'idf.arOn': '능동 대응 켜짐', 'idf.arOff': '능동 대응 꺼짐',
   'idf.dropped': '차단된 패킷', 'idf.appDrops': '앱 규칙 적중', 'idf.ifaces': '감시 인터페이스',
-  'idf.modeIds': 'IDS: 복사본 검사', 'idf.modeIps': 'IPS: 인라인 검사', 'idf.modeIdsText': '패킷은 방화벽을 그대로 지나가고, Suricata는 복사본을 봅니다. 첫 공격 패킷은 통과하지만 경보 직후 능동 대응이 공격자 주소를 fac_block 세트에 넣어 이후 트래픽을 막습니다.',
+  'idf.modeIds': 'IDS: 복사본 검사', 'idf.modeIps': 'IPS: 인라인 검사', 'idf.modeIdsText': '패킷은 방화벽을 그대로 지나가고, Suricata는 복사본을 봅니다. 첫 공격 패킷은 통과하지만 경보 직후 능동 대응이 공격자 주소(fac_block)나 PC와 서버의 짝(fac_cut)을 세트에 넣어 이후 트래픽을 막습니다.',
   'idf.modeIpsText': '정책에서 IPS를 켠 연결은 NFQUEUE로 Suricata를 거친 뒤에만 지나갑니다. drop 규칙에 걸린 패킷은 그 자리에서 버려집니다.',
   'idf.active': '사용 중', 'idf.nfqMissing': '이 커널에는 nft queue 모듈이 없어 인라인 IPS를 쓸 수 없습니다 → IDS + 능동 대응으로 동작 (VMware에서 검증)', 'idf.nfqOk': 'NFQUEUE 사용 가능',
-  'idf.fallback': 'IPS를 설정했지만 NFQUEUE가 없어 IDS로 동작 중', 'idf.stopped': '엔진이 실행 중이 아닙니다', 'idf.fwPath': '방화벽 forward 경로', 'idf.copy': '복사', 'idf.gate': 'fac_block 차단',
+  'idf.fallback': 'IPS를 설정했지만 NFQUEUE가 없어 IDS로 동작 중', 'idf.stopped': '엔진이 실행 중이 아닙니다', 'idf.fwPath': '방화벽 forward 경로', 'idf.copy': '복사', 'idf.gate': 'fac_block·fac_cut 차단',
   'idf.verdict': '판정', 'idf.suricata': 'Suricata', 'idf.inflight': '최근 변화', 'idf.since': '직전 조회 대비',
 });
 registerStrings('en', {
@@ -39,10 +39,10 @@ registerStrings('en', {
   'idf.packets': 'packets', 'idf.drops': 'kernel drops', 'idf.bytes': 'bytes', 'idf.invalid': 'invalid', 'idf.rules': 'rules loaded', 'idf.failed': 'failed', 'idf.flows': 'active flows',
   'idf.alerts1h': 'alerts (1 h)', 'idf.appHits': 'app hits', 'idf.engineAlerts': 'engine total', 'idf.blocks1h': 'quarantined (1 h)', 'idf.blocksActive': 'quarantined now', 'idf.arOn': 'active response on', 'idf.arOff': 'active response off',
   'idf.dropped': 'packets dropped', 'idf.appDrops': 'app rule hits', 'idf.ifaces': 'monitored interfaces',
-  'idf.modeIds': 'IDS: inspect a copy', 'idf.modeIps': 'IPS: inspect inline', 'idf.modeIdsText': 'Packets keep crossing the firewall while Suricata inspects a copy. The first attack packet gets through; right after the alert, active response puts the attacker into the fac_block set and later traffic is dropped.',
+  'idf.modeIds': 'IDS: inspect a copy', 'idf.modeIps': 'IPS: inspect inline', 'idf.modeIdsText': 'Packets keep crossing the firewall while Suricata inspects a copy. The first attack packet gets through; right after the alert, active response puts the attacker (fac_block) or the pair of a PC and a server (fac_cut) into a set and later traffic is dropped.',
   'idf.modeIpsText': 'Connections of policies with IPS on pass only after Suricata returns a verdict through NFQUEUE. A packet that matches a drop rule is discarded on the spot.',
   'idf.active': 'active', 'idf.nfqMissing': 'This kernel has no nft queue module, so inline IPS is unavailable → running IDS + active response (verify on VMware)', 'idf.nfqOk': 'NFQUEUE available',
-  'idf.fallback': 'IPS is configured, but without NFQUEUE the engine runs as IDS', 'idf.stopped': 'The engine is not running', 'idf.fwPath': 'firewall forward path', 'idf.copy': 'copy', 'idf.gate': 'fac_block drop',
+  'idf.fallback': 'IPS is configured, but without NFQUEUE the engine runs as IDS', 'idf.stopped': 'The engine is not running', 'idf.fwPath': 'firewall forward path', 'idf.copy': 'copy', 'idf.gate': 'fac_block / fac_cut drop',
   'idf.verdict': 'verdict', 'idf.suricata': 'Suricata', 'idf.inflight': 'recent change', 'idf.since': 'since last poll',
 });
 

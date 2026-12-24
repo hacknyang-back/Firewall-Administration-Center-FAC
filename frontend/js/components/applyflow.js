@@ -186,8 +186,9 @@ let lastSteps = null;
 // and refuses whatever arrives for a change that is no longer pending.
 const KINDS = ['extend', 'confirm', 'rollback'];
 const flying = new Map();   // kind -> { id, run, stop }
-const action = (kind, fn) => (arg) => {
-  const id = getApply().pending?.id;
+const action = (kind, fn) => (arg, forId) => {
+  // forId: the AI page names the change its card is about; an old card must not decide on the change that came after it
+  const id = forId ?? getApply().pending?.id;
   const same = (k) => (flying.get(k)?.id === id ? flying.get(k) : null);
   if (same(kind)) return same(kind).run;
   if (kind !== 'extend') same('extend')?.stop.abort();   // more time is not needed any more: end it without a word
@@ -284,7 +285,7 @@ export function countdownModal() {
       stepsBox.replaceChildren(h('details', h('summary.sm', t('af.steps') + ` (${(p.steps || lastSteps.steps).length})`), stepTimeline(p.steps || lastSteps.steps)));
   };
   m = openModal({
-    title: t('apply.confirmTitle'), dismissable: false, focusSelf: true,
+    title: t('apply.confirmTitle'), dismissable: false, focusSelf: true, keep: true,
     body: h('div', text, num,
       h('div.countbar', { style: { width: '100%' } }, bar), lost, h('div.extend-row', extB), stepsBox),
     footer: [rbB, confirmB],

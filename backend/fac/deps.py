@@ -40,6 +40,7 @@ def current_user(request: Request) -> str:
     if request.client:
         from .engine import network
         network.note_mgmt_client(request.client.host)
+        network.note_mgmt_ip((request.scope.get("server") or (None,))[0])  # the local address the GUI is used through
     return u
 
 

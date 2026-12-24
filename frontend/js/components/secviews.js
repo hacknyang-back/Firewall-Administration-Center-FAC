@@ -2,9 +2,9 @@
  *
  *   openThreatEvent(event, { onChange })   event detail drawer: "why" explanation, flow tuple (conntrack match with NAT
  *                                          before/after), EVE fields, rule link, one-click block / unblock.
- *   quarantinePanel(ctx, { compact })      active blocks (fac_block4/6 + app sets) with unblock, manual block form,
+ *   quarantinePanel(ctx, { compact })      active blocks (fac_block4/6, fac_cut4/6 + app sets) with unblock, manual block form,
  *                                          nft set counters. Returns { el, reload }.
- *   blockIp(ip, opts) / unblockIp(ip, set) REST wrappers (POST /api/security/blocks, DELETE /api/security/blocks/{ip}).
+ *   blockIp(ip, opts) / unblockIp(ip, set, client) REST wrappers (POST /api/security/blocks, DELETE /api/security/blocks/{ip}).
  */
 import { h, t, registerStrings, navigate, toast } from '../core.js';
 import { api, target } from '../api.js';
@@ -12,7 +12,7 @@ import { chip, btn, fmtTime, fmtNum, empty, errMsg, cliBox, panel, iconBtn } fro
 import { openDrawer } from './overlay.js';
 import { natViz, tupleViz } from './natviz.js';
 import { input, select } from './form.js';
-import { sevLabel, KIND_COLOR } from './eventfeed.js';
+import { sevLabel, KIND_COLOR, hostOf, sameAddr, pairOf } from './eventfeed.js';
 import { relTime, nsCmd } from './engines.js';
 import { icon } from './icons.js';
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
@@ -29,7 +29,7 @@ registerStrings('ko', {
   'sv.whyDns': 'dnsmasq가 {name} 질의에 응답하지 않았습니다({answer}). 차단 목록 {cat}의 규칙 "{rule}"과 일치합니다.',
   'sv.whyFw': '커널 nftables 규칙이 이 패킷을 버렸습니다({title}). 방화벽 로그에서 읽은 기록입니다.',
   'sv.whyUnblock': '{ip}의 격리가 해제되었습니다(사용자: {user}).', 'sv.whyIpsDrop': '인라인 IPS 모드에서 Suricata가 이 패킷을 직접 버렸습니다(action: blocked).',
-  'sv.qTitle': '격리된 주소', 'sv.qSub': 'fac_block4/6 · 앱 세트', 'sv.qEmpty': '격리된 주소가 없습니다', 'sv.qEmptyText': '능동 대응이 공격자를 차단하거나 직접 주소를 차단하면 여기에 나타납니다.',
+  'sv.qTitle': '격리된 주소', 'sv.qSub': '주소 전체(fac_block) · PC와 서버의 짝(fac_cut) · 앱 세트', 'sv.qPair': '{client}와 {ip} 사이만 끊음. 다른 PC는 이 서버를 쓸 수 있습니다.', 'sv.qEmpty': '격리된 주소가 없습니다', 'sv.qEmptyText': '능동 대응이 공격자를 차단하거나 직접 주소를 차단하면 여기에 나타납니다.',
   'sv.qManual': '주소 직접 차단', 'sv.qIp': 'IP 주소', 'sv.qTimeout': '기간', 'sv.qPerm': '영구', 'sv.qBlockBtn': '차단', 'sv.qLeft': '남음', 'sv.qCounters': '차단 규칙 카운터',
   'sv.qReason': '사유', 'sv.qSet': '세트', 'sv.qSince': '시작', 'sv.qKernelOnly': '커널에만 있는 항목', 'sv.unknownApp': '알 수 없음', 'sv.notInKernel': '커널 세트에 없음(룰셋 미적용?)',
   'sv.sidUnknown': '–',
@@ -46,7 +46,7 @@ registerStrings('en', {
   'sv.whyDns': 'dnsmasq refused to resolve {name} ({answer}). It matched rule "{rule}" of block list {cat}.',
   'sv.whyFw': 'A kernel nftables rule dropped this packet ({title}). Read from the firewall log.',
   'sv.whyUnblock': '{ip} was released from quarantine (by {user}).', 'sv.whyIpsDrop': 'In inline IPS mode Suricata dropped this packet itself (action: blocked).',
-  'sv.qTitle': 'Quarantined addresses', 'sv.qSub': 'fac_block4/6 · app sets', 'sv.qEmpty': 'No quarantined addresses', 'sv.qEmptyText': 'Addresses appear here when active response blocks an attacker, or when you block one yourself.',
+  'sv.qTitle': 'Quarantined addresses', 'sv.qSub': 'whole address (fac_block) · one PC and one server (fac_cut) · app sets', 'sv.qPair': 'Only {client} is cut off from {ip}. Other PCs can still use this server.', 'sv.qEmpty': 'No quarantined addresses', 'sv.qEmptyText': 'Addresses appear here when active response blocks an attacker, or when you block one yourself.',
   'sv.qManual': 'Block an address', 'sv.qIp': 'IP address', 'sv.qTimeout': 'Duration', 'sv.qPerm': 'permanent', 'sv.qBlockBtn': 'Block', 'sv.qLeft': 'left', 'sv.qCounters': 'Block rule counters',
   'sv.qReason': 'Reason', 'sv.qSet': 'Set', 'sv.qSince': 'Since', 'sv.qKernelOnly': 'Kernel-only entries', 'sv.unknownApp': 'unknown', 'sv.notInKernel': 'not in the kernel set (ruleset not applied?)',
   'sv.sidUnknown': '–',
@@ -57,32 +57,34 @@ export async function blockIp(ip, { timeout = 3600, reason = 'manual' } = {}) {
   toast(t('sv.blocked', { ip, sec: timeout || '∞' }), 'ok');
   return r;
 }
-export async function unblockIp(ip, set) {
-  const r = await api.del(`/security/blocks/${encodeURIComponent(ip)}?target=${target.get()}${set ? '&set=' + encodeURIComponent(set) : ''}`);
-  toast(t('sv.unblocked', { ip }), 'ok');
+/** client: release only the pair of this PC and the server (without it, every entry of the address in the set) */
+export async function unblockIp(ip, set, client) {
+  const q = [set && 'set=' + encodeURIComponent(set), client && 'client=' + encodeURIComponent(client)].filter(Boolean).map((x) => '&' + x).join('');
+  const r = await api.del(`/security/blocks/${encodeURIComponent(ip)}?target=${target.get()}${q}`);
+  toast(t('sv.unblocked', { ip: pairOf({ ip, client }) }), 'ok');
   return r;
 }
 
-const ipOf = (ep) => (ep || '').replace(/:\d+$/, '');
 
 function whyText(e, blocks, rule) {
   const r = e.raw || {};
   const d = r.data || {};
   const parts = [];
-  const blk = (ip) => (blocks?.active || []).find((b) => b.ip === ip);
+  const here = [r.src, r.dst, d.source_ip].map(sameAddr);
+  const blk = (ip) => (blocks?.active || []).find((b) => sameAddr(b.ip) === sameAddr(ip) && (!b.client || here.includes(sameAddr(b.client))));
   const left = (b) => (b.expires ? relTime(b.expires - Date.now() / 1000) : t('sv.qPerm'));
   if (e.engine === 'nftables') parts.push(t('sv.whyFw', { title: e.title }));
   else if (e.kind === 'dns_block') parts.push(t('sv.whyDns', { name: r.name, answer: r.answer || 'NXDOMAIN', cat: r.category || '–', rule: r.rule || r.name }));
   else if (e.kind === 'unblock') parts.push(t('sv.whyUnblock', { ip: r.src, user: d.user || 'system' }));
   else if (e.kind === 'block' || e.kind === 'app_block') {
-    parts.push(e.kind === 'app_block' ? t('sv.whyBlockApp', { ip: r.src, set: r.action }) : t('sv.whyBlockMeta', { ip: r.src, set: r.action, timeout: d.timeout ? d.timeout + 's' : t('sv.qPerm') }));
+    parts.push(e.kind === 'app_block' ? t('sv.whyBlockApp', { ip: r.src, set: r.action }) : t('sv.whyBlockMeta', { ip: pairOf({ ip: r.src, client: r.dst }), set: r.action, timeout: d.timeout ? d.timeout + 's' : t('sv.qPerm') }));
   } else {
     const how = [d.app_proto, d.host || d.sni || d.rrname].filter(Boolean).join(' ');
     if (e.kind === 'app') parts.push(t('sv.whyApp', { app: r.app || t('sv.unknownApp'), how: how || 'SNI/DNS', action: rule?.appAction || 'monitor' }));
     else parts.push(t('sv.whyAlert', { sid: r.sid || '?', src: rule?.source || 'rules', iface: d.iface || '?', proto: (d.app_proto || r.proto || '').toUpperCase(), msg: r.signature || '' }));
     if (r.action === 'blocked') parts.push(t('sv.whyIpsDrop'));
     const b = blk(r.src) || blk(r.dst) || (d.source_ip && blk(d.source_ip));
-    if (b) parts.push(t('sv.whyBlocked', { ip: b.ip, set: b.set, left: left(b) }));
+    if (b) parts.push(t('sv.whyBlocked', { ip: pairOf(b), set: b.set, left: left(b) }));
     else if (e.kind === 'alert' && d.fac_action !== 'block' && !rule?.block) parts.push(t('sv.whyNoBlock'));
   }
   return parts;
@@ -102,14 +104,14 @@ export async function openThreatEvent(e, { onChange } = {}) {
   const tg = target.get();
   const r = e.raw || {};
   const d = r.data || {};
-  const src = r.src || ipOf(e.src), dst = r.dst || ipOf(e.dst);
+  const src = r.src || hostOf(e.src), dst = r.dst || hostOf(e.dst);
   const whyBox = h('div.why'), flowBox = h('div', h('div.skeleton', { style: { width: '80%' } })), actions = h('div.row.wrap', { style: { gap: '6px' } });
   const sevChip = chip(sevLabel(e.severity), e.severity === 1 ? 'drop' : e.severity === 2 ? 'warn' : 'info');
   const eveRows = e.engine === 'dnsmasq' ? Object.entries(r).filter(([, v]) => v != null && v !== '')
     : EVE_KEYS.filter((k) => d[k] != null && d[k] !== '').map((k) => [k, String(d[k])]);
   const body = h('div.stack', { style: { gap: '14px' } },
     h('div.row.wrap', { style: { gap: '6px' } }, h('span.ev-kind', { style: { '--kc': KIND_COLOR[e.kind] || 'var(--text-3)' } }, t('ev.' + e.kind)), sevChip,
-      e.action ? chip(e.action, e.action === 'blocked' || /^fac_block|^app_/.test(e.action) ? 'drop' : 'plain') : null, e.engine ? chip(e.engine, 'plain') : null,
+      e.action ? chip(e.action, e.action === 'blocked' || /^fac_(block|cut)|^app_/.test(e.action) ? 'drop' : 'plain') : null, e.engine ? chip(e.engine, 'plain') : null,
       h('span.faint', { style: { marginLeft: 'auto', fontSize: '12px' } }, fmtTime(e.time))),
     h('section', h('div.mini-h', t('sv.why')), whyBox),
     h('section', h('div.mini-h', t('sv.flow')), flowBox),
@@ -142,7 +144,7 @@ export async function openThreatEvent(e, { onChange } = {}) {
   // actions: block / unblock per side
   const active = blocks?.active || [];
   const ipBtns = [...new Set([src, dst, d.source_ip].filter((x) => x && /^[0-9a-f.:]+$/i.test(x)))].map((ip) => {
-    const b = active.filter((x) => x.ip === ip);
+    const b = active.filter((x) => sameAddr(x.ip) === sameAddr(ip));
     if (b.length) return btn(t('sv.unblock', { ip }), { sm: true, icon: 'check', onclick: async () => { for (const x of b) await unblockIp(ip, x.set); dr.close(); onChange && onChange(); } });
     return btn(t('sv.block', { ip }), { sm: true, kind: 'danger', icon: 'shield', onclick: async () => { await blockIp(ip); dr.close(); onChange && onChange(); } });
   });
@@ -178,10 +180,10 @@ export function quarantinePanel(ctx, { compact = false, onChange } = {}) {
       const left = x.expires ? x.expires - Date.now() / 1000 : null;
       const frac = x.timeout && left != null ? Math.max(0, Math.min(1, left / x.timeout)) : 1;
       return h('div.qrow', { dataset: { ip: x.ip } },
-        h('div.qwho', h('span.qip.mono', x.ip),
+        h('div.qwho', h('span.qip.mono', x.client ? { title: t('sv.qPair', x) } : {}, pairOf(x)),
         h('span.qmeta', h('span', { class: /^app_/.test(x.set) ? 'qset app' : 'qset' }, x.set), h('span.faint', x.app ? x.app : x.reason), x.in_kernel === false ? h('span.chip.warn', { title: t('sv.notInKernel') }, '!') : null)),
         h('span.qleft', { title: x.expires ? fmtTime(x.expires) : t('sv.qPerm') }, h('i', { style: { width: frac * 100 + '%' } }), h('span', left != null ? relTime(left) : '∞')),
-        iconBtn('x', t('sv.unblock', { ip: x.ip }), async () => { await unblockIp(x.ip, x.set); await reload(); onChange && onChange(); }));
+        iconBtn('x', t('sv.unblock', { ip: pairOf(x) }), async () => { await unblockIp(x.ip, x.set, x.client); await reload(); onChange && onChange(); }));
     }) : empty(t('sv.qEmpty'), compact ? '' : t('sv.qEmptyText'), null, { small: true }));
     const cs = Object.entries(b.counters || {});
     put(counters, cs.length ? h('div', h('div.mini-h', t('sv.qCounters')), h('div.qc-row', cs.map(([k, v]) => h('span.qc', { title: `${v.chain} · ${v.rules} rule(s)` }, h('span.mono', k.replace('fac:ips:', '')), h('b', fmtNum(v.packets)))))) : null);
