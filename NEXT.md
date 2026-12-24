@@ -1,11 +1,5 @@
 # NEXT — v0.5.0 이후 할 일
 
-## 0. v0.5.0 병합과 발행
-
-시험은 끝났습니다(2026-12-25). 가끔 실패하던 누수 시험의 까닭도 찾아 고쳤습니다([과정](VERIFICATION.md#누수-시험을-따라간-길)). 병합, 태그, 릴리스가 끝나면 이 절을 지우고 [PROJECT_STATUS.md](PROJECT_STATUS.md)의 "릴리스 후보"를 "Completed"로 바꿉니다.
-
-## 그다음
-
 작성 2026-12-23, 고침 2026-12-25. 기능 개발은 끝났고, v0.5.0은 화면 디자인을 더하고 화면의 결함 두 개를 고친 버전입니다. 그 앞의 v0.4.5는 전체 보안 점검에서 찾은 약점 51개를 고친 버전입니다([점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)). 다음 일은 **실제 VMware VM에서의 검증**입니다. 사람이 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 순서대로 모았습니다. 장기 계획은 [docs/ROADMAP.md](docs/ROADMAP.md), 현황은 [PROJECT_STATUS.md](PROJECT_STATUS.md)에 있습니다.
 
 ## 지금 상태

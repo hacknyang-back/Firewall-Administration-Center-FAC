@@ -1,6 +1,6 @@
 # PROJECT STATUS — HackNyang FAC Aegis v0.5.0
 
-최종 갱신: 2026-12-25. **v0.5.0 릴리스 후보**(HSF 1.3.0, 디자인 네 가지)를 `feat/hsf-1.3.0`에서 준비했습니다. 병합과 발행 순서는 [NEXT.md](NEXT.md) 맨 위에 있습니다. 앞 릴리스는 **v0.4.5** (전체 보안 점검에서 찾은 약점 51개 수정, [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)). 기능 개발은 끝났고 다음은 실제 VM 검증입니다([나중에 확인할 것](docs/TO_VERIFY.md), [NEXT.md](NEXT.md), [ROADMAP](docs/ROADMAP.md)).
+최종 갱신: 2026-12-25. 현재 릴리스는 [**v0.5.0**](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.5.0)(2026-12-25, HSF 1.3.0, 디자인 네 가지)입니다. 공개된 파일을 새로 받아 체크섬과 설치를 확인했습니다. 앞 릴리스는 **v0.4.5** (전체 보안 점검에서 찾은 약점 51개 수정, [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)). 기능 개발은 끝났고 다음은 실제 VM 검증입니다([나중에 확인할 것](docs/TO_VERIFY.md), [NEXT.md](NEXT.md), [ROADMAP](docs/ROADMAP.md)).
 
 | 구분 | 상태 |
 |---|---|
@@ -34,7 +34,7 @@
 | 10-B | GitHub Backup | Completed: 브랜치, 태그, 복구 패키지 보관 (2026-12-11). 이 저장소가 지금의 공식 공개 저장소 |
 | 10-C | Aegis Hardening · v0.4.1 ~ v0.4.4 정식 릴리스 (안정성·정직한 화면·실습 분리, v0.4.3 공통 화면 틀, v0.4.4 HSF 1.2.0과 휴대폰 화면) | Completed (2026-12-23). 호스트·재부팅 검증 대기 |
 | 10-E | 전체 보안 점검과 v0.4.5 (자동 차단의 증거 확인, 적용·설치 순서, 기록의 상한) | Completed (2026-12-23). 호스트·재부팅 검증 대기 |
-| 10-F | 디자인 네 가지와 v0.5.0 (HSF 1.3.0, 화면만) | 릴리스 후보 (2026-12-25). 병합과 발행은 `NEXT.md` 맨 위 |
+| 10-F | 디자인 네 가지와 v0.5.0 (HSF 1.3.0, 화면만) | Completed (2026-12-25) |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
