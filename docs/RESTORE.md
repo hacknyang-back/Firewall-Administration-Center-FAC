@@ -13,13 +13,14 @@
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.4.4 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.5.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all            # 엔진 전체 + /opt/fac + fac.service
 sudo /opt/fac/run.sh --doctor           # "실패 0" 확인
 ```
 
 - 브라우저: `https://<VM-IP>:8443` (자체 서명 인증서) → `admin` / `sudo cat /etc/fac/initial-admin-password`
+- 이미 설치한 VM을 새 버전으로 올릴 때는 [업데이트 방법](../SECURITY.md#업데이트-방법)을 따릅니다. 데이터는 그대로 남습니다.
 - `install.sh` 옵션: `--with-all`, `--skip-packages`, `--no-rules`, `--no-service`, `--dev`, `--uninstall [--purge]`
 - 설치 경로는 환경 변수로 바꿀 수 있습니다: `FAC_PREFIX`(/opt/fac), `FAC_DATA`(/var/lib/fac), `FAC_ETC`(/etc/fac)
 - 개발·테스트 환경: `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, 그다음 `sudo .venv/bin/python -m pytest tests -q`
@@ -74,7 +75,7 @@ GitHub Release의 복구 패키지에는 소스, Git 이력, 검증한 버전의
 새 Ubuntu 22.04 VM (x86_64, 2 vCPU·RAM 4 GB 이상, apt용 인터넷 연결):
 
 ```bash
-TAG=v0.4.4
+TAG=v0.5.0
 for f in "fac-aegis-$TAG.tar.gz" "fac-aegis-$TAG.tar.gz.sha256"; do
   curl -fLO "https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/$TAG/$f"
 done
@@ -88,7 +89,7 @@ sudo /opt/fac/run.sh --doctor
 
 - Python 패키지는 `wheels/`에서 설치하므로 PyPI에 접속하지 않습니다. Ubuntu 24.04처럼 Python 버전이 다르면 `PIP_NO_INDEX`와 `PIP_FIND_LINKS`를 빼고 실행하세요.
 - Git 이력: `git clone -b feature/ai-agent-boarding repository.bundle fac`
-- 이전 릴리스(`v0.4.0-local.1`, `v0.4.0-local.2`, `v0.4.1` ~ `v0.4.3`)와 체크포인트도 같은 저장소의 Release에 보존합니다. 새로 설치할 때는 쓰지 마세요([업데이트 안내](../SECURITY.md)).
+- 이전 릴리스(`v0.4.0-local.1`, `v0.4.0-local.2`, `v0.4.1` ~ `v0.4.5`)와 체크포인트도 같은 저장소의 Release에 보존합니다. 새로 설치할 때는 쓰지 마세요([업데이트 안내](../SECURITY.md)).
 - 운영 데이터는 패키지에 없습니다. 새 비밀번호와 인증서가 만들어지며, 이전 데이터는 §3의 백업에서 복원합니다.
 
 AI 탑승을 쓰려면 설치할 때 `--with-agent`를 더하고, 일반 계정으로 공식 안내에 따라 Claude Code 또는 Codex CLI를 설치하고 **본인 계정으로 로그인**한 뒤:
@@ -98,4 +99,4 @@ echo "FAC_AGENT_USER=$USER" | sudo tee -a /etc/fac/fac.env >/dev/null
 sudo systemctl restart fac
 ```
 
-이 절차는 격리 환경에서 apt와 systemd 단계를 뺀 부분만 실행했습니다(2026-12-21). 새 VM에서 처음부터 끝까지 실행해 보지는 않았습니다.
+이 절차는 격리 환경에서 apt와 systemd 단계를 뺀 부분만 실행했습니다(2026-12-25, v0.5.0). 새 VM에서 처음부터 끝까지 실행해 보지는 않았습니다.

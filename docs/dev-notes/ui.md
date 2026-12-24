@@ -182,17 +182,18 @@ candidate followed by the validate → apply hint.
 - Polling must not steal focus or replace unchanged parts: `keepFocus` (`ui.js`), banner/visor re-render only when their key changes.
 - A value that could not be read is shown as "–"/unknown, never as 0; `live.js` raises `fac:stale` for the banner.
 
-## HackNyang Shared Foundation (since v0.4.3; 1.2.0 since v0.4.4)
+## HackNyang Shared Foundation (since v0.4.3; 1.3.0 since v0.5.0)
 
-The console runs inside the shared frame of **HackNyang Shared Foundation 1.2.0** (HSF, Apache-2.0, release asset checked against its SHA-256).
+The console runs inside the shared frame of **HackNyang Shared Foundation 1.3.0** (HSF, Apache-2.0, release asset checked against its SHA-256).
 HSF's own documents are the rules: `ADOPTION`, `STABILITY`, `PERFORMANCE`, `DESIGN`, `ADAPTER`, `VERIFICATION` in the HSF repository.
 
 | Where | What |
 | --- | --- |
-| `frontend/hn/` | Vendored with `tools/vendor.py --no-fonts` (FAC serves the same Pretendard file and a smaller JetBrains Mono). **Never edit**: `hn-foundation.lock.json` holds the hashes, `tests/backend/test_hsf_adoption.py` checks them. Update = run the new HSF `vendor.py` on the same folder |
-| `frontend/index.html` | `hn-boot.js` in `<head>`: stored layout and brightness before the first paint. `hn-foundation.js` (`data-hn-auto`) at the end of the body, before the module, without `defer` (HSF INTEGRATION §2, a console drawn by script). Both tags carry the same `data-hn-prefix="fac" data-hn-design="classic"`. Keys `fac.theme` (unchanged) and `fac.design`. A browser that never chose gets Classic |
-| `css/fac.brand.css` | The five `--hn-brand*` slots, from FAC's existing values. Light `--hn-brand` is orange-600 `#D0611F` because `#E87532` is 2.78:1 on the light panels (marks need 3:1). `check_contrast.py` passes in all four modes |
-| `css/fac-hsf.css` | FAC's variables as aliases of `--hn-*` (surfaces, text, lines, radius, fonts, shadows, state colours), so every page follows the four modes. Firewall colours (NAT, IPS, reject, zones, categories, the dark scope) stay FAC's. Also the layout of FAC's own top-bar parts and banners |
+| `frontend/hn/` | Vendored with `tools/vendor.py --fonts none` (FAC serves the same Pretendard file and a smaller JetBrains Mono). **Never edit**: `hn-foundation.lock.json` holds the hashes, `tests/backend/test_hsf_adoption.py` checks them. Update = run the new HSF `vendor.py` on the same folder |
+| `frontend/index.html` | `hn-boot.js` in `<head>`: stored layout and brightness before the first paint. `hn-foundation.js` (`data-hn-auto`) at the end of the body, before the module, without `defer` (HSF INTEGRATION §2, a console drawn by script). Both tags carry the same `data-hn-prefix="fac" data-hn-design="classic" data-hn-skins="hn/dist/skins/{}.css css/skins/{}.css"`. Keys `fac.theme` (unchanged) and `fac.design`. A browser that never chose gets Classic and fetches no look file |
+| `css/skins/arena.css`, `css/skins/dense.css` | FAC's own parts in these two looks, mostly the dashboard layout. Only the chosen look is fetched (HSF's file, then FAC's). Looks only: same DOM, nothing hidden, no motion, no `url()`. Every rule starts with `:root[data-skin="arena"]` or `"dense"`, so nobody else's screen changes (`test_hsf_adoption.py`). Arena sits on the Ember frame, Dense on the Classic frame: `data-design` stays `ember`/`classic`, `data-skin` names the look |
+| `css/fac.brand.css` | The five `--hn-brand*` slots, from FAC's existing values. Light `--hn-brand` is orange-600 `#D0611F` because `#E87532` is 2.78:1 on the light panels (marks need 3:1). `check_contrast.py` passes in all four looks |
+| `css/fac-hsf.css` | FAC's variables as aliases of `--hn-*` (surfaces, text, lines, radius, fonts, shadows, state colours), so every page follows the look and the brightness. Firewall colours (NAT, IPS, reject, zones, categories, the dark scope) stay FAC's. Also the layout of FAC's own top-bar parts and banners |
 | `js/app.js` | `HN.createShell(root, facAdapter(main, topParts()))`. FAC keeps the router (`shell.setActive(page)` from `route()`, no `routing` option), the target switch and commit visor (`actions`), the palette (`search`, Ctrl+K), the safety banners (pinned at the top of `<main>`) |
 | `js/core.js` | `getTheme`/`setTheme` delegate to `HN`; `onThemeChange` listeners hear `hn:theme` |
 
@@ -206,5 +207,7 @@ Rules that came with it:
 - **`h()`** (`core.js` and `edu/dom.js`) drops a text value for `on*` and script addresses in `href`, the same rule as `HN.h`. Pass handlers as functions.
 - **Motion**: no repeating animation in the frame or on live pages (the "live" dot and the unapplied-changes dot are steady). The topology particles read each lane's shape once (48 points) and draw at most 30 times a second; with no traffic the loop stops (measured 60 → 2 frames/s, the 2 come from data refreshes).
 - **Static files**: the GUI mount is wrapped in `GZipMiddleware`; `/api` never is (it carries the session token: BREACH). `no-cache` stays (upgrades must not mix old and new modules).
+- **What must come first in every look**: the pending change with its countdown, a rollback or block warning, the apply state in the top bar and the risk cells of the dashboard. A look may move and resize panels, never fold these away. The Dense dashboard fills the window (1181 px and wider) and a list longer than its cell scrolls inside the cell; a window that is too low scrolls as a whole.
+- **Variables inside the dark frame of Dense**: the top bar, menu and status bar redefine `--hn-*`, but FAC's aliases were resolved on `<html>`. Whatever FAC draws in the top bar gets its aliases again in `css/skins/dense.css`.
 - **Known deviation from HSF DESIGN rule 2**: FAC's primary buttons keep Firewall Orange (FAC brand, ADOPTION §4 "바꾸지 않는 것").
-- **Tests**: `tests/e2e/test_hsf_shell.py` (adapter, four modes, same DOM on switch, pending-change controls in 4 modes x 390/1440 px, every page at 320 px in both languages, the top bar on phones, hidden tab, failure titles, leak by detached-node count), `tests/backend/test_hsf_adoption.py`, `tests/e2e/ui_audit.py --design ember|classic`, `tests/e2e/perf_compare.py` (before/after on one machine).
+- **Tests**: `tests/e2e/test_hsf_shell.py` (adapter, four looks in both brightnesses, same DOM on switch, pending-change controls in every look x 390/1440 px, every page at 320 px in both languages, the top bar on phones, hidden tab, failure titles, leak by detached-node count), `tests/backend/test_hsf_adoption.py`, `tests/e2e/ui_audit.py --design classic|ember|arena|dense`, `tests/e2e/perf_compare.py` (before/after on one machine).

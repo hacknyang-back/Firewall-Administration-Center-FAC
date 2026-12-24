@@ -1,4 +1,4 @@
-/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.2.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
+/* HackNyang FAC Aegis on HackNyang Shared Foundation 1.3.0 (hn/, vendored, never edited here: HSF docs/ADOPTION.md).
    1. FAC's own CSS variables become aliases of the --hn-* tokens, so every existing page follows the four modes
       (Ember/Classic x light/dark). Firewall-specific colours stay FAC's: actions (NAT, IPS, reject), zones,
       categories and the dark instrument "scope". The primary button keeps Firewall Orange (FAC brand, ADOPTION §4).
@@ -69,6 +69,7 @@ body.hn { font-size: var(--fs-m); background: var(--hn-bg-side); }
   .hn-actions .visor:is(.synced, .off) { padding: 0 8px; }
   .hn-actions .seg button { padding-left: 5px; padding-right: 5px; font-size: 12px; }
 }
+@media (max-width: 340px) { .hn-actions { gap: 4px; } .hn-actions .seg button { padding-left: 4px; padding-right: 4px; } }  /* English, Confirm shown: 7px too wide for two rows */
 
 /* reduced motion: FAC's pages keep their 1 ms rule (end states of one-shot animations), the shared frame gets none at all:
    a 1 ms transition still animates for a frame and a menu that just appeared missed the focus (HSF 1.0.0 CHANGELOG) */

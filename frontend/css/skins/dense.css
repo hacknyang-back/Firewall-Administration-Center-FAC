@@ -1,0 +1,72 @@
+/* FAC's own parts in the Dense look (HSF 1.3.0 hn/dist/skins/dense.css does the shared frame). Fetched only by who chose Dense.
+   Looks only: same DOM, same order for the keyboard, nothing hidden. The dashboard is one sheet of cells separated by lines that fills
+   the window; a list that is longer than its cell scrolls inside it, and a window that is too small scrolls as a whole. */
+:root[data-skin="dense"] {
+  --bg: var(--hn-bg-panel);
+  .fac-main > .banners { margin: 0; } .fac-main > .content { margin: 0; background: var(--hn-bg-panel); min-height: 100%; }
+  .page { padding: 0 12px 16px; }
+  .page-head { align-items: center; gap: 12px; min-height: 36px; margin: 0 -12px 10px; padding: 3px 12px; background: var(--surface); }
+  .page-head h1 { font-size: 16px; line-height: 24px; } .page-head p { margin: 0; font-size: 12px; }
+  .page-head .actions .btn { height: 28px; }
+  :is(.panel, .scope) { box-shadow: none; }
+  :is(.panel-head, .scope-head) { min-height: 30px; padding: 2px 10px; background: var(--hn-bg-head); } .scope-head { background: var(--scope-bg-2); }
+  :is(.panel-head, .scope-head) :is(h2, h3) { font-size: 13px; font-weight: 700; }
+  .panel-body:not(.flush) { padding: 8px 10px; }
+  .banner { padding: 6px 12px; } .banner.pending { box-shadow: inset 4px 0 0 var(--warn); } .banner.alert { box-shadow: inset 4px 0 0 var(--deny); }
+  .banner .count { font-size: 20px; line-height: 24px; } .banner .btn { height: 28px; }
+}
+/* FAC's parts in the dark frame take the frame's colours (their aliases were resolved on <html>) */
+:root[data-skin="dense"] .hn-topbar {
+  --surface: var(--hn-bg-surface); --surface-2: var(--hn-bg-muted); --surface-3: var(--hn-bg-muted); --border: var(--hn-line); --text: var(--hn-text); --text-2: var(--hn-text-2); --text-3: var(--hn-text-3); --accent-ink: var(--hn-brand-text);
+}
+
+@media (max-width: 860px) { :root[data-skin="dense"] .countbar { flex: 1 1 24px; width: auto; } }
+
+/* ---------- the dashboard: one sheet, cells divided by lines */
+:root[data-skin="dense"] .page[data-page="dashboard"] {
+  padding: 0; background: var(--hn-line);
+  .page-head { margin: 0; } .page-head > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-width: 0; }
+  > div .callout { margin: 0 0 1px; border: 0; border-radius: 0; }
+  .kpi-strip { margin: 0; border: 0; border-bottom: 1px solid var(--hn-line); border-radius: 0; }
+  .kpi { padding: 5px 12px 5px; } .kpi-val { margin-top: 0; font-size: 21px; line-height: 26px; } .kpi-spark { margin-top: 0; } .kpi-spark svg { height: 18px; } .kpi-val.is-text { padding: 0; font-size: 16px; line-height: 26px; }
+  .kpi:has(.led.bad) { background: var(--deny-soft); } .kpi[data-kpi="cfg"]:has(.led.warn) { background: var(--warn-soft); } .kpi:is(:has(.led.bad), [data-kpi="cfg"]:has(.led.warn)) .kpi-note { color: var(--text-2); }
+  .mini-eng { gap: 1px; margin-bottom: 1px; } div:has(> .mini-eng) { margin: 0 !important; }
+  .mini-eng a { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; align-content: center; padding: 5px 12px; border: 0; border-radius: 0; background: var(--surface); }
+  .mini-eng a:hover { background: var(--hn-bg-hover); } .mini-eng .v { font-size: 15px; } .mini-eng .s { grid-column: 1 / -1; }
+
+  .dash { gap: 1px; }
+  :is(.panel, .scope) { border: 0; border-radius: 0; }
+  .topo2-legend { padding: 4px 10px; gap: 2px 14px; }
+  .ev-bar { padding: 4px 8px; } .evfeed.dense .ev-btn { padding: 3px 10px 3px 8px; } .ev-list { padding: 0; }
+  .quick3 { gap: 1px; } .quick3 a { min-height: 32px; padding: 3px 12px; gap: 8px; border: 0; border-radius: 0; } .quick3 a img { width: 22px; height: 20px; } .quick3 a > svg { width: 16px; height: 16px; margin: 0 3px; }
+  .quick3 a > div { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; }
+  details.cli { border: 0; border-radius: 0; background: var(--surface); }
+}
+/* from here the sheet fills the window: two rows share what is left, everything is on screen from about 1280 x 800 */
+@media (min-width: 1181px) {
+  :root[data-skin="dense"] .fac-main:has(.page[data-page="dashboard"]) {
+    display: flex; flex-direction: column;
+    > .banners { flex: none; } > .content { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; max-width: none; width: 100%; }
+    .page, .page > div:not(.page-head) { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+  }
+  :root[data-skin="dense"] .page[data-page="dashboard"] {
+    .kpi-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kpi { border-top: 0; border-left: 1px solid var(--hn-line); } .kpi:first-child { border-left: 0; }
+    .dash { flex: 1 1 0; min-height: 530px; grid-template-columns: repeat(48, minmax(0, 1fr)); grid-template-rows: minmax(275px, 1.7fr) minmax(185px, 1fr) auto auto; }
+    .dash > * { min-height: 0; }
+    .dash > :nth-child(1) { grid-column: span 23; } .dash > :nth-child(2) { grid-column: span 14; } .dash > :nth-child(3) { grid-column: span 11; }
+    .dash > :nth-child(4) { grid-column: span 10; } .dash > :nth-child(5) { grid-column: span 10; } .dash > :nth-child(6) { grid-column: span 9; } .dash > :nth-child(7) { grid-column: span 7; } .dash > :nth-child(8) { grid-column: span 12; }
+    /* the last lines: the three ways on, then the lab hint (host only) beside the commands */
+    .dash > .c-12 { grid-column: 1 / -1; } .dash > .c-12:has(> .callout) { grid-area: 4 / 1 / auto / span 30; } .dash > .c-12:has(> .quick3) { grid-row: 3; } .dash > .c-12:has(> .callout) ~ :last-child { grid-area: 4 / 31 / auto / -1; }
+    .callout { height: 100%; padding: 5px 12px; align-items: center; } .callout p { margin: 0; }
+    .dash > * > :is(.panel, .scope) { min-height: 0; } .dash > * > .panel > .panel-body { overflow: auto; }
+    .dash > :nth-child(1) .scope-body { display: flex; flex-direction: column; }
+    .dash > :nth-child(1) .scope-body > div { flex: 1; min-height: 0 !important; display: flex; flex-direction: column; } .topo2 { flex: 1; min-height: 0; display: flex; flex-direction: column; } .topo2-stage { flex: 1 1 0; min-height: 0; } .topo2.compact .topo2-stage svg { height: 100%; max-height: none; }
+    .dash-feed .stack-tight { flex: 1 1 0; min-height: 0; } .dash-feed .ev-list { flex: 1 1 0; min-height: 80px; max-height: none; }
+    .inspect-flow { padding-block: 4px; }
+    .donut { gap: 6px; justify-content: center; } .donut svg { width: 84px; height: 84px; } .d-legend { gap: 0; font-size: 12px; }
+    /* the map is drawn at about two thirds here: its state lines are set larger, so that they stay readable */
+    .topo2.compact :is(.tp-if, .tp-sess) { font-size: 13.5px; } .topo2.compact .tp-rate { font-size: 14.5px; } .topo2.compact .tp-z { font-size: 16px; } .topo2.compact .tp-role { font-size: 12px; }
+    .ev-bar { gap: 3px; } .ev-filters { gap: 3px; } .ev-bar :is(.ev-chip, .ev-live) { padding: 1px 6px; } .ev-bar .grow { display: none; }
+    .dash > :nth-child(8) .row:has(> dl) { gap: 8px !important; flex-wrap: nowrap; } .dash > :nth-child(8) .row svg { width: 92px; height: auto; } .dash > :nth-child(8) dl { font-size: 12px !important; gap: 2px 8px; }
+  }
+}

@@ -4,14 +4,14 @@
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.4.5-D7263D" alt="v0.4.5">
+    <img src="https://img.shields.io/badge/version-v0.5.0-D7263D" alt="v0.5.0">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
     <img src="https://img.shields.io/badge/nftables-table_inet_fac-B3202F" alt="nftables table inet fac">
     <img src="https://img.shields.io/badge/한국어_%2F_English-Light_%2F_Dark-E87532" alt="한국어와 영어, 라이트와 다크 테마">
   </p>
-  <p><a href="#v04에서-달라진-것">v0.4</a> · <a href="#주요-기능">주요 기능</a> · <a href="#아키텍처">아키텍처</a> · <a href="#화면-갤러리">화면</a> · <a href="#교육-시스템">교육</a> · <a href="#검증-기록">검증 기록</a> · <a href="#security--trust">Security &amp; Trust</a> · <a href="#개발-진행도와-로드맵">로드맵</a> · <a href="#빠른-시작">빠른 시작</a></p>
+  <p><a href="#디자인-네-가지-v050">디자인</a> · <a href="#v04에서-달라진-것">v0.4</a> · <a href="#주요-기능">주요 기능</a> · <a href="#아키텍처">아키텍처</a> · <a href="#화면-갤러리">화면</a> · <a href="#교육-시스템">교육</a> · <a href="#검증-기록">검증 기록</a> · <a href="#security--trust">Security &amp; Trust</a> · <a href="#개발-진행도와-로드맵">로드맵</a> · <a href="#빠른-시작">빠른 시작</a></p>
 </div>
 
 <br>
@@ -19,12 +19,24 @@
 FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으로 컴파일해 Linux 커널에 적용합니다. 운영자는 콘솔에서 **어떤 규칙에 적중했는지**, **NAT가 주소와 포트를 어떻게 바꿨는지**, **적용 결과를 언제 확정해야 하는지** 확인합니다. 학습자는 같은 콘솔에서 적용 대상을 **Practice Lab**으로 바꿔, 네트워크 네임스페이스 안의 실제 트래픽으로 결과를 비교합니다.
 
 > [!WARNING]
-> **이전 버전을 쓰고 있다면 v0.4.5로 올리세요.** 2026-12-23에 v0.4.4 전체를 보안 점검해 찾은 약점 51개를 고쳤습니다. IDS와 자동 차단, 앱 제어를 쓰고 있다면 특히 그렇습니다. 올릴 때 달라지는 동작: [업데이트 안내](SECURITY.md) · 무엇을 어떻게 고쳤나: [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)
+> **v0.4.4 이하를 쓰고 있다면 올리세요.** 2026-12-23에 v0.4.4 전체를 보안 점검해 찾은 약점 51개를 고쳤습니다. IDS와 자동 차단, 앱 제어를 쓰고 있다면 특히 그렇습니다. 올릴 때 달라지는 동작: [업데이트 안내](SECURITY.md) · 무엇을 어떻게 고쳤나: [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)
 
 > [!IMPORTANT]
-> **실제 호스트 검증은 아직 남아 있습니다.** v0.4.5는 격리된 네트워크 네임스페이스의 실제 엔진과 자동 테스트로 확인했습니다. 실제 장비의 방화벽 적용, 자동 롤백, 재부팅, 실제 NIC는 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [나중에 확인할 것](docs/TO_VERIFY.md)
+> **실제 호스트 검증은 아직 남아 있습니다.** v0.5.0까지 격리된 네트워크 네임스페이스의 실제 엔진과 자동 테스트로 확인했습니다. 실제 장비의 방화벽 적용, 자동 롤백, 재부팅, 실제 NIC는 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [나중에 확인할 것](docs/TO_VERIFY.md)
 
 ![실습 랩을 대상으로 처리량, 세션, 차단 패킷, 보안 엔진 상태, 실시간 토폴로지, 위협 스트림을 보여 주는 대시보드](docs/screenshots/readme/dashboard.webp)
+
+## 디자인 네 가지 (v0.5.0)
+
+위쪽 막대의 화면 모양 버튼에서 고릅니다. 고르지 않으면 지금까지와 같은 클래식입니다. 고른 모양은 그 브라우저에만 저장되고, 네 가지 모두 밝은 화면과 어두운 화면이 있습니다. 어느 모양에서도 위험, 적용 대기, 롤백까지 남은 시간이 가장 먼저 보입니다. 방화벽의 적용·확인·자동 복구는 v0.4.5와 같습니다.
+
+| 클래식 (기본) | 엠버 |
+| --- | --- |
+| ![클래식 대시보드](docs/screenshots/readme/design-classic.webp) | ![엠버 대시보드](docs/screenshots/readme/design-ember.webp) |
+| **아레나**: 게임 화면 같은 판과 큰 숫자 | **한 화면**: 스크롤 없이 모든 상태를 한 장에 |
+| ![아레나 대시보드](docs/screenshots/readme/design-arena.webp) | ![한 화면 대시보드](docs/screenshots/readme/design-dense.webp) |
+
+그림의 수치는 화면을 보여 주기 위한 예시 데이터입니다.
 
 ## v0.4에서 달라진 것
 
@@ -189,6 +201,7 @@ flowchart LR
 | **v0.4.3 릴리스** | 2026-12-23 · v0.4.3 | 백엔드·통합 **556 통과**, 브라우저·실습 **132 통과**, 실패 0 · 화면 720개(클래식·엠버) 문제 0 · 출시 전 검토에서 결함 2건 수정 · 새 설치와 v0.4.2에서 업그레이드를 격리 환경에서 확인 |
 | **v0.4.4 릴리스** | 2026-12-23 · v0.4.4 | 백엔드·통합 **557 통과**, 브라우저·실습 **151 통과**, 실패 0 · 화면 720개(클래식·엠버) 문제 0, 320px 너비 넘침 0 · 새 설치, v0.4.3에서 업그레이드, 복구 패키지를 격리 환경에서 확인 |
 | **v0.4.5 릴리스** | 2026-12-23 · v0.4.5 | 전체 보안 점검에서 찾은 약점 **51개 수정** · 백엔드·통합 **649 통과**, 브라우저·실습 **159 통과**, 실패 0 · 화면 720개 문제 0 · 새 설치와 v0.4.4에서 업그레이드를 격리 환경에서 확인 |
+| **v0.5.0 릴리스** | 2026-12-25 · v0.5.0 | 화면만 변경 · 전체 시험 **821 통과**(실제 엔진과 실습 30개 포함), 실패 0 · 디자인 네 가지 화면 점검 문제 0 · 새 설치, v0.4.5에서 업그레이드, 되돌리기를 격리 환경에서 확인 · [자세히](VERIFICATION.md#v050-릴리스-검증-2026-12-25) |
 
 **검증하지 않은 것**: 실제 호스트 적용·자동 롤백, 재부팅 뒤 복원, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 할 일과 합격 기준은 [나중에 확인할 것](docs/TO_VERIFY.md)에 순서대로 적었습니다.
 
@@ -242,6 +255,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 10-B | GitHub Backup | Completed |
 | 10-C | Aegis Hardening · **v0.4.1 ~ v0.4.4 정식 릴리스** (v0.4.3: HackNyang 공통셋 화면 틀, v0.4.4: HSF 1.2.0과 휴대폰 화면) | Completed. 실제 호스트 검증 대기 |
 | 10-E | 전체 보안 점검과 **v0.4.5** (약점 51개 수정, [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)) | Completed. 실제 호스트 검증 대기 |
+| 10-F | 디자인 네 가지 · **v0.5.0** (HSF 1.3.0) | Completed. 실제 호스트 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -258,7 +272,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | N6 | 실사용에서 발견되는 추가 개선 사항 | 상시 |
 | N7 | 화면 성능의 남은 한계: 첫 화면이 v0.4.2보다 약 60~76 ms 늦음 | 기록. 다른 장비와 실제 브라우저에서 측정 필요 |
 | N8 | v0.4.5의 새 차단 방식을 실제 트래픽에서 확인 | 대기 |
-| N9 | HSF 1.3.0(디자인 4가지) 적용 | 예정 |
+| N9 | HSF 1.3.0(디자인 4가지) 적용 | v0.5.0에 포함 |
 | N10 | 보안 점검에서 남겨 둔 것 정리 | 예정 |
 
 기능 개발은 끝났습니다. 라이선스, AI 제공자 정책, v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
@@ -271,7 +285,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 - 변경은 사용자 승인 뒤에만 적용하고 모든 행동을 감사 로그에 남깁니다.
 - **본인 컴퓨터에서 본인 계정으로 쓰는 경우만 확인했습니다.** 여러 사람이 쓰거나 다른 사람에게 배포하려면 제공자 조건을 먼저 확인하세요.
 
-구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다. AI가 없는 기준선은 `v0.3.0` 태그로 보존하지만, 사용은 v0.4.5를 권합니다. 어댑터는 기본 설치에 들어가지 않습니다.
+구조, 설정, 한계는 [AI 탑승 문서](docs/AI_AGENT_BOARDING.md)에 있습니다. AI가 없는 기준선은 `v0.3.0` 태그로 보존하지만, 사용은 최신 릴리스를 권합니다. 어댑터는 기본 설치에 들어가지 않습니다.
 
 ## 빠른 시작
 
@@ -280,7 +294,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 ### 1. 설치와 환경 진단
 
 ```bash
-git clone --branch v0.4.5 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.5.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all
 sudo /opt/fac/run.sh --doctor
@@ -288,10 +302,10 @@ sudo /opt/fac/run.sh --doctor
 
 `--with-all`은 Suricata, dnsmasq, WireGuard 등 선택 엔진을 함께 설치합니다. 기본 설치 경로는 `/opt/fac`, 서비스는 `fac.service`입니다. 이미 설치한 VM에서 다시 실행하면 데이터, 구성, TLS 키, 관리자 비밀번호를 그대로 둔 채 프로그램만 바꿉니다. [설치 옵션과 백업·복원](docs/RESTORE.md)
 
-받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.4.5)의 `SHA256SUMS-v0.4.5.txt`로 설치본을 대조합니다.
+받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.5.0)의 `SHA256SUMS-v0.5.0.txt`로 설치본을 대조합니다.
 
 ```bash
-tests/security/integrity.sh check SHA256SUMS-v0.4.5.txt /opt/fac
+tests/security/integrity.sh check SHA256SUMS-v0.5.0.txt /opt/fac
 ```
 
 ### 2. 최초 로그인

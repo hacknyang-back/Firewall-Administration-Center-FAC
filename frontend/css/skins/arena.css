@@ -1,0 +1,64 @@
+/* FAC's own parts in the Arena look (HSF 1.3.0 hn/dist/skins/arena.css does the shared frame). Fetched only by who chose Arena.
+   Looks only: same DOM, same order for the keyboard, nothing hidden. What must be seen first keeps the strongest place: the pinned
+   banners (danger, waiting for confirm, time to rollback), then the plates whose state is bad or not applied. No decoration, no motion. */
+:root[data-skin="arena"] {
+  --scope-bg: var(--hn-slab); --scope-bg-2: var(--hn-slab-2); --scope-line: var(--hn-slab-line); --scope-text: var(--hn-slab-text); --scope-text-2: var(--hn-slab-text-2); --scope-text-3: var(--hn-slab-text-2);
+  &:not([data-theme="dark"]) { --accent-ink: #9C4411; }  /* links straight on Arena's blue-grey ground: 4.46 with the shared ink */
+  --cut: 0 var(--hn-cut) 0 var(--hn-cut); --cut-s: 0 calc(var(--hn-cut) * .6) 0 calc(var(--hn-cut) * .6);
+
+  :is(.panel, .scope, .drawer, .modal, .callout, .quick3 a) { border-radius: var(--cut); corner-shape: bevel; }
+  :is(.panel, .scope) { border: 0; box-shadow: none; }
+  :is(.btn, .input, .select, .quick3 a) { border-radius: var(--cut-s); corner-shape: bevel; }
+  :is(.seg, .seg button, .visor, .vbtn, .chip, .live-badge, .kpi-strip) { border-radius: 0; }
+  .seg button[aria-pressed="true"] { background: var(--hn-ink); color: var(--hn-on-ink); box-shadow: none; }
+  .scope .seg button[aria-pressed="true"] { background: var(--hn-slab-text); color: var(--hn-slab); }
+
+  .page-head { margin-bottom: 12px; padding-bottom: 0; border-bottom: 0; }
+  .page-head h1 { font-size: 28px; font-style: italic; font-weight: 800; letter-spacing: -.02em; }
+  :is(.panel-head, .scope-head) { min-height: 44px; padding: 12px 18px 4px; border-bottom: 0; }
+  :is(.panel-head, .scope-head) :is(h2, h3) { font-size: 16px; font-style: italic; font-weight: 800; letter-spacing: -.02em; }
+  .panel-body:not(.flush) { padding: 10px 18px 16px; }
+
+  /* what waits for a decision */
+  .banner { position: relative; padding: 11px 24px 11px 30px; border-bottom: 0; font-size: 14px; }
+  .banner::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; background: var(--hn-info); }
+  .banner.pending::before { background: var(--warn); } .banner.alert::before { background: var(--deny); }
+  .banner.alert strong { font-size: 17px; font-style: italic; font-weight: 800; }
+  .banner .count { font-family: var(--font-ui); font-size: 30px; line-height: 32px; font-style: italic; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .countbar { width: 200px; height: 12px; border-radius: 0; background: var(--hn-bg-active); } .countbar > i { background-image: repeating-linear-gradient(90deg, transparent 0 9px, var(--warn-soft) 9px 11px); }
+
+  /* headline plates */
+  .kpi-strip { gap: 6px; margin-bottom: 6px; background: none; border: 0; box-shadow: none; overflow: visible; }
+  .kpi { container-type: inline-size; padding: 12px 14px 11px 20px; border: 0; background: var(--surface); border-radius: 0 var(--hn-cut) 0 0; corner-shape: bevel; }
+  .kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--hn-line-strong); }
+  :is(a.kpi):hover { background: var(--hn-bg-surface); } :is(a.kpi):hover::before { background: var(--hn-brand); }
+  .kpi-val { font-size: clamp(20px, 17cqi, 34px); line-height: 1.2; font-style: italic; font-weight: 800; letter-spacing: -.03em; padding-right: 4px; }
+  .kpi-spark { margin-top: 0; }
+  .kpi-val.is-text { font-size: clamp(16px, 13cqi, 24px); line-height: 1.25; }
+  .kpi:has(.led.ok)::before { background: var(--ok); } .kpi:has(.led.warn)::before { background: var(--warn); } .kpi:has(.led.bad)::before { background: var(--deny); }
+  .kpi:has(.led.bad) { background: var(--deny-soft); } .kpi[data-kpi="cfg"]:has(.led.warn) { background: var(--warn-soft); }
+  .kpi:is(:has(.led.bad), [data-kpi="cfg"]:has(.led.warn)) .kpi-note { color: var(--text-2); }
+
+  /* engines: one plate each, the state is the strip on top (and the word below it) */
+  .mini-eng { gap: 6px; }
+  .mini-eng a { position: relative; padding: 13px 14px 9px; border: 0; border-radius: 0; background: var(--surface); }
+  .mini-eng a::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--hn-line-strong); }
+  .mini-eng a:hover { background: var(--hn-bg-surface); }
+  .mini-eng a:has(.led.ok)::before { background: var(--ok); } .mini-eng a:has(.led.warn)::before { background: var(--warn); } .mini-eng a:has(.led.bad)::before { background: var(--deny); }
+  .mini-eng .v { font-size: 20px; font-style: italic; font-weight: 800; }
+
+  .dash { gap: 10px; }
+  .heat-cell { border-radius: 0; } .d-legend i { border-radius: 0; }
+}
+/* the map is the field, the event stream stands beside it over its whole height, the numbers are the row below */
+@media (min-width: 1281px) {
+  :root[data-skin="arena"] .dash {
+    > :nth-child(1) { grid-column: 1 / span 8; grid-row: 1; } > :nth-child(2) { grid-column: 9 / span 4; grid-row: 1 / span 2; } > :nth-child(3) { grid-column: 1 / span 8; grid-row: 2; }
+    > :is(:nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7)) { grid-column: span 4; } > :nth-child(8) { grid-column: span 8; }
+    .dash-feed .stack-tight { flex: 1 1 0; } .dash-feed .ev-list { flex: 1 1 0; min-height: 250px; max-height: none; }
+  }
+}
+@media (max-width: 860px) {
+  :root[data-skin="arena"] { .page-head h1 { font-size: 24px; } .banner { padding: 10px 14px 10px 22px; } .banner .count { font-size: 24px; } .countbar { flex: 1 1 24px; width: auto; } .kpi { padding: 11px 10px 10px 16px; } }
+}
+@media (forced-colors: active) { :root[data-skin="arena"] :is(.kpi, .mini-eng a, .panel, .scope) { border: 1px solid CanvasText; } }

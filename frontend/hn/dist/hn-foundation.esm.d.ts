@@ -1,7 +1,9 @@
 // Types of dist/hn-foundation.esm.js (TypeScript finds this file by its name). The same names are on window.HN: see the end.
 // tests/test_static.py compares the names with src/js/index.js; examples/reference-react is compiled against it.
 
-export type Design = 'ember' | 'classic';
+export type Layout = 'ember' | 'classic';
+/** 'arena' and 'dense' are looks with a file of their own, offered only when initLook is told where the files are. */
+export type Design = Layout | 'arena' | 'dense';
 export type Theme = 'light' | 'dark';
 export type ThemeChoice = Theme | 'system';
 export type UsageState = 'ok' | 'warn' | 'crit' | 'unknown';
@@ -13,10 +15,11 @@ export type IconSource = string | (() => Element);
 export const version: string;
 
 // ── look
-export const DESIGNS: readonly Design[];
+export const DESIGNS: readonly Layout[];
+export const SKINS: Readonly<Record<'arena' | 'dense', Layout>>;
 export const THEMES: readonly Theme[];
 export const RETIRED: Readonly<Record<string, Design>>;
-export interface LookOptions { prefix?: string; themeKey?: string; designKey?: string; designs?: Design[]; design?: Design; labels?: { dark?: string; light?: string } }
+export interface LookOptions { prefix?: string; themeKey?: string; designKey?: string; designs?: Design[]; design?: Design; skins?: string; labels?: { dark?: string; light?: string } }
 export function initLook(options?: LookOptions): void;
 /** The brightness in effect by the user's choice or, without one, by the OS. */
 export function getTheme(): Theme;
@@ -27,7 +30,10 @@ export function setTheme(theme: ThemeChoice, options?: { store?: boolean }): voi
 export function toggleTheme(): void;
 export function getDesign(): Design;
 export function getDesigns(): Design[];
-export function setDesign(design: Design): void;
+/** The layout under the look. */
+export function getLayout(): Layout;
+/** false: the look's file could not be read, nothing changed. */
+export function setDesign(design: Design): Promise<boolean>;
 export const HNTheme: { current(): Theme; set(theme: Theme, store?: boolean): void; toggle(): void; init(options?: { key?: string; labels?: { dark?: string; light?: string } }): void };
 
 // ── usage
