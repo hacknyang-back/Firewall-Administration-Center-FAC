@@ -21,7 +21,7 @@
 | v0.4.1 | v0.5.0으로 올립니다. **요일을 지정한 앱 제어 스케줄**이나 **IDS 자동 격리**를 쓴다면 꼭 올리고, 올린 뒤 구성을 한 번 다시 적용합니다(바뀐 것이 없어도 적용할 수 있습니다) |
 | v0.4.2 | v0.5.0으로 올리고 구성을 한 번 다시 적용합니다. 공통 화면 틀이 새로 들어와 화면 모양이 바뀝니다 |
 | v0.4.3, v0.4.4 | v0.5.0으로 올리고 구성을 한 번 다시 적용합니다. 새 차단 규칙은 적용할 때 커널에 들어갑니다. 달라지는 동작은 아래에 있습니다 |
-| v0.4.5 | 급하지 않습니다. 화면 디자인만 늘었고 서버와 방화벽의 동작은 같습니다. 다시 적용하지 않아도 됩니다 |
+| v0.4.5 | 급하지 않습니다. 화면 디자인이 늘고 화면의 결함 두 개를 고쳤습니다. 서버와 방화벽의 동작은 같습니다. 다시 적용하지 않아도 됩니다 |
 | 올릴 수 없는 경우 | 아래 "업데이트 전까지"를 따릅니다. v0.3.x용 별도 패치는 현재 없으며, 후속 대응은 [로드맵](docs/ROADMAP.md)에서 관리합니다 |
 
 ### v0.4.5에서 달라지는 동작
@@ -36,9 +36,11 @@
 
 VM 스냅샷을 만들고 **VM 콘솔에 접속할 수 있는 상태**에서 진행하세요. 데이터, 구성, TLS 키, 관리자 비밀번호는 유지됩니다.
 
+새 버전은 **버전 이름을 붙인 새 폴더**에 받습니다. 처음 설치할 때 받은 폴더가 남아 있으면 같은 이름으로는 다시 받을 수 없습니다(`already exists`). 설치가 끝나면 프로그램은 `/opt/fac`에 있으므로 받은 폴더는 지워도 됩니다.
+
 ```bash
-git clone --branch v0.5.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
-cd Firewall-Administration-Center-FAC
+git clone --branch v0.5.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git fac-v0.5.0
+cd fac-v0.5.0
 sudo ./install.sh                                # 기존에 쓰던 옵션이 있으면 함께 적습니다
 curl -sk https://127.0.0.1:8443/api/session      # "version":"0.5.0"
 sudo /opt/fac/run.sh --doctor
