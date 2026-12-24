@@ -7,8 +7,9 @@
   <meta name="description" content="HackNyang FAC Aegis - Firewall Administration Center">
   <link rel="icon" href="img/hacknyang-cat.svg" type="image/svg+xml">
   <!-- HackNyang Shared Foundation: only this small script stops the first paint; it applies the stored layout and brightness
-       (keys fac.design, fac.theme). The foundation is at the end of the body, with the same data- attributes. -->
-  <script src="hn/dist/hn-boot.js" data-hn-prefix="fac" data-hn-design="classic"></script>
+       (keys fac.design, fac.theme). The foundation is at the end of the body, with the same data- attributes.
+       data-hn-skins offers Arena and Dense: their two files (HSF's and FAC's own) are fetched only by who chose one. -->
+  <script src="hn/dist/hn-boot.js" data-hn-prefix="fac" data-hn-design="classic" data-hn-skins="hn/dist/skins/{}.css css/skins/{}.css"></script>
   <script src="js/theme-init.js"></script>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="hn/dist/hn-foundation.css">
@@ -21,7 +22,7 @@
 <body class="hn">
   <div id="app" aria-live="off"></div>
   <noscript>HackNyang FAC Aegis requires JavaScript.</noscript>
-  <script src="hn/dist/hn-foundation.js" data-hn-auto data-hn-prefix="fac" data-hn-design="classic"></script>
+  <script src="hn/dist/hn-foundation.js" data-hn-auto data-hn-prefix="fac" data-hn-design="classic" data-hn-skins="hn/dist/skins/{}.css css/skins/{}.css"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

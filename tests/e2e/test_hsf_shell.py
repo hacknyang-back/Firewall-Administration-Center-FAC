@@ -1,4 +1,4 @@
-"""HackNyang Shared Foundation (HSF 1.2.0) in the FAC console: the shared frame, its four modes, and the stability and
+"""HackNyang Shared Foundation (HSF 1.3.0) in the FAC console: the shared frame, its four designs in light and dark, and the stability and
 "doing less" rules of HSF docs/STABILITY.md and docs/PERFORMANCE.md as they apply to FAC.
 
 Starts the real backend (temp data dir, FAC_AUTH=off). Applies nothing: the pending change of the safety test is a
@@ -27,7 +27,13 @@ sync_api = pytest.importorskip("playwright.sync_api")
 if not CHROME:
     pytest.skip("Chrome/Chromium not available", allow_module_level=True)
 
-MODES = [(d, t) for d in ("classic", "ember") for t in ("light", "dark")]
+MODES = [(d, t) for d in ("classic", "ember", "arena", "dense") for t in ("light", "dark")]
+LAYOUT = {"arena": "ember", "dense": "classic"}   # Arena and Dense are looks on top of a layout (HSF ADAPTER.md)
+LOOK = "[document.documentElement.dataset.design, document.documentElement.dataset.theme, document.documentElement.dataset.skin || null]"
+
+
+def _look(design, theme):
+    return [LAYOUT.get(design, design), theme, design if design in LAYOUT else None]
 HIDDEN = ("v => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); Object.defineProperty(document, "
           "'visibilityState', { value: v ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }")
 
@@ -89,7 +95,7 @@ def test_adapter_valid_and_modes_applied(browser, server):
     Every FAC page is in the menu, each mode is applied before the first paint, and the default stays Classic."""
     for design, theme in MODES:
         ctx, pg = _open(browser, server, design=design, theme=theme)
-        assert pg.evaluate("[document.documentElement.dataset.design, document.documentElement.dataset.theme]") == [design, theme]
+        assert pg.evaluate(LOOK) == _look(design, theme)
         ids = pg.evaluate("[...document.querySelectorAll('.hn-nav a[data-id]')].map(a => a.dataset.id)")
         for page in ("easy", "learn", "dashboard", "boarding", "policies", "nat", "sessions", "threats", "ids", "vpn", "qos",
                      "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "trust", "about", "lab", "topology"):
@@ -110,8 +116,10 @@ def test_mode_switch_keeps_the_page(browser, server):
     """Same DOM in both layouts: switching the mode does not rebuild <main> or lose what is being typed."""
     ctx, pg = _open(browser, server, route="addresses")
     pg.evaluate("window.__main = document.querySelector('main'); window.__page = document.querySelector('.page')")
-    for design, theme in (("ember", "dark"), ("classic", "dark"), ("ember", "light")):
-        pg.evaluate(f"HN.setDesign('{design}'); HN.setTheme('{theme}')")
+    for design, theme in (("ember", "dark"), ("arena", "dark"), ("dense", "light"), ("classic", "dark"), ("ember", "light")):
+        assert pg.evaluate(f"HN.setDesign('{design}').then((ok) => {{ HN.setTheme('{theme}'); return ok !== false; }})")
+        assert pg.evaluate(LOOK) == _look(design, theme)
+        assert pg.locator("link[data-hn-skin]").count() == (2 if design in LAYOUT else 0)      # only the chosen design stays
         assert pg.evaluate("window.__main === document.querySelector('main') && window.__page.isConnected")
     assert pg.evaluate("localStorage.getItem('fac.design')") == "ember"
     assert not pg.problems, pg.problems
@@ -206,12 +214,11 @@ def test_stored_mode_is_there_before_the_foundation(browser, server):
         ctx.route("**/hn/dist/hn-foundation.js", lambda r: held.append(r))
         pg = ctx.new_page()
         pg.goto(server + "/#/policies", wait_until="commit")
-        look = "[document.documentElement.dataset.design, document.documentElement.dataset.theme]"
         pg.wait_for_function("() => document.styleSheets.length >= 7 && document.getElementById('app')")
-        assert held and pg.evaluate("typeof window.HN") == "undefined" and pg.evaluate(look) == [design, theme]
+        assert held and pg.evaluate("typeof window.HN") == "undefined" and pg.evaluate(LOOK) == _look(design, theme)
         held[0].continue_()
         pg.wait_for_selector(".page[data-page='policies'] h1")
-        assert pg.evaluate(look) == [design, theme]
+        assert pg.evaluate(LOOK) == _look(design, theme)
         ctx.close()
 
 
@@ -400,7 +407,7 @@ def test_no_page_is_wider_than_the_smallest_phone(browser, server, lang):
     ctx.close()
 
 
-@pytest.mark.parametrize("design", ["classic", "ember"])
+@pytest.mark.parametrize("design", ["classic", "ember", "arena", "dense"])
 def test_top_bar_on_phones(browser, server, design):
     """The state of the change is visible in the top bar at every phone width (a button, or the dot when there is nothing to do),
     no button is outside the window, the page keeps its name, and the bar takes two rows at most."""
@@ -438,7 +445,7 @@ DETACHED = """function () {
 
 
 def test_frame_leaves_nothing_behind(browser, server):
-    """Rounds through pages, languages and targets (a target or language change rebuilds the whole frame): detached
+    """Rounds through pages, languages, targets and the four designs (a target or language change rebuilds the whole frame): detached
     DOM nodes that are still reachable (Runtime.queryObjects), all DOM nodes and all event listeners do not grow. The
     counters are read after the queried objects are released and garbage is collected, or the query itself keeps nodes."""
     ctx, pg = _open(browser, server)
@@ -447,7 +454,8 @@ def test_frame_leaves_nothing_behind(browser, server):
     rounds = ["location.hash = '#/policies'", "location.hash = '#/sessions'", "document.querySelector(\".hn-topbar [data-lang='en']\").click()",
               "location.hash = '#/threats'", "document.querySelector(\".hn-topbar [data-lang='ko']\").click()",
               "document.querySelector(\".hn-topbar [data-target='lab']\").click()", "location.hash = '#/dashboard'",
-              "document.querySelector(\".hn-topbar [data-target='host']\").click()"]
+              "document.querySelector(\".hn-topbar [data-target='host']\").click()",
+              "HN.setDesign('arena')", "HN.setDesign('dense')", "HN.setDesign('ember')", "HN.setDesign('classic')"]
 
     def go(n):
         for _ in range(n):
