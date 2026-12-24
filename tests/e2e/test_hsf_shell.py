@@ -282,8 +282,15 @@ def test_reads_without_an_answer_leave_the_way_free(browser, server):
     pg = ctx.new_page()
     pg.goto(server + "/#/threats")
     pg.wait_for_selector(".banner.pending .btn.danger")
-    pg.wait_for_timeout(1500)
-    assert len(held) == 4, [r.request.url for r in held]
+
+    def reads(n):     # a slow machine sends them later: wait until they are out, then make sure that no more follow
+        for _ in range(80):
+            if len(held) >= n:
+                break
+            pg.wait_for_timeout(250)
+        pg.wait_for_timeout(1500)
+        return len(held)
+    assert reads(4) == 4, [r.request.url for r in held]
     n = len(seen)
     pg.wait_for_timeout(4500)
     assert len(seen) > n
@@ -295,8 +302,7 @@ def test_reads_without_an_answer_leave_the_way_free(browser, server):
     assert len(held) == 5
     # the next page hangs too: it gets one read out, and one connection stays free for the status and the rollback
     pg.goto(server + "/#/ids")
-    pg.wait_for_timeout(1000)
-    assert len(held) == 6 and "/api/security/" in held[5].request.url, [r.request.url for r in held]
+    assert reads(6) == 6 and "/api/security/" in held[5].request.url, [r.request.url for r in held]
     n = len(seen)
     pg.wait_for_timeout(4500)
     assert len(seen) > n and len(held) == 6

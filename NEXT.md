@@ -4,7 +4,7 @@
 
 `feat/hsf-1.3.0`은 **릴리스 후보**입니다(2026-12-24). 병합, 태그, 릴리스는 아직 하지 않았습니다. 문서는 발행된 상태로 적어 두었으므로 병합한 날 태그까지 답니다.
 
-1. **root가 필요한 시험을 돌립니다.** 후보를 만든 VM에서는 sudo를 쓰지 않아 건너뛰었습니다. 지워도 되는 VM에서 `sudo`로 전체 시험(`tests/backend`, `tests/content`, `tests/e2e`)을 한 번 돌리고, 결과를 [VERIFICATION.md](VERIFICATION.md)의 v0.5.0 절에 더합니다. 새 설치와 v0.4.5에서의 업그레이드도 여기서 봅니다.
+1. **root가 필요한 시험을 돌립니다.** 후보를 만든 VM에서는 sudo를 쓰지 않아 건너뛰었습니다. 지워도 되는 VM에서 `sudo`로 전체 시험(`tests`)을 다른 작업 없이 한 번 돌리고, 결과를 [VERIFICATION.md](VERIFICATION.md)의 v0.5.0 절에 더합니다. 새 설치와 v0.4.5에서의 업그레이드도 여기서 봅니다. **`tests/e2e/test_hsf_shell.py::test_frame_leaves_nothing_behind`가 통과하는지 꼭 봅니다.** 후보를 만든 느린 VM에서는 v0.4.5와 v0.5.0이 모두 실패했습니다. 조용한 컴퓨터에서도 실패하면 병합하지 않고 원인부터 찾습니다.
 2. PR을 `feature/ai-agent-boarding`에 병합합니다.
 3. 병합한 커밋에 태그 `v0.5.0`을 달고, 복구 패키지와 `SHA256SUMS`를 v0.4.5와 같은 방법으로 만들어 [릴리스 글](docs/releases/v0.5.0.md)로 발행합니다. 발행한 날이 12월 24일이 아니면 CHANGELOG, README, ROADMAP의 날짜를 먼저 고칩니다.
 4. 이 절을 지우고 [PROJECT_STATUS.md](PROJECT_STATUS.md)의 "릴리스 후보"를 "Completed"로 바꿉니다.

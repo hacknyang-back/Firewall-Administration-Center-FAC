@@ -3,6 +3,7 @@
    banners (danger, waiting for confirm, time to rollback), then the plates whose state is bad or not applied. No decoration, no motion. */
 :root[data-skin="arena"] {
   --scope-bg: var(--hn-slab); --scope-bg-2: var(--hn-slab-2); --scope-line: var(--hn-slab-line); --scope-text: var(--hn-slab-text); --scope-text-2: var(--hn-slab-text-2); --scope-text-3: var(--hn-slab-text-2);
+  &:not([data-theme="dark"]) { --accent-ink: #9C4411; }  /* links straight on Arena's blue-grey ground: 4.46 with the shared ink */
   --cut: 0 var(--hn-cut) 0 var(--hn-cut); --cut-s: 0 calc(var(--hn-cut) * .6) 0 calc(var(--hn-cut) * .6);
 
   :is(.panel, .scope, .drawer, .modal, .callout, .quick3 a) { border-radius: var(--cut); corner-shape: bevel; }
