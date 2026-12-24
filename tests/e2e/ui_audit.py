@@ -1,11 +1,11 @@
-"""UI audit (not a pytest file): every route x ko/en x light/dark x viewport in the Classic layout, and in the Ember layout
-for ko-light and en-dark (HackNyang Shared Foundation: the two layouts share one DOM, so the content is the same), then the
+"""UI audit (not a pytest file): every route x ko/en x light/dark x viewport in the Classic look, and in Ember, Arena and Dense
+for ko-light and en-dark (HackNyang Shared Foundation: the looks share one DOM, so the content is the same), then the
 states that only appear after an action: drawers, the apply dialog, the Lab as target and a server that does not answer.
 
 Reports console errors, failed API calls, horizontally clipped text, low-contrast
 text (WCAG 2.x ratio < 4.5 for normal / 3.0 for large text) and
 horizontal overflow of the window or of <main>. Usage:
-    python tests/e2e/ui_audit.py http://127.0.0.1:8090 out_dir [--quick] [--design classic|ember]
+    python tests/e2e/ui_audit.py http://127.0.0.1:8090 out_dir [--quick] [--design classic|ember|arena|dense]
 Exits with 1 when anything was found. FAC_CHROME selects the browser.
 """
 from __future__ import annotations
@@ -33,12 +33,15 @@ STATES = {
 }
 
 PROBE = r"""() => {
-  const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r,g,b,a] = m.map(Number);
+  // any colour the browser knows (the Dense look uses oklch) as rgb: paint it and read the pixel back
+  const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgb = (c) => { if (c.startsWith('rgb')) return c.match(/[\d.]+/g).map(Number); cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const lum = (c) => { const [r,g,b,a] = rgb(c);
     if (a === 0) return null;
     const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b); };
   const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor;
-    const m = c.match(/[\d.]+/g); if (m && (m.length < 4 || Number(m[3]) > 0.5)) return c; } return 'rgb(255,255,255)'; };
+    if ((rgb(c)[3] ?? 1) > 0.5) return c; } return 'rgb(255,255,255)'; };
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.2; };
   const label = (el) => (el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '') + ' "' + (el.innerText || '').trim().slice(0, 40) + '"');
@@ -71,9 +74,9 @@ def main(base: str, out: Path, quick: bool, only: str | None = None) -> int:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("FAC_CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
         combos = [("classic", l, th, vp) for l in ("ko", "en") for th in ("light", "dark") for vp in VIEWPORTS]
-        combos += [("ember", l, th, vp) for l, th in (("ko", "light"), ("en", "dark")) for vp in VIEWPORTS]
+        combos += [(d, l, th, vp) for d in ("ember", "arena", "dense") for l, th in (("ko", "light"), ("en", "dark")) for vp in VIEWPORTS]
         if quick:
-            combos = [("classic", "ko", "light", "desktop"), ("classic", "en", "dark", "mobile"), ("ember", "ko", "dark", "desktop")]
+            combos = [("classic", "ko", "light", "desktop"), ("classic", "en", "dark", "mobile"), ("ember", "ko", "dark", "desktop"), ("arena", "ko", "dark", "desktop"), ("dense", "ko", "light", "desktop")]
         combos = [c for c in combos if not only or c[0] == only]
         for design, lang, theme, vp in combos:
             ctx = b.new_context(viewport=dict(zip(("width", "height"), VIEWPORTS[vp])), ignore_https_errors=True)
