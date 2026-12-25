@@ -2,6 +2,14 @@
 
 형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전: [SemVer](https://semver.org/lang/ko/)
 
+## [Unreleased]
+
+실행 파일은 바뀌지 않았습니다. 다음 버전에 함께 나갑니다.
+
+### 추가
+- 라이선스를 **Apache-2.0**으로 정했습니다(`LICENSE`, `NOTICE`). HackNyang 이름과 고양이 그림은 이 라이선스에 들어 있지 않습니다(`BRAND.md`)
+- 버전을 올리기 전에 기록, 시험, 보안 점검을 확인하는 문([HackNyang Dev Kit](https://github.com/hacknyang-back/HackNyang-Dev-Kit) v0.1.0, `memory/`)을 달았습니다. 하나라도 빠지면 버전 태그가 GitHub에 올라가지 않습니다
+
 ## [0.5.0] - 2026-12-25 — 골라 쓰는 디자인 네 가지 (HSF 1.3.0)
 
 공통 화면 틀을 HackNyang Shared Foundation 1.2.0에서 **1.3.0**으로 올리고 디자인을 네 가지로 늘렸습니다. **바뀐 것은 화면 파일뿐입니다.** 서버(적용, 확인 기한, 자동 롤백, 자동 차단)와 설치 방법은 v0.4.5와 같고, 구성을 다시 적용하지 않아도 됩니다. 디자인을 고르지 않으면 화면도 지금까지와 같습니다. 호스트 적용, 재부팅, 실제 NIC는 이 버전에서도 미검증입니다([나중에 확인할 것](docs/TO_VERIFY.md)).

@@ -1,0 +1,24 @@
+HackNyang FAC Aegis (Firewall Administration Center)
+Copyright 2026 HackNyang
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The HackNyang name, the product and character names and the HackNyang cat artwork
+are not licensed under the Apache License. See BRAND.md.
+
+This product includes the HackNyang Shared Foundation 1.3.0 (Apache License,
+Version 2.0). See frontend/hn/LICENSE and frontend/hn/NOTICE.
+
+Bundled fonts keep their own licenses:
+- Pretendard Variable (SIL OFL 1.1)            frontend/fonts/LICENSE-Pretendard.txt
+- JetBrains Mono, Latin subset (SIL OFL 1.1)   frontend/fonts/LICENSE-JetBrainsMono.txt
+
+The host names in backend/fac/content/blocklists/doh.txt were picked from the
+DNS-over-HTTPS page of the curl wiki (https://github.com/curl/curl/wiki/DNS-over-HTTPS).
+
+Not part of this repository. install.sh installs these from Ubuntu and PyPI, and
+FAC runs the engines as separate programs. Each keeps its own license:
+- nftables, iproute2, conntrack-tools, dnsmasq, wireguard-tools, Suricata, TShark (GPL)
+- nDPI / ndpiReader (LGPL-3.0), tcpdump (BSD)
+- Emerging Threats Open rules, downloaded by the user with suricata-update
+- FastAPI, Pydantic, MCP Python SDK (MIT), Uvicorn (BSD-3-Clause)

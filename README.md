@@ -274,8 +274,9 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | N8 | v0.4.5의 새 차단 방식을 실제 트래픽에서 확인 | 대기 |
 | N9 | HSF 1.3.0(디자인 4가지) 적용 | v0.5.0에 포함 |
 | N10 | 보안 점검에서 남겨 둔 것 정리 | 예정 |
+| N11 | 라이선스(Apache-2.0), 개발 기록과 발행 문 | 저장소에 넣음 (2026-12-25). 다음 버전에 함께 나감 |
 
-기능 개발은 끝났습니다. 라이선스, AI 제공자 정책, v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
+기능 개발은 끝났습니다. AI 제공자 정책과 v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
 
 ### AI 탑승 (선택 기능)
 
@@ -346,7 +347,11 @@ API 스키마는 `/api/openapi.json`입니다. Swagger UI(`/api/docs`)는 외부
 | [요구사항](docs/REQUIREMENTS.md) · [설계 가이드](docs/DESIGN_GUIDE.md) · [UI 고도화](docs/ui/README.md) | 제품 범위와 UI 원칙 |
 | [제품 연구](docs/PRODUCT_RESEARCH.md) · [엔진 연구](docs/ENGINE_RESEARCH.md) · [레퍼런스 매핑](docs/REFERENCE_MAPPING.md) | 설계 근거와 공식 자료 |
 
-FAC 자체 라이선스는 미정입니다(저장소에 라이선스 파일이 없음). 연동 엔진은 배포판 패키지로 설치되며 각 엔진의 라이선스를 따릅니다. 언급된 제품명은 각 소유자의 상표이며 FAC는 이들과 관련이 없습니다.
+## 라이선스
+
+[Apache License 2.0](LICENSE)입니다. 누구나 무료로 쓰고, 고치고, 나눠 줄 수 있습니다. 나눠 줄 때는 `LICENSE`와 [NOTICE](NOTICE)를 함께 넣고, 고친 파일에는 고쳤다고 적어 주세요. HackNyang 이름과 고양이 그림은 이 라이선스에 들어 있지 않습니다([이름과 그림](BRAND.md)).
+
+연동 엔진은 배포판 패키지로 설치되며 각 엔진의 라이선스를 따릅니다. 언급된 제품명은 각 소유자의 상표이며 FAC는 이들과 관련이 없습니다.
 
 <div align="center">
   <img src="docs/screenshots/readme/aegis.svg" width="40" alt=""><br><sub>Aegis가 지키는 HackNyang FAC · Product design by HackNyang</sub>
