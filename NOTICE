@@ -13,6 +13,11 @@ Bundled fonts keep their own licenses:
 - Pretendard Variable (SIL OFL 1.1)            frontend/fonts/LICENSE-Pretendard.txt
 - JetBrains Mono, Latin subset (SIL OFL 1.1)   frontend/fonts/LICENSE-JetBrainsMono.txt
 
+The gear icon ("engine") in frontend/js/components/icons.js follows the settings
+icon of Feather (MIT License, Copyright (c) 2013-2023 Cole Bemis,
+https://github.com/feathericons/feather). See frontend/js/components/icons.LICENSE.txt.
+The other icons are drawn for FAC.
+
 The host names in backend/fac/content/blocklists/doh.txt were picked from the
 DNS-over-HTTPS page of the curl wiki (https://github.com/curl/curl/wiki/DNS-over-HTTPS).
 
