@@ -1,4 +1,4 @@
-"""Brand check (docs/brand/FAC_Prompt_Official_Reference.png): mascot images load, one product name, no layout shift.
+"""Brand check (docs/brand/aegis-card.webp): mascot images load, one product name, no layout shift.
 
 Only the screens that show the mascot or the product name. Set FAC_BRAND_SHOTS=<dir> to keep screenshots.
 Run: pytest -q tests/e2e/test_brand_ui.py
@@ -101,6 +101,7 @@ def test_login_screen(login_app, browser, lang, theme):
     ctx, pg, errors = _page(browser, lang, theme)
     pg.goto(login_app + "/")
     assert _loaded(pg, ".login-art img.big-cat")
+    assert pg.eval_on_selector(".login-art img.big-cat", "i => [i.naturalWidth, i.clientWidth === i.clientHeight]") == [352, True]
     assert NAME in pg.inner_text(".login-art .term")
     assert pg.title() == NAME or pg.title().startswith(NAME)
     _shot(pg, f"login-{lang}-{theme}")
@@ -113,6 +114,7 @@ def test_shell_brand_and_about(open_app, browser, lang, theme):
     ctx, pg, errors = _page(browser, lang, theme)
     pg.goto(open_app + "/#/dashboard")
     assert _loaded(pg, ".hn-brand img")
+    assert pg.eval_on_selector(".hn-brand img", "i => { const c = getComputedStyle(i); return [c.borderRadius, c.boxShadow]; }") == ["50%", "none"]
     assert pg.inner_text(".hn-wordmark").replace("\n", " ").strip() == "HackNyang FAC Aegis"
     assert pg.get_attribute(".hn-brand", "title") == NAME
     assert pg.get_attribute(".hn-brand img", "alt") == NAME
@@ -158,26 +160,23 @@ def test_public_trust_page(open_app, browser, lang, theme):
 
 
 def test_edu_mascot_moods(open_app, browser):
-    """The inline mascot of the Easy Center keeps its three moods; the shield is not part of the moving head."""
+    """The mascot of the Easy Center is the card picture, and keeps its three moods."""
     ctx, pg, errors = _page(browser, "ko", "light")
     pg.goto(open_app + "/edu-dev.html?lang=ko#/easy")
-    pg.wait_for_selector(".edu-hero-cat svg.edu-cat")
-    svg = pg.locator(".edu-hero-cat svg.edu-cat")
-    assert svg.locator(".edu-cat-head").count() == 1 and svg.locator(".edu-cat-eye").count() == 2
-    assert pg.evaluate("() => !document.querySelector('.edu-cat-head').querySelector('path[fill=\"#EE3640\"]')")  # shield outside the head
-    assert _loaded(pg, "header img, .edu-bar img, img[src$='hacknyang-cat.svg']")
+    assert _loaded(pg, ".edu-hero-cat img.edu-cat")
+    assert _loaded(pg, "header img, .edu-bar img, img[src$='aegis-176.png']")
     _shot(pg, "edu-easy-idle")
     # the other two moods, drawn by the same function
-    for mood, fill in (("happy", "#4ADE80"), ("sad", "#F87171")):
-        html = pg.evaluate("""async ([mood]) => { const m = await import('/js/edu/dom.js'); const el = m.cat(mood, 140); document.body.append(el); el.style.cssText = 'position:fixed;left:20px;top:' + (mood === 'happy' ? 20 : 180) + 'px;background:#fff;z-index:9'; return el.outerHTML; }""", [mood])
-        assert fill in html and "edu-cat-eye" not in html
+    for mood in ("happy", "sad"):
+        html = pg.evaluate("""async ([mood]) => { const m = await import('/js/edu/dom.js'); const el = m.cat(mood, 140); document.body.append(el); el.style.cssText = 'position:fixed;left:20px;top:' + (mood === 'happy' ? 20 : 180) + 'px;z-index:9'; await el.decode(); return el.outerHTML; }""", [mood])
+        assert "is-" + mood in html and "aegis-176.png" in html
     _shot(pg, "edu-moods")
     assert not errors, errors
     ctx.close()
 
 
 def test_topology_firewall_ears_match_the_mascot(open_app, browser):
-    """The ears above the firewall node of the topology use the mascot's silver, not the old orange outline."""
+    """The ears above the firewall node of the topology are silver, not the old orange outline."""
     ctx, pg, errors = _page(browser, "ko", "dark")
     pg.goto(open_app + "/#/dashboard")
     pg.wait_for_selector(".tp-fw .tp-ear", timeout=15000)

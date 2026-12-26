@@ -3,7 +3,8 @@
 import { h, t, toast, navigate } from '../core.js';
 import { icon } from './icons.js';
 
-export const CAT = 'img/hacknyang-cat.svg';
+export const CAT = 'img/aegis-176.png';
+export const CAT_BIG = 'img/aegis-352.png';   // sign-in and About, where it is drawn large
 
 export function pageHead(title, desc, actions = [], { live = false, meta } = {}) {
   return h('header.page-head',

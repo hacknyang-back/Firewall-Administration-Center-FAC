@@ -51,10 +51,7 @@ function icon(kind) {
   if (kind === 'globe') return s('g', st, s('circle', { cx: 0, cy: 0, r: 10 }), s('path', { d: 'M-10 0 H10 M0 -10 C6 -5 6 5 0 10 C-6 5 -6 -5 0 -10' }));
   if (kind === 'pc') return s('g', st, s('rect', { x: -10, y: -8, width: 20, height: 13, rx: 2 }), s('path', { d: 'M-5 9 H5 M0 5 V9' }));
   if (kind === 'srv') return s('g', st, s('rect', { x: -9, y: -10, width: 18, height: 8, rx: 2 }), s('rect', { x: -9, y: 1, width: 18, height: 8, rx: 2 }), s('path', { d: 'M-5 -6 h1 M-5 5 h1' }));
-  return s('g', { transform: 'translate(-13 -11) scale(.2)' },
-    s('path', { d: 'M10 6 L42 30 Q64 22 86 30 L118 6 Q124 40 118 60 Q122 104 64 106 Q6 104 10 60 Q4 40 10 6 Z', fill: '#E87532' }),
-    s('rect', { x: 22, y: 46, width: 84, height: 38, rx: 12, fill: '#0F1720' }),
-    s('path', { d: 'M36 56 L48 65 L36 74', fill: 'none', stroke: '#fff', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+  return s('image', { href: '/img/aegis-176.png', x: -14, y: -14, width: 28, height: 28 });
 }
 
 export function createTopology(lang) {

@@ -21,8 +21,8 @@
 }
 body.hn { font-size: var(--fs-m); background: var(--hn-bg-side); }
 
-/* FAC's mascot keeps its drawn proportions in the frame of the shared brand; "HackNyang" above "FAC Aegis" fits the 236 px menu */
-.hn-brand .hn-mascot { object-fit: contain; }
+/* FAC's mascot picture is round and has its own ring: no corner or line from the shared brand. "HackNyang" above "FAC Aegis" fits the 236 px menu */
+.hn-brand img { border-radius: 50%; box-shadow: none; }
 .hn-wordmark { display: grid; line-height: 1.15; }
 .hn-wordmark span { font-size: var(--hn-fs-2xs); font-weight: 600; color: var(--hn-text-2); margin: 0; letter-spacing: 0; }
 

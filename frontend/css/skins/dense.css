@@ -38,7 +38,7 @@
   :is(.panel, .scope) { border: 0; border-radius: 0; }
   .topo2-legend { padding: 4px 10px; gap: 2px 14px; }
   .ev-bar { padding: 4px 8px; } .evfeed.dense .ev-btn { padding: 3px 10px 3px 8px; } .ev-list { padding: 0; }
-  .quick3 { gap: 1px; } .quick3 a { min-height: 32px; padding: 3px 12px; gap: 8px; border: 0; border-radius: 0; } .quick3 a img { width: 22px; height: 20px; } .quick3 a > svg { width: 16px; height: 16px; margin: 0 3px; }
+  .quick3 { gap: 1px; } .quick3 a { min-height: 32px; padding: 3px 12px; gap: 8px; border: 0; border-radius: 0; } .quick3 a img { width: 22px; height: 22px; } .quick3 a > svg { width: 16px; height: 16px; margin: 0 3px; }
   .quick3 a > div { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; }
   details.cli { border: 0; border-radius: 0; background: var(--surface); }
 }

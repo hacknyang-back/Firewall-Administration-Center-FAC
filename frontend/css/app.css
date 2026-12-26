@@ -359,9 +359,9 @@ details.cli .cmd button:hover { color: #fff; }
 
 /* ------------------------------------------------------------------ empty / error */
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 36px 20px; gap: 8px; color: var(--text-2); }
-.empty img { width: 68px; height: 60px; opacity: .95; }
+.empty img { width: 68px; height: 68px; opacity: .95; }
 .empty.sm { padding: 18px 12px; }
-.empty.sm img { width: 44px; height: 38px; }
+.empty.sm img { width: 44px; height: 44px; }
 .empty h3 { margin: 4px 0 0; font-size: 15px; color: var(--text); }
 .empty p { margin: 0; max-width: 52ch; font-size: 13px; }
 .empty-art { position: relative; display: inline-block; line-height: 0; }
@@ -429,7 +429,7 @@ details.cli .cmd button:hover { color: #fff; }
   background: var(--surface); color: var(--text);
 }
 .quick a:hover { border-color: var(--accent); text-decoration: none; }
-.quick a img { width: 44px; height: 38px; }
+.quick a img { width: 44px; height: 44px; }
 .quick a b { display: block; font-size: 14px; }
 .quick a span { font-size: 12.5px; color: var(--text-2); }
 
@@ -505,7 +505,7 @@ details.cli .cmd button:hover { color: #fff; }
 /* ------------------------------------------------------------------ login */
 .login-wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(380px, .9fr); background: var(--bg); }
 .login-art { background: var(--nav-bg); color: #C9D1DA; padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
-.login-art .big-cat { width: 220px; height: 192px; }
+.login-art .big-cat { width: 220px; height: 220px; }
 .login-art h1 { color: #fff; font-size: 34px; line-height: 1.15; margin: 28px 0 10px; letter-spacing: -.02em; max-width: 16ch; }
 .login-art p { max-width: 46ch; color: #8D98A5; margin: 0; }
 .login-art .term { font-family: var(--font-mono); font-size: 12.5px; color: #6E7A88; line-height: 1.7; }
@@ -938,7 +938,7 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .quick3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .quick3 a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .quick3 a:hover { border-color: var(--accent); text-decoration: none; }
-.quick3 a img { width: 40px; height: 35px; flex: none; }
+.quick3 a img { width: 40px; height: 40px; flex: none; }
 .quick3 a > svg { width: 22px; height: 22px; color: var(--accent-ink); flex: none; margin: 0 9px; }
 .quick3 a b { display: block; font-size: 13.5px; }
 .quick3 a span { font-size: 12px; color: var(--text-2); }
@@ -1100,7 +1100,7 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .trust-public > * { min-width: 0; }
 @media (max-width: 640px) { .trust-public { padding: 16px 12px 40px; } .trust-detail { grid-template-columns: minmax(0, 1fr); } .trust-detail dt { margin-top: 6px; } }
 .trust-public-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.trust-public-bar img { width: 40px; height: 35px; }
+.trust-public-bar img { width: 40px; height: 40px; }
 .trust-public-bar .grow { flex: 1; }
 .trust-stack { display: grid; gap: 16px; }
 
@@ -1110,7 +1110,7 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
 .flow4 > li > .faint { font-size: 12px; margin-top: 4px; }
 @media (max-width: 480px) { .flow4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; } .flow4 > li:nth-child(odd) { border-left: 0; } }
 .about-hero { display: flex; align-items: center; gap: 24px; padding: 28px; border: 0; background: var(--nav-bg); color: #C9D1DA; }
-.about-hero > img { width: 120px; height: 105px; flex: none; }
+.about-hero > img { width: 120px; height: 120px; flex: none; }
 @media (max-width: 480px) { .about-hero { flex-wrap: wrap; padding: 20px; gap: 14px; } }
 
 .chg-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
