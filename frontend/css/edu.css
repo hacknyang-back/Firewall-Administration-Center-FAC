@@ -59,11 +59,9 @@
 .edu-chip-btn.is-on { background: var(--accent-soft); border-color: var(--accent); font-weight: 650; }
 
 /* ---------------------------------------------------------------- cat */
-.edu-cat { display: block; overflow: visible; }
-.edu-cat-eye { transform-box: fill-box; transform-origin: center; animation: edu-blink 4.4s ease-in-out infinite; }
-@keyframes edu-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
-.edu-cat.is-happy .edu-cat-head { transform-origin: 320px 480px; animation: edu-wiggle .6s ease-in-out 2; }
-.edu-cat.is-sad .edu-cat-head { transform-origin: 320px 480px; transform: rotate(-4deg); }
+.edu-cat { display: block; border-radius: 50%; }
+.edu-cat.is-happy { transform-origin: 50% 85%; animation: edu-wiggle .6s ease-in-out 2; }
+.edu-cat.is-sad { transform-origin: 50% 85%; transform: rotate(-4deg); }
 @keyframes edu-wiggle { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 
 /* ---------------------------------------------------------------- hero */

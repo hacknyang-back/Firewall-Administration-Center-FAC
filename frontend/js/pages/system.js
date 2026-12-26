@@ -1,7 +1,7 @@
 // System: configuration workflow (validate/apply/confirm/rollback + revisions), engines, admin, about.
 import { h, t, registerStrings, toast } from '../core.js';
 import { api, session, target } from '../api.js';
-import { pageHead, panel, chip, fmtTime, btn, errorState, empty, callout, cliBox, codeBlock, errMsg, loading, CAT } from '../components/ui.js';
+import { pageHead, panel, chip, fmtTime, btn, errorState, empty, callout, cliBox, codeBlock, errMsg, loading, CAT_BIG } from '../components/ui.js';
 import { dataTable } from '../components/table.js';
 import { confirmDialog, openModal } from '../components/overlay.js';
 import { field, input } from '../components/form.js';
@@ -169,7 +169,7 @@ export async function renderAbout(el) {
   el.append(pageHead(t('page.about'), t('about.desc')));
   el.append(h('div.grid.c2',
     h('section.panel.about-hero',
-      h('img', { src: CAT, alt: 'HackNyang FAC Aegis' }),
+      h('img', { src: CAT_BIG, alt: 'HackNyang FAC Aegis' }),
       h('div', h('div', { style: { color: '#fff', fontSize: '24px', fontWeight: 700, letterSpacing: '-.02em' } }, 'HackNyang ', h('span', { style: { color: 'var(--brand-red)' } }, 'FAC'), ' Aegis', h('span', { style: { fontWeight: 500, color: '#8D98A5', fontSize: '16px' } }, ' (이지스)')),
         h('div', { style: { color: '#8D98A5', marginBottom: '10px' } }, t('app.full')),
         h('p', { style: { margin: 0, maxWidth: '48ch' } }, t('about.tagline')))),

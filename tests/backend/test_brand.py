@@ -1,28 +1,27 @@
-"""The official brand (docs/brand/FAC_Prompt_Official_Reference.png): one mascot, one product name."""
+"""The mascot (docs/brand/aegis-card.webp, the picture in Aegis's card on the HackNyang home page) and one product name."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SVG = (ROOT / "frontend/img/hacknyang-cat.svg").read_text()
-FILES = ["frontend/img/hacknyang-cat.svg", "docs/screenshots/readme/aegis.svg"]
+PICTURES = ["frontend/img/aegis-176.png", "frontend/img/aegis-352.png", "frontend/img/aegis-32.png",
+            "frontend/img/aegis-tab-64.png", "docs/brand/aegis.png", "docs/brand/aegis-card.webp"]
 
 
 def test_one_mascot_everywhere():
-    assert (ROOT / FILES[1]).read_text() == SVG
-    # the inline edu mascot (animated) draws the same head, shield and ears as the file
-    dom = (ROOT / "frontend/js/edu/dom.js").read_text()
-    head = re.search(r"CAT_HEAD = '([^']+)'", dom).group(1)
-    assert head in SVG
-    for d in re.findall(r"d: '(M[^']+)'", dom):
-        assert d in SVG, d
+    for p in PICTURES:
+        assert (ROOT / p).stat().st_size > 0, p
+    for f in [*(ROOT / "frontend").glob("*.html"), *(ROOT / "frontend/js").rglob("*.js"), ROOT / "README.md"]:
+        for ref in re.findall(r"(?:img|docs/brand)/[\w.-]+\.(?:png|webp|svg|jpg)", f.read_text()):
+            ref = ref if ref.startswith("docs/") else "frontend/" + ref
+            assert (ROOT / ref).exists(), f"{f.name}: {ref}"
 
 
-def test_old_orange_cat_is_gone():
-    for p in ("frontend/js/edu/dom.js", "frontend/img/hacknyang-cat.svg", "docs/screenshots/readme/aegis.svg"):
-        t = (ROOT / p).read_text()
-        assert "#E87532" not in t and "#7A4A2E" not in t and "#D7263D" not in t, p
-    assert not (ROOT / "frontend/img/hacknyang-logo-reference.jpg").exists()
-    assert (ROOT / "docs/brand/FAC_Prompt_Official_Reference.png").exists()
+def test_old_robot_cat_is_gone():
+    for p in ("frontend/img/hacknyang-cat.svg", "frontend/img/hacknyang-logo-reference.jpg",
+              "docs/screenshots/readme/aegis.svg", "docs/brand/FAC_Prompt_Official_Reference.png"):
+        assert not (ROOT / p).exists(), p
+    for f in (ROOT / "frontend/js").rglob("*.js"):
+        assert "hacknyang-cat" not in f.read_text() and "CAT_HEAD" not in f.read_text(), f.name
 
 
 def test_product_name_in_pages():

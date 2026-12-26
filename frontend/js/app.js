@@ -4,7 +4,7 @@ import './strings.js';
 import { api, eduApi, isDraftOpen, leavePage, session, target } from './api.js';
 import { icon } from './components/icons.js';
 import { closeAll } from './components/overlay.js';
-import { CAT, empty, errorState, loading, btn } from './components/ui.js';
+import { CAT, CAT_BIG, empty, errorState, loading, btn } from './components/ui.js';
 import { onApply, startPolling, stopPolling, getApply, invalidateConfig, refreshApply } from './state.js';
 import { validateNow, applyDialog, confirmNow, rollbackNow, secondsLeft, countdownModal, closeCountdown, extendNow } from './components/applyflow.js';
 
@@ -350,7 +350,7 @@ function renderLogin() {
   });
   root.replaceChildren(h('div.login-wrap',
     h('div.login-art',
-      h('div', h('img.big-cat', { src: CAT, alt: 'HackNyang FAC Aegis' }),
+      h('div', h('img.big-cat', { src: CAT_BIG, alt: 'HackNyang FAC Aegis' }),
         h('h1', t('login.headline')), h('p', t('login.lead'))),
       h('div.term', h('div', h('b', 'fac@fw'), ':~$ nft list table inet fac'), h('div', h('b', 'fac@fw'), ':~$ conntrack -L -o extended'),
         h('div', 'HackNyang FAC Aegis · Firewall Administration Center'))),

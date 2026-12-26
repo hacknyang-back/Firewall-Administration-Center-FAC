@@ -101,27 +101,10 @@ export function ensureCss() {
   document.head.appendChild(h('link', { rel: 'stylesheet', href: '/css/edu.css', 'data-edu-css': '1' }));
 }
 
-/** HackNyang FAC Aegis cat (inline so it can be animated). Same shapes as img/hacknyang-cat.svg (test_brand.py keeps them equal);
- *  the shield stays still while the head moves. */
-export const CAT_HEAD = 'M120 70 Q132 64 144 76 L246 160 Q322 146 398 160 L498 76 Q510 64 524 72 Q546 150 540 250 Q548 360 480 440 Q420 492 320 490 Q200 494 130 440 Q76 380 86 270 Q76 170 104 90 Z';
+/** HackNyang FAC Aegis: the card picture of the home page (img/aegis-176.png, see scripts/brand_crop.py).
+ *  The mood moves the whole picture (css/edu.css). */
 export function cat(mood = 'idle', size = 56) {
-  const eye = (cx) => (mood === 'sad'
-    ? s('path', { d: `M${cx - 24} 290 L${cx + 24} 354 M${cx + 24} 290 L${cx - 24} 354`, stroke: '#F87171', 'stroke-width': 14, 'stroke-linecap': 'round', fill: 'none' })
-    : mood === 'happy'
-      ? s('path', { d: `M${cx - 28} 345 Q${cx} 288 ${cx + 28} 345`, fill: 'none', stroke: '#4ADE80', 'stroke-width': 14, 'stroke-linecap': 'round' })
-      : s('ellipse.edu-cat-eye', { cx, cy: 322, rx: 27, ry: 40, fill: '#F0585C' }));
-  return s('svg', { viewBox: '0 0 128 112', width: size, height: size * 112 / 128, class: ['edu-cat', 'is-' + mood], 'aria-hidden': 'true' },
-    s('g', { transform: 'translate(-18.9 -11.5) scale(.2226)' },
-      s('g.edu-cat-head',
-        s('path', { d: CAT_HEAD, fill: '#B1BAC2', stroke: '#7B848C', 'stroke-width': 6, 'stroke-linejoin': 'round' }),
-        s('path.edu-cat-earl', { d: 'M136 118 L212 182 L126 234 Z', fill: '#F5503F' }),
-        s('path.edu-cat-earr', { d: 'M506 118 L430 182 L516 234 Z', fill: '#F5503F' }),
-        s('path', { d: 'M272 480 L322 432 L372 480 Z', fill: '#C4CDD4' }),
-        s('rect', { x: 134, y: 243, width: 356, height: 165, rx: 82, fill: '#060D15' }),
-        eye(220), eye(408)),
-      s('path', { d: 'M548 283 Q600 318 658 322 L658 400 Q652 492 548 540 Q444 492 440 400 L440 332 Q498 320 548 283 Z', fill: '#FFFFFF' }),
-      s('path', { d: 'M548 308 Q590 336 636 342 L636 400 Q632 474 548 514 Q464 474 460 400 L460 346 Q508 338 548 308 Z', fill: '#EE3640' }),
-      s('path', { d: 'M548 368 V452 M506 410 H590', stroke: '#FFFFFF', 'stroke-width': 34, 'stroke-linecap': 'round', fill: 'none' })));
+  return h('img', { src: '/img/aegis-176.png', alt: '', width: size, height: size, class: 'edu-cat is-' + mood });
 }
 
 /** paw glyph used for difficulty */
