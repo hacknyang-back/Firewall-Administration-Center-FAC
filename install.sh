@@ -65,7 +65,7 @@ UNITS="fac.service fac-lockdown.service fac-dnsmasq.service fac-suricata.service
 # somebody left next to it is not.
 SHIPPED=".gitignore .gitleaksignore backend frontend deploy docs tests install.sh run.sh VERSION constraints.txt requirements.txt
   requirements-agent.txt requirements-dev.txt README.md CHANGELOG.md CLAUDE.md DEV_LOG.md NEXT.md PROJECT_STATUS.md
-  SECURITY.md VERIFICATION.md"
+  SECURITY.md VERIFICATION.md BRAND.md LICENSE NOTICE memory scripts"
 
 # ---------------------------------------------------------------------------- uninstall
 if [ $UNINSTALL = 1 ]; then
@@ -146,7 +146,7 @@ mkdir -p "$PREFIX"
 if [ "$SRC" != "$PREFIX" ]; then
   ITEMS=()
   for i in $SHIPPED; do if [ -e "$SRC/$i" ]; then ITEMS+=("$i"); fi; done
-  tar -C "$SRC" --exclude='__pycache__' --exclude=.pytest_cache -cf - "${ITEMS[@]}" | tar -C "$PREFIX" --no-same-owner -xf -
+  tar -C "$SRC" --exclude='__pycache__' --exclude=.pytest_cache --exclude=memory/private -cf - "${ITEMS[@]}" | tar -C "$PREFIX" --no-same-owner -xf -
 fi
 # The service runs these files as root: nobody else may change them. Also corrects folders and files
 # left by an earlier install, before anything from $PREFIX is executed. Everyone may read the program (no secrets

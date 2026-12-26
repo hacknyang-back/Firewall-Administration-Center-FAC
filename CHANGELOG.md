@@ -13,6 +13,9 @@
 - 새 그림은 둥근 테두리를 이미 갖고 있어 메뉴의 모서리와 테두리 선을 없앴고, 옛 가로세로 비율(128×112)에 맞춘 크기를 정사각형으로 고쳤습니다
 - 이지 센터의 표정(성공의 `^ ^` 눈, 실패의 `X` 눈, 눈 깜빡임)은 그림 전체를 흔들거나 기울이는 것으로 바뀌었습니다. 카드 그림은 다시 그리지 않습니다
 
+### 수정
+- 설치 프로그램의 배포 목록에 `BRAND.md`, `LICENSE`, `NOTICE`, `memory/`, `scripts/`를 넣었습니다. 빠진 채로는 설치본을 릴리스의 체크섬 목록으로 확인할 때 파일이 없다고 나옵니다. 설치하는 폴더에 `memory/private/`가 있어도 복사하지 않습니다
+
 ### 삭제
 - `frontend/img/hacknyang-cat.svg`, `docs/brand/FAC_Prompt_Official_Reference.png`, `docs/brand/previous-logo-v0.3.jpg`, `docs/screenshots/readme/aegis.svg`
 

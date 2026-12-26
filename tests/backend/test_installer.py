@@ -39,6 +39,8 @@ def test_files_left_in_the_folder_stay_private(tmp_path):
         d.mkdir(parents=True)
     for f in ("run.sh", "install.sh", "backend/a.py", "fac-backup.tgz", "data/users.json", "wg0.key"):
         (src / f).write_text("x")
+    (src / "memory/private").mkdir(parents=True)  # the owner's private notes (CLAUDE.md), never in Git
+    (src / "memory/private/notes.md").write_text("x")
     (dst / "old-backup.tgz").write_text("x")  # copied by an earlier version, readable for everyone
     (dst / "old-backup.tgz").chmod(0o644)
     (dst / "elsewhere").symlink_to(src / "data")
@@ -46,7 +48,8 @@ def test_files_left_in_the_folder_stay_private(tmp_path):
     subprocess.run(["bash", "-euc", "umask 022; say() { :; }; chown() { :; }\n" + part('SHIPPED="', "# ------")
                     + part('say "Copying FAC', 'say "Creating Python')], check=True,
                    env={"PATH": os.environ["PATH"], "SRC": str(src), "PREFIX": str(dst)})
-    assert sorted(p.name for p in dst.iterdir()) == ["backend", "elsewhere", "install.sh", "old-backup.tgz", "run.sh"]
+    assert sorted(p.name for p in dst.iterdir()) == ["backend", "elsewhere", "install.sh", "memory", "old-backup.tgz", "run.sh"]
+    assert not (dst / "memory/private").exists()
     assert (dst / "old-backup.tgz").stat().st_mode & 0o077 == 0
     assert (dst / "backend/a.py").stat().st_mode & 0o777 == 0o644
     assert (src / "data").stat().st_mode == before  # links are not followed
