@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="docs/screenshots/readme/hero.webp" width="100%" alt="HackNyang FAC Aegis. 붉은 방패를 든 은색 로봇 고양이 마스코트와 실제 대시보드 화면">
+  <img src="docs/screenshots/readme/hero.webp" width="100%" alt="HackNyang FAC Aegis. 붉은 방패를 든 둥근 고양이 마스코트와 대시보드 화면">
   <h1>HackNyang FAC Aegis (이지스)</h1>
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.5.0-D7263D" alt="v0.5.0">
+    <img src="https://img.shields.io/badge/version-v0.5.1-D7263D" alt="v0.5.1">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
@@ -202,6 +202,7 @@ flowchart LR
 | **v0.4.4 릴리스** | 2026-12-23 · v0.4.4 | 백엔드·통합 **557 통과**, 브라우저·실습 **151 통과**, 실패 0 · 화면 720개(클래식·엠버) 문제 0, 320px 너비 넘침 0 · 새 설치, v0.4.3에서 업그레이드, 복구 패키지를 격리 환경에서 확인 |
 | **v0.4.5 릴리스** | 2026-12-23 · v0.4.5 | 전체 보안 점검에서 찾은 약점 **51개 수정** · 백엔드·통합 **649 통과**, 브라우저·실습 **159 통과**, 실패 0 · 화면 720개 문제 0 · 새 설치와 v0.4.4에서 업그레이드를 격리 환경에서 확인 |
 | **v0.5.0 릴리스** | 2026-12-25 · v0.5.0 | 화면만 변경 · 전체 시험 **821 통과**(실제 엔진과 실습 30개 포함), 실패 0 · 디자인 네 가지 화면 점검 문제 0 · 새 설치, v0.4.5에서 업그레이드, 되돌리기를 격리 환경에서 확인 · [자세히](VERIFICATION.md#v050-릴리스-검증-2026-12-25) |
+| **v0.5.1 릴리스** | 2026-12-26 · v0.5.1 | 마스코트 그림만 변경 · 결과와 돌리지 못한 것은 [VERIFICATION.md](VERIFICATION.md#v051-릴리스-검증-2026-12-26) |
 
 **검증하지 않은 것**: 실제 호스트 적용·자동 롤백, 재부팅 뒤 복원, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 할 일과 합격 기준은 [나중에 확인할 것](docs/TO_VERIFY.md)에 순서대로 적었습니다.
 
@@ -256,6 +257,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 10-C | Aegis Hardening · **v0.4.1 ~ v0.4.4 정식 릴리스** (v0.4.3: HackNyang 공통셋 화면 틀, v0.4.4: HSF 1.2.0과 휴대폰 화면) | Completed. 실제 호스트 검증 대기 |
 | 10-E | 전체 보안 점검과 **v0.4.5** (약점 51개 수정, [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)) | Completed. 실제 호스트 검증 대기 |
 | 10-F | 디자인 네 가지 · **v0.5.0** (HSF 1.3.0) | Completed. 실제 호스트 검증 대기 |
+| 10-H | 새 마스코트 · **v0.5.1** | Completed. 실제 호스트 검증 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -274,7 +276,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | N8 | v0.4.5의 새 차단 방식을 실제 트래픽에서 확인 | 대기 |
 | N9 | HSF 1.3.0(디자인 4가지) 적용 | v0.5.0에 포함 |
 | N10 | 보안 점검에서 남겨 둔 것 정리 | 예정 |
-| N11 | 라이선스(Apache-2.0), 개발 기록과 발행 문 | 저장소에 넣음 (2026-12-25). 다음 버전에 함께 나감 |
+| N11 | 라이선스(Apache-2.0), 개발 기록과 발행 문 | v0.5.1에 포함 |
 
 기능 개발은 끝났습니다. AI 제공자 정책과 v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
 
@@ -295,7 +297,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 ### 1. 설치와 환경 진단
 
 ```bash
-git clone --branch v0.5.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.5.1 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all
 sudo /opt/fac/run.sh --doctor
@@ -303,10 +305,10 @@ sudo /opt/fac/run.sh --doctor
 
 `--with-all`은 Suricata, dnsmasq, WireGuard 등 선택 엔진을 함께 설치합니다. 기본 설치 경로는 `/opt/fac`, 서비스는 `fac.service`입니다. 이미 설치한 VM에서 다시 실행하면 데이터, 구성, TLS 키, 관리자 비밀번호를 그대로 둔 채 프로그램만 바꿉니다. [설치 옵션과 백업·복원](docs/RESTORE.md)
 
-받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.5.0)의 `SHA256SUMS-v0.5.0.txt`로 설치본을 대조합니다.
+받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.5.1)의 `SHA256SUMS-v0.5.0.txt`로 설치본을 대조합니다.
 
 ```bash
-tests/security/integrity.sh check SHA256SUMS-v0.5.0.txt /opt/fac
+tests/security/integrity.sh check SHA256SUMS-v0.5.1.txt /opt/fac
 ```
 
 ### 2. 최초 로그인
@@ -354,5 +356,5 @@ API 스키마는 `/api/openapi.json`입니다. Swagger UI(`/api/docs`)는 외부
 연동 엔진은 배포판 패키지로 설치되며 각 엔진의 라이선스를 따릅니다. 언급된 제품명은 각 소유자의 상표이며 FAC는 이들과 관련이 없습니다.
 
 <div align="center">
-  <img src="docs/screenshots/readme/aegis.svg" width="40" alt=""><br><sub>Aegis가 지키는 HackNyang FAC · Product design by HackNyang</sub>
+  <img src="docs/brand/aegis.png" width="56" alt=""><br><sub>Aegis가 지키는 HackNyang FAC · Product design by HackNyang</sub>
 </div>

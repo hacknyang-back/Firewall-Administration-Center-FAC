@@ -1,6 +1,6 @@
-# NEXT — v0.5.0 이후 할 일
+# NEXT — v0.5.1 이후 할 일
 
-작성 2026-12-23, 고침 2026-12-25. 기능 개발은 끝났고, v0.5.0은 화면 디자인을 더하고 화면의 결함 두 개를 고친 버전입니다. 그 앞의 v0.4.5는 전체 보안 점검에서 찾은 약점 51개를 고친 버전입니다([점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)). 다음 일은 **실제 VMware VM에서의 검증**입니다. 사람이 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 순서대로 모았습니다. 장기 계획은 [docs/ROADMAP.md](docs/ROADMAP.md), 현황은 [PROJECT_STATUS.md](PROJECT_STATUS.md)에 있습니다.
+작성 2026-12-23, 고침 2026-12-26. v0.5.1은 마스코트 그림만 바꿨습니다. 기능 개발은 끝났고, v0.5.0은 화면 디자인을 더하고 화면의 결함 두 개를 고친 버전입니다. 그 앞의 v0.4.5는 전체 보안 점검에서 찾은 약점 51개를 고친 버전입니다([점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)). 다음 일은 **실제 VMware VM에서의 검증**입니다. 사람이 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 순서대로 모았습니다. 장기 계획은 [docs/ROADMAP.md](docs/ROADMAP.md), 현황은 [PROJECT_STATUS.md](PROJECT_STATUS.md)에 있습니다.
 
 ## 지금 상태
 

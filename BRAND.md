@@ -4,9 +4,9 @@
 
 - **이름**: HackNyang, FAC Aegis(이지스)
 - **그림**: HackNyang 고양이 캐릭터와 로고. 이 저장소에서는 아래 파일과, 같은 고양이가 나오는 화면 캡처입니다.
-  - `frontend/img/hacknyang-cat.svg`, `frontend/js/edu/dom.js` 안의 같은 그림
+  - `frontend/img/aegis-*.png`
   - `docs/brand/`
-  - `docs/screenshots/readme/aegis.svg`, `docs/screenshots/readme/hero.webp`
+  - `docs/screenshots/readme/hero.webp`
 
 ## 묻지 않고 해도 되는 것
 
