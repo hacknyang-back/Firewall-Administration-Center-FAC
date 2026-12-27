@@ -421,7 +421,7 @@ def test_big_numbers_do_not_push_the_traffic_page_sideways(browser, server):
 
     def busy(route):
         d = route.fetch().json()
-        d["rates"] = {i: {k: 987654321.0 if "bps" in k else 123456.0 for k in r} for i, r in d["rates"].items()}
+        d["rates"] = {"ens33": {"rx_bps": 987654321.0, "tx_bps": 987654321.0, "rx_pps": 123456.0, "tx_pps": 123456.0}}    # not the cards of this machine: it may have none
         route.fulfill(json=d)
     pg.route("**/api/throughput*", busy)
     pg.goto(server + "/#/traffic")
