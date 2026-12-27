@@ -486,9 +486,11 @@ class ApplyManager:
         if alert["kind"] != "lockdown":
             return alert
         state = self.live(alert["target"])["state"]
-        if state == "absent":
-            return alert | {"kind": "unprotected"}
-        return None if state == "loaded" else alert
+        if state in ("lockdown", "unknown"):
+            return alert
+        if state == "loaded" or state == "changed" and self.pending and self.pending.target == alert["target"]:
+            return None  # the status bar says what is there
+        return alert | {"kind": "unprotected"}  # neither the lockdown nor the confirmed rules
 
     def lockdown(self, target: str, cfg: FacConfig | None = None) -> dict:
         """Last resort when the confirmed ruleset cannot be loaded."""
@@ -696,6 +698,8 @@ class ApplyManager:
             cfg = FacConfig.model_validate(p.config)
             live.forget()
             held = self.live(p.target)["state"] if p.timer else "loaded"  # without a window it was loaded a moment ago
+            if held == "unknown":  # one failed read must not hide that the rules were changed
+                held = self.live(p.target)["state"]
             if held not in ("loaded", "unknown"):  # still armed: the automatic rollback runs as announced
                 return {"ok": False, "error": f"the rules in the kernel are not the ones you are confirming ({held}): something "
                                               "outside FAC changed them. Roll back and apply again"}

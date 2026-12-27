@@ -245,6 +245,9 @@ class Play:
                 return runner.CmdResult(list(argv), rc, "", err, 1, real_time())
             def real():
                 r = real_run(argv, ns=ns, input=input, timeout=timeout, record=record)
+                if not r.ok and argv[:3] == ["nft", "-f", "-"] and "add element" in (input or ""):
+                    play.refused += 1
+                    play._count(f"the kernel refused rules with blocks: {r.stderr.strip()[:90]}")
                 if r.ok and argv[:3] == ["nft", "-f", "-"] and "delete table inet fac" in (input or "") or argv[:3] == ["nft", "delete", "table"]:
                     play.under = play.under or play.touched
                     play.touched = False        # from here on it is FAC's own table again
@@ -531,6 +534,8 @@ class Play:
             blocks = mon.poll()["blocks"]
         except OSError:
             blocks = []
+            if seen:
+                self.blocked.pop(src, None)     # full disk, new evidence: it may be blocked (again), the list could not be written
         new = self._kernel_blocks() - before
         if new and not seen:
             self._fail(f"{new} was blocked although the firewall never saw a connection")
@@ -586,6 +591,8 @@ class Play:
             return
         if self.am.alerts:
             self._count("alert " + "/".join(a["kind"] for a in self.am.alerts.values()))
+            if any(a["kind"] == "lockdown" for a in self.am.alerts.values()) and t not in ("lockdown", before):
+                self._fail(f"{how}: FAC says it stopped the traffic, the kernel holds {t}")
         elif t != before:
             self._fail(f"{how}: the kernel held {before} before and holds {t} now, and nothing is said")
 
@@ -871,9 +878,12 @@ def main():
     ap.add_argument("--code", help="folder of the FAC to play with (default: this one)")
     a = ap.parse_args()
     if a.replay:
-        print(replay(json.loads(a.replay.read_text())["story"]) or "every rule holds")
-        return
-    print(json.dumps(hunt(a.minutes * 60, a.seed, a.out), indent=1))
+        broke = replay(json.loads(a.replay.read_text())["story"])
+        print(broke or "every rule holds")
+        raise SystemExit(bool(broke))
+    r = hunt(a.minutes * 60, a.seed, a.out)
+    print(json.dumps(r, indent=1))
+    raise SystemExit(bool(r["broke"]))
 
 
 if __name__ == "__main__":

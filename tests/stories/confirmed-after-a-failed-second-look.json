@@ -1,0 +1,32 @@
+{
+ "broke in 0.6.0 before its release": "confirmed 0 while the kernel held other",
+ "story": [
+  [
+   "edit",
+   0
+  ],
+  [
+   "apply",
+   true,
+   []
+  ],
+  [
+   "confirm",
+   [
+    [
+     0,
+     "rule"
+    ]
+   ]
+  ],
+  [
+   "confirm",
+   [
+    [
+     0,
+     "fail"
+    ]
+   ]
+  ]
+ ]
+}

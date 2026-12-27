@@ -1,0 +1,2149 @@
+{
+ "machine": {
+  "kernel": "6.8.0-1077-azure",
+  "python": "3.10.12",
+  "nft": "nftables v1.0.2 (Lester Gooch)",
+  "cpus": 4,
+  "rounds": 9,
+  "versions": [
+   "before",
+   "after"
+  ]
+ },
+ "table": {
+  "server start_ms": {
+   "before": {
+    "median": 539,
+    "min": 528,
+    "max": 657
+   },
+   "after": {
+    "median": 539,
+    "min": 522,
+    "max": 631
+   },
+   "difference": {
+    "mean": -3.11,
+    "standard_error": 4.39,
+    "real": false
+   }
+  },
+  "server idle_cpu_ms_per_min": {
+   "before": {
+    "median": 240,
+    "min": 200,
+    "max": 980
+   },
+   "after": {
+    "median": 260,
+    "min": 220,
+    "max": 980
+   },
+   "difference": {
+    "mean": 6.67,
+    "standard_error": 238.49,
+    "real": false
+   }
+  },
+  "server rss_mb": {
+   "before": {
+    "median": 60.6,
+    "min": 60.3,
+    "max": 92.9
+   },
+   "after": {
+    "median": 60.6,
+    "min": 60.4,
+    "max": 92.7
+   },
+   "difference": {
+    "mean": 0.03,
+    "standard_error": 10.03,
+    "real": false
+   }
+  },
+  "server pss_mb": {
+   "before": {
+    "median": 50.7,
+    "min": 50.5,
+    "max": 83.0
+   },
+   "after": {
+    "median": 50.7,
+    "min": 50.6,
+    "max": 82.9
+   },
+   "difference": {
+    "mean": 0.01,
+    "standard_error": 10.03,
+    "real": false
+   }
+  },
+  "policies 10 read_ms": {
+   "before": {
+    "median": 0.46,
+    "min": 0.45,
+    "max": 0.48
+   },
+   "after": {
+    "median": 1.31,
+    "min": 1.26,
+    "max": 1.92
+   },
+   "difference": {
+    "mean": 0.91,
+    "standard_error": 0.07,
+    "real": true
+   }
+  },
+  "policies 10 compile_ms": {
+   "before": {
+    "median": 3.91,
+    "min": 3.76,
+    "max": 7.07
+   },
+   "after": {
+    "median": 2.82,
+    "min": 2.79,
+    "max": 6.07
+   },
+   "difference": {
+    "mean": -1.0,
+    "standard_error": 0.08,
+    "real": true
+   }
+  },
+  "policies 10 apply_ms": {
+   "before": {
+    "median": 133.35,
+    "min": 121.9,
+    "max": 249.77
+   },
+   "after": {
+    "median": 163.31,
+    "min": 153.57,
+    "max": 166.69
+   },
+   "difference": {
+    "mean": 16.29,
+    "standard_error": 12.85,
+    "real": false
+   }
+  },
+  "policies 10 apply_nft_ms": {
+   "before": {
+    "median": 40.4,
+    "min": 30.58,
+    "max": 71.25
+   },
+   "after": {
+    "median": 44.54,
+    "min": 37.41,
+    "max": 47.03
+   },
+   "difference": {
+    "mean": 1.13,
+    "standard_error": 3.86,
+    "real": false
+   }
+  },
+  "policies 10 apply_python_cpu_ms": {
+   "before": {
+    "median": 20.85,
+    "min": 20.0,
+    "max": 22.3
+   },
+   "after": {
+    "median": 25.69,
+    "min": 24.99,
+    "max": 26.89
+   },
+   "difference": {
+    "mean": 4.94,
+    "standard_error": 0.34,
+    "real": true
+   }
+  },
+  "policies 10 again_ms": {
+   "before": {
+    "median": 70.16,
+    "min": 61.91,
+    "max": 78.74
+   },
+   "after": {
+    "median": 89.15,
+    "min": 82.09,
+    "max": 104.46
+   },
+   "difference": {
+    "mean": 19.46,
+    "standard_error": 2.64,
+    "real": true
+   }
+  },
+  "policies 10 again_nft_ms": {
+   "before": {
+    "median": 40.32,
+    "min": 31.26,
+    "max": 45.98
+   },
+   "after": {
+    "median": 48.86,
+    "min": 42.93,
+    "max": 63.32
+   },
+   "difference": {
+    "mean": 10.43,
+    "standard_error": 2.51,
+    "real": true
+   }
+  },
+  "policies 10 again_python_cpu_ms": {
+   "before": {
+    "median": 13.91,
+    "min": 13.08,
+    "max": 14.49
+   },
+   "after": {
+    "median": 18.29,
+    "min": 17.55,
+    "max": 19.23
+   },
+   "difference": {
+    "mean": 4.48,
+    "standard_error": 0.23,
+    "real": true
+   }
+  },
+  "policies 100 read_ms": {
+   "before": {
+    "median": 1.04,
+    "min": 1.04,
+    "max": 1.1
+   },
+   "after": {
+    "median": 1.05,
+    "min": 1.03,
+    "max": 1.09
+   },
+   "difference": {
+    "mean": 0.0,
+    "standard_error": 0.01,
+    "real": false
+   }
+  },
+  "policies 100 compile_ms": {
+   "before": {
+    "median": 11.22,
+    "min": 11.01,
+    "max": 11.43
+   },
+   "after": {
+    "median": 6.18,
+    "min": 6.12,
+    "max": 6.38
+   },
+   "difference": {
+    "mean": -5.0,
+    "standard_error": 0.05,
+    "real": true
+   }
+  },
+  "policies 100 apply_ms": {
+   "before": {
+    "median": 172.69,
+    "min": 164.77,
+    "max": 178.62
+   },
+   "after": {
+    "median": 213.98,
+    "min": 206.86,
+    "max": 230.83
+   },
+   "difference": {
+    "mean": 44.39,
+    "standard_error": 4.07,
+    "real": true
+   }
+  },
+  "policies 100 apply_nft_ms": {
+   "before": {
+    "median": 55.25,
+    "min": 47.4,
+    "max": 63.03
+   },
+   "after": {
+    "median": 66.79,
+    "min": 62.71,
+    "max": 78.02
+   },
+   "difference": {
+    "mean": 14.02,
+    "standard_error": 3.11,
+    "real": true
+   }
+  },
+  "policies 100 apply_python_cpu_ms": {
+   "before": {
+    "median": 44.86,
+    "min": 43.7,
+    "max": 46.58
+   },
+   "after": {
+    "median": 48.84,
+    "min": 48.2,
+    "max": 52.08
+   },
+   "difference": {
+    "mean": 4.42,
+    "standard_error": 0.38,
+    "real": true
+   }
+  },
+  "policies 100 again_ms": {
+   "before": {
+    "median": 116.77,
+    "min": 110.65,
+    "max": 121.29
+   },
+   "after": {
+    "median": 140.85,
+    "min": 136.82,
+    "max": 147.01
+   },
+   "difference": {
+    "mean": 25.11,
+    "standard_error": 2.09,
+    "real": true
+   }
+  },
+  "policies 100 again_nft_ms": {
+   "before": {
+    "median": 62.67,
+    "min": 55.94,
+    "max": 67.75
+   },
+   "after": {
+    "median": 75.23,
+    "min": 69.25,
+    "max": 79.56
+   },
+   "difference": {
+    "mean": 13.47,
+    "standard_error": 1.59,
+    "real": true
+   }
+  },
+  "policies 100 again_python_cpu_ms": {
+   "before": {
+    "median": 40.06,
+    "min": 39.45,
+    "max": 40.98
+   },
+   "after": {
+    "median": 48.16,
+    "min": 46.95,
+    "max": 60.14
+   },
+   "difference": {
+    "mean": 9.27,
+    "standard_error": 1.4,
+    "real": true
+   }
+  },
+  "policies 1000 read_ms": {
+   "before": {
+    "median": 16.97,
+    "min": 16.81,
+    "max": 17.24
+   },
+   "after": {
+    "median": 16.81,
+    "min": 16.68,
+    "max": 16.96
+   },
+   "difference": {
+    "mean": -0.2,
+    "standard_error": 0.04,
+    "real": true
+   }
+  },
+  "policies 1000 compile_ms": {
+   "before": {
+    "median": 84.22,
+    "min": 83.06,
+    "max": 88.4
+   },
+   "after": {
+    "median": 38.75,
+    "min": 38.13,
+    "max": 39.3
+   },
+   "difference": {
+    "mean": -45.98,
+    "standard_error": 0.57,
+    "real": true
+   }
+  },
+  "policies 1000 apply_ms": {
+   "before": {
+    "median": 790.71,
+    "min": 779.83,
+    "max": 799.54
+   },
+   "after": {
+    "median": 1082.78,
+    "min": 1066.8,
+    "max": 1091.63
+   },
+   "difference": {
+    "mean": 289.4,
+    "standard_error": 2.45,
+    "real": true
+   }
+  },
+  "policies 1000 apply_nft_ms": {
+   "before": {
+    "median": 412.13,
+    "min": 401.53,
+    "max": 414.63
+   },
+   "after": {
+    "median": 493.53,
+    "min": 482.53,
+    "max": 498.79
+   },
+   "difference": {
+    "mean": 82.18,
+    "standard_error": 1.23,
+    "real": true
+   }
+  },
+  "policies 1000 apply_python_cpu_ms": {
+   "before": {
+    "median": 306.94,
+    "min": 305.56,
+    "max": 312.83
+   },
+   "after": {
+    "median": 332.35,
+    "min": 327.94,
+    "max": 334.57
+   },
+   "difference": {
+    "mean": 23.99,
+    "standard_error": 0.87,
+    "real": true
+   }
+  },
+  "policies 1000 again_ms": {
+   "before": {
+    "median": 850.26,
+    "min": 846.01,
+    "max": 858.77
+   },
+   "after": {
+    "median": 984.24,
+    "min": 969.05,
+    "max": 992.57
+   },
+   "difference": {
+    "mean": 132.56,
+    "standard_error": 2.4,
+    "real": true
+   }
+  },
+  "policies 1000 again_nft_ms": {
+   "before": {
+    "median": 522.24,
+    "min": 518.31,
+    "max": 528.16
+   },
+   "after": {
+    "median": 600.26,
+    "min": 591.23,
+    "max": 608.93
+   },
+   "difference": {
+    "mean": 78.95,
+    "standard_error": 1.63,
+    "real": true
+   }
+  },
+  "policies 1000 again_python_cpu_ms": {
+   "before": {
+    "median": 331.09,
+    "min": 330.35,
+    "max": 334.32
+   },
+   "after": {
+    "median": 401.58,
+    "min": 397.74,
+    "max": 407.39
+   },
+   "difference": {
+    "mean": 69.88,
+    "standard_error": 1.14,
+    "real": true
+   }
+  },
+  "gap 10 none open_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 10 none open_longest_silence_ms": {
+   "before": {
+    "median": 2.0,
+    "min": 0.73,
+    "max": 5.1
+   },
+   "after": {
+    "median": 2.13,
+    "min": 0.81,
+    "max": 5.56
+   },
+   "difference": {
+    "mean": 0.1,
+    "standard_error": 0.63,
+    "real": false
+   }
+  },
+  "gap 10 none new_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 10 none new_longest_silence_ms": {
+   "before": {
+    "median": 2.33,
+    "min": 0.73,
+    "max": 5.1
+   },
+   "after": {
+    "median": 2.63,
+    "min": 0.82,
+    "max": 5.56
+   },
+   "difference": {
+    "mean": 0.22,
+    "standard_error": 0.56,
+    "real": false
+   }
+  },
+  "gap 10 apply open_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 10 apply open_longest_silence_ms": {
+   "before": {
+    "median": 2.51,
+    "min": 0.72,
+    "max": 3.1
+   },
+   "after": {
+    "median": 2.29,
+    "min": 0.71,
+    "max": 4.6
+   },
+   "difference": {
+    "mean": 0.23,
+    "standard_error": 0.35,
+    "real": false
+   }
+  },
+  "gap 10 apply new_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 10 apply new_longest_silence_ms": {
+   "before": {
+    "median": 2.5,
+    "min": 0.76,
+    "max": 3.58
+   },
+   "after": {
+    "median": 2.29,
+    "min": 0.71,
+    "max": 4.6
+   },
+   "difference": {
+    "mean": 0.12,
+    "standard_error": 0.34,
+    "real": false
+   }
+  },
+  "gap 100 none open_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 100 none open_longest_silence_ms": {
+   "before": {
+    "median": 2.64,
+    "min": 1.22,
+    "max": 8.08
+   },
+   "after": {
+    "median": 2.84,
+    "min": 1.43,
+    "max": 7.7
+   },
+   "difference": {
+    "mean": 0.61,
+    "standard_error": 0.7,
+    "real": false
+   }
+  },
+  "gap 100 none new_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 100 none new_longest_silence_ms": {
+   "before": {
+    "median": 2.74,
+    "min": 1.22,
+    "max": 8.07
+   },
+   "after": {
+    "median": 2.84,
+    "min": 1.41,
+    "max": 7.69
+   },
+   "difference": {
+    "mean": 0.56,
+    "standard_error": 0.69,
+    "real": false
+   }
+  },
+  "gap 100 apply open_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 100 apply open_longest_silence_ms": {
+   "before": {
+    "median": 2.29,
+    "min": 0.72,
+    "max": 7.95
+   },
+   "after": {
+    "median": 3.15,
+    "min": 2.14,
+    "max": 8.16
+   },
+   "difference": {
+    "mean": 0.33,
+    "standard_error": 1.3,
+    "real": false
+   }
+  },
+  "gap 100 apply new_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 100 apply new_longest_silence_ms": {
+   "before": {
+    "median": 2.76,
+    "min": 0.76,
+    "max": 7.95
+   },
+   "after": {
+    "median": 3.36,
+    "min": 2.14,
+    "max": 8.17
+   },
+   "difference": {
+    "mean": 0.27,
+    "standard_error": 1.27,
+    "real": false
+   }
+  },
+  "gap 1000 none open_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 1000 none open_longest_silence_ms": {
+   "before": {
+    "median": 2.24,
+    "min": 0.97,
+    "max": 4.12
+   },
+   "after": {
+    "median": 1.43,
+    "min": 0.56,
+    "max": 3.31
+   },
+   "difference": {
+    "mean": -0.8,
+    "standard_error": 0.49,
+    "real": false
+   }
+  },
+  "gap 1000 none new_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 1000 none new_longest_silence_ms": {
+   "before": {
+    "median": 2.5,
+    "min": 1.2,
+    "max": 4.55
+   },
+   "after": {
+    "median": 1.49,
+    "min": 0.79,
+    "max": 3.78
+   },
+   "difference": {
+    "mean": -0.68,
+    "standard_error": 0.5,
+    "real": false
+   }
+  },
+  "gap 1000 apply open_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 1000 apply open_longest_silence_ms": {
+   "before": {
+    "median": 3.07,
+    "min": 2.31,
+    "max": 4.93
+   },
+   "after": {
+    "median": 2.52,
+    "min": 1.49,
+    "max": 5.62
+   },
+   "difference": {
+    "mean": -0.49,
+    "standard_error": 0.47,
+    "real": false
+   }
+  },
+  "gap 1000 apply new_lost": {
+   "before": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "after": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "difference": {
+    "mean": 0,
+    "standard_error": 0.0,
+    "real": false
+   }
+  },
+  "gap 1000 apply new_longest_silence_ms": {
+   "before": {
+    "median": 3.41,
+    "min": 2.28,
+    "max": 4.88
+   },
+   "after": {
+    "median": 2.48,
+    "min": 1.49,
+    "max": 5.58
+   },
+   "difference": {
+    "mean": -0.54,
+    "standard_error": 0.5,
+    "real": false
+   }
+  }
+ },
+ "runs": {
+  "server start_ms": {
+   "before": [
+    657,
+    528,
+    551,
+    541,
+    545,
+    532,
+    531,
+    539,
+    533
+   ],
+   "after": [
+    631,
+    533,
+    538,
+    541,
+    532,
+    539,
+    542,
+    551,
+    522
+   ]
+  },
+  "server idle_cpu_ms_per_min": {
+   "before": [
+    240,
+    200,
+    980,
+    240,
+    960,
+    220,
+    920,
+    240,
+    920
+   ],
+   "after": [
+    220,
+    940,
+    240,
+    940,
+    240,
+    940,
+    260,
+    980,
+    220
+   ]
+  },
+  "server rss_mb": {
+   "before": [
+    60.6,
+    60.3,
+    89.7,
+    60.3,
+    88.7,
+    60.4,
+    90.7,
+    60.4,
+    92.9
+   ],
+   "after": [
+    60.6,
+    91.0,
+    60.5,
+    89.0,
+    60.5,
+    89.1,
+    60.5,
+    92.7,
+    60.4
+   ]
+  },
+  "server pss_mb": {
+   "before": [
+    50.7,
+    50.5,
+    79.9,
+    50.5,
+    78.9,
+    50.5,
+    80.9,
+    50.5,
+    83.0
+   ],
+   "after": [
+    50.7,
+    81.1,
+    50.6,
+    79.1,
+    50.6,
+    79.2,
+    50.7,
+    82.9,
+    50.6
+   ]
+  },
+  "policies 10 read_ms": {
+   "before": [
+    0.46,
+    0.45,
+    0.47,
+    0.45,
+    0.47,
+    0.48,
+    0.46,
+    0.45,
+    0.45
+   ],
+   "after": [
+    1.28,
+    1.31,
+    1.32,
+    1.26,
+    1.29,
+    1.32,
+    1.31,
+    1.28,
+    1.92
+   ]
+  },
+  "policies 10 compile_ms": {
+   "before": [
+    7.07,
+    3.86,
+    3.86,
+    3.92,
+    3.96,
+    3.91,
+    3.87,
+    3.92,
+    3.76
+   ],
+   "after": [
+    6.07,
+    2.84,
+    2.86,
+    2.8,
+    2.79,
+    2.82,
+    2.8,
+    2.79,
+    3.39
+   ]
+  },
+  "policies 10 apply_ms": {
+   "before": [
+    249.77,
+    135.16,
+    136.93,
+    135.4,
+    133.35,
+    121.9,
+    131.78,
+    130.19,
+    130.79
+   ],
+   "after": [
+    165.33,
+    163.9,
+    153.57,
+    158.43,
+    165.74,
+    166.69,
+    163.31,
+    156.1,
+    158.85
+   ]
+  },
+  "policies 10 apply_nft_ms": {
+   "before": [
+    71.25,
+    42.2,
+    45.39,
+    42.12,
+    40.4,
+    30.58,
+    35.83,
+    35.15,
+    39.59
+   ],
+   "after": [
+    46.6,
+    44.54,
+    37.41,
+    43.21,
+    45.15,
+    45.51,
+    47.03,
+    39.98,
+    43.29
+   ]
+  },
+  "policies 10 apply_python_cpu_ms": {
+   "before": [
+    22.3,
+    20.88,
+    20.29,
+    21.1,
+    20.85,
+    20.0,
+    20.59,
+    21.94,
+    20.04
+   ],
+   "after": [
+    26.58,
+    24.99,
+    25.25,
+    25.43,
+    25.69,
+    26.89,
+    26.68,
+    25.69,
+    25.26
+   ]
+  },
+  "policies 10 again_ms": {
+   "before": [
+    74.44,
+    61.91,
+    71.92,
+    70.67,
+    78.74,
+    70.16,
+    68.22,
+    69.04,
+    67.91
+   ],
+   "after": [
+    92.79,
+    89.15,
+    86.14,
+    104.46,
+    85.73,
+    92.18,
+    82.09,
+    85.73,
+    89.86
+   ]
+  },
+  "policies 10 again_nft_ms": {
+   "before": [
+    41.19,
+    31.26,
+    41.25,
+    40.32,
+    45.98,
+    40.54,
+    37.28,
+    37.38,
+    39.79
+   ],
+   "after": [
+    53.98,
+    51.66,
+    42.93,
+    63.32,
+    47.05,
+    51.73,
+    43.27,
+    46.09,
+    48.86
+   ]
+  },
+  "policies 10 again_python_cpu_ms": {
+   "before": [
+    13.88,
+    14.28,
+    14.01,
+    13.91,
+    13.08,
+    13.33,
+    13.94,
+    14.49,
+    13.14
+   ],
+   "after": [
+    18.29,
+    17.55,
+    18.36,
+    18.28,
+    18.04,
+    19.23,
+    18.34,
+    18.61,
+    17.68
+   ]
+  },
+  "policies 100 read_ms": {
+   "before": [
+    1.04,
+    1.04,
+    1.1,
+    1.06,
+    1.05,
+    1.04,
+    1.04,
+    1.05,
+    1.04
+   ],
+   "after": [
+    1.04,
+    1.05,
+    1.09,
+    1.03,
+    1.04,
+    1.05,
+    1.07,
+    1.04,
+    1.05
+   ]
+  },
+  "policies 100 compile_ms": {
+   "before": [
+    11.22,
+    11.43,
+    11.25,
+    11.06,
+    11.22,
+    11.2,
+    11.19,
+    11.3,
+    11.01
+   ],
+   "after": [
+    6.18,
+    6.12,
+    6.29,
+    6.13,
+    6.15,
+    6.18,
+    6.38,
+    6.31,
+    6.14
+   ]
+  },
+  "policies 100 apply_ms": {
+   "before": [
+    167.06,
+    176.29,
+    173.34,
+    165.15,
+    178.62,
+    164.77,
+    178.48,
+    172.69,
+    170.28
+   ],
+   "after": [
+    220.14,
+    210.56,
+    210.51,
+    230.83,
+    206.86,
+    219.59,
+    213.98,
+    223.38,
+    210.31
+   ]
+  },
+  "policies 100 apply_nft_ms": {
+   "before": [
+    51.84,
+    59.02,
+    55.25,
+    47.4,
+    63.03,
+    47.69,
+    59.13,
+    54.65,
+    56.32
+   ],
+   "after": [
+    74.34,
+    64.3,
+    66.26,
+    74.13,
+    62.71,
+    67.37,
+    66.79,
+    78.02,
+    66.63
+   ]
+  },
+  "policies 100 apply_python_cpu_ms": {
+   "before": [
+    44.04,
+    45.02,
+    44.86,
+    44.66,
+    44.8,
+    45.43,
+    46.46,
+    46.58,
+    43.7
+   ],
+   "after": [
+    48.84,
+    48.4,
+    48.66,
+    51.05,
+    48.68,
+    50.1,
+    52.08,
+    49.31,
+    48.2
+   ]
+  },
+  "policies 100 again_ms": {
+   "before": [
+    116.67,
+    112.01,
+    119.2,
+    119.42,
+    119.67,
+    116.77,
+    116.13,
+    110.65,
+    121.29
+   ],
+   "after": [
+    140.6,
+    145.83,
+    144.08,
+    136.82,
+    140.85,
+    139.52,
+    147.01,
+    144.05,
+    139.06
+   ]
+  },
+  "policies 100 again_nft_ms": {
+   "before": [
+    62.67,
+    57.74,
+    65.01,
+    62.96,
+    64.96,
+    61.55,
+    60.06,
+    55.94,
+    67.75
+   ],
+   "after": [
+    75.19,
+    69.25,
+    79.04,
+    73.41,
+    75.23,
+    74.24,
+    79.56,
+    78.65,
+    75.28
+   ]
+  },
+  "policies 100 again_python_cpu_ms": {
+   "before": [
+    40.06,
+    39.75,
+    39.49,
+    39.9,
+    40.64,
+    40.52,
+    40.98,
+    40.32,
+    39.45
+   ],
+   "after": [
+    48.75,
+    60.14,
+    47.98,
+    46.95,
+    48.16,
+    47.82,
+    49.12,
+    48.4,
+    47.18
+   ]
+  },
+  "policies 1000 read_ms": {
+   "before": [
+    16.93,
+    16.97,
+    16.81,
+    17.15,
+    16.94,
+    16.95,
+    17.24,
+    17.04,
+    17.14
+   ],
+   "after": [
+    16.68,
+    16.74,
+    16.86,
+    16.96,
+    16.79,
+    16.81,
+    16.82,
+    16.8,
+    16.91
+   ]
+  },
+  "policies 1000 compile_ms": {
+   "before": [
+    83.06,
+    84.22,
+    83.19,
+    88.4,
+    83.87,
+    83.79,
+    84.61,
+    85.2,
+    85.79
+   ],
+   "after": [
+    38.78,
+    38.83,
+    38.13,
+    38.34,
+    38.71,
+    38.62,
+    38.88,
+    39.3,
+    38.75
+   ]
+  },
+  "policies 1000 apply_ms": {
+   "before": [
+    790.22,
+    790.54,
+    792.78,
+    790.71,
+    783.6,
+    799.54,
+    797.93,
+    792.94,
+    779.83
+   ],
+   "after": [
+    1066.84,
+    1075.49,
+    1087.94,
+    1091.63,
+    1078.8,
+    1082.78,
+    1087.43,
+    1084.94,
+    1066.8
+   ]
+  },
+  "policies 1000 apply_nft_ms": {
+   "before": [
+    408.36,
+    410.96,
+    412.13,
+    413.41,
+    406.94,
+    414.63,
+    414.07,
+    412.93,
+    401.53
+   ],
+   "after": [
+    482.53,
+    493.53,
+    497.46,
+    498.79,
+    490.63,
+    498.06,
+    492.91,
+    497.91,
+    482.75
+   ]
+  },
+  "policies 1000 apply_python_cpu_ms": {
+   "before": [
+    307.48,
+    306.66,
+    306.94,
+    306.33,
+    305.56,
+    312.83,
+    309.2,
+    308.25,
+    306.78
+   ],
+   "after": [
+    332.96,
+    328.72,
+    334.1,
+    332.21,
+    328.69,
+    332.35,
+    334.57,
+    334.38,
+    327.94
+   ]
+  },
+  "policies 1000 again_ms": {
+   "before": [
+    851.86,
+    854.07,
+    849.3,
+    850.26,
+    851.34,
+    849.31,
+    847.97,
+    858.77,
+    846.01
+   ],
+   "after": [
+    969.05,
+    989.93,
+    983.22,
+    984.24,
+    977.4,
+    984.36,
+    991.06,
+    992.57,
+    980.08
+   ]
+  },
+  "policies 1000 again_nft_ms": {
+   "before": [
+    522.24,
+    524.75,
+    520.91,
+    522.72,
+    523.14,
+    518.41,
+    519.96,
+    528.16,
+    518.31
+   ],
+   "after": [
+    591.23,
+    606.87,
+    600.26,
+    600.16,
+    596.81,
+    599.47,
+    603.62,
+    608.93,
+    601.8
+   ]
+  },
+  "policies 1000 again_python_cpu_ms": {
+   "before": [
+    330.82,
+    331.78,
+    330.66,
+    331.04,
+    331.09,
+    334.32,
+    330.35,
+    334.01,
+    331.78
+   ],
+   "after": [
+    398.11,
+    400.09,
+    403.15,
+    402.65,
+    400.3,
+    401.58,
+    407.39,
+    403.8,
+    397.74
+   ]
+  },
+  "gap 10 none open_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 10 none open_longest_silence_ms": {
+   "before": [
+    3.48,
+    5.1,
+    2.39,
+    1.85,
+    1.85,
+    1.44,
+    3.45,
+    0.73,
+    2.0
+   ],
+   "after": [
+    2.07,
+    2.13,
+    3.43,
+    3.2,
+    5.56,
+    0.81,
+    3.02,
+    1.28,
+    1.72
+   ]
+  },
+  "gap 10 none new_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 10 none new_longest_silence_ms": {
+   "before": [
+    3.48,
+    5.1,
+    2.38,
+    2.33,
+    1.85,
+    1.45,
+    3.46,
+    0.73,
+    1.99
+   ],
+   "after": [
+    2.56,
+    2.63,
+    3.43,
+    3.2,
+    5.56,
+    0.82,
+    3.52,
+    1.29,
+    1.73
+   ]
+  },
+  "gap 10 apply open_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 10 apply open_longest_silence_ms": {
+   "before": [
+    2.38,
+    3.08,
+    2.52,
+    0.76,
+    0.72,
+    1.71,
+    2.51,
+    2.56,
+    3.1
+   ],
+   "after": [
+    3.46,
+    4.6,
+    1.58,
+    0.81,
+    0.71,
+    2.43,
+    1.38,
+    4.18,
+    2.29
+   ]
+  },
+  "gap 10 apply new_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 10 apply new_longest_silence_ms": {
+   "before": [
+    2.38,
+    3.58,
+    2.5,
+    0.76,
+    1.21,
+    1.72,
+    2.51,
+    2.58,
+    3.11
+   ],
+   "after": [
+    3.46,
+    4.6,
+    1.58,
+    0.84,
+    0.71,
+    2.42,
+    1.39,
+    4.18,
+    2.29
+   ]
+  },
+  "gap 100 none open_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 100 none open_longest_silence_ms": {
+   "before": [
+    1.22,
+    1.75,
+    2.27,
+    8.08,
+    2.69,
+    2.64,
+    3.2,
+    2.35,
+    2.75
+   ],
+   "after": [
+    1.43,
+    3.42,
+    7.7,
+    7.31,
+    1.76,
+    2.01,
+    2.84,
+    4.18,
+    1.82
+   ]
+  },
+  "gap 100 none new_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 100 none new_longest_silence_ms": {
+   "before": [
+    1.22,
+    1.75,
+    2.25,
+    8.07,
+    2.63,
+    3.14,
+    3.24,
+    2.8,
+    2.74
+   ],
+   "after": [
+    1.41,
+    3.4,
+    7.69,
+    7.31,
+    2.22,
+    2.01,
+    2.84,
+    4.18,
+    1.81
+   ]
+  },
+  "gap 100 apply open_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 100 apply open_longest_silence_ms": {
+   "before": [
+    1.21,
+    2.29,
+    7.95,
+    4.99,
+    0.72,
+    1.28,
+    7.76,
+    1.36,
+    2.81
+   ],
+   "after": [
+    8.16,
+    3.15,
+    3.54,
+    2.46,
+    2.26,
+    5.26,
+    2.87,
+    3.46,
+    2.14
+   ]
+  },
+  "gap 100 apply new_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 100 apply new_longest_silence_ms": {
+   "before": [
+    1.21,
+    2.76,
+    7.95,
+    4.99,
+    0.76,
+    1.28,
+    7.75,
+    1.33,
+    3.29
+   ],
+   "after": [
+    8.17,
+    3.13,
+    3.55,
+    2.44,
+    2.26,
+    5.26,
+    3.36,
+    3.45,
+    2.14
+   ]
+  },
+  "gap 1000 none open_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 1000 none open_longest_silence_ms": {
+   "before": [
+    3.36,
+    2.8,
+    2.54,
+    2.02,
+    0.97,
+    4.12,
+    1.68,
+    2.24,
+    1.63
+   ],
+   "after": [
+    0.56,
+    2.12,
+    0.84,
+    2.48,
+    1.43,
+    1.16,
+    0.59,
+    3.31,
+    1.68
+   ]
+  },
+  "gap 1000 none new_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 1000 none new_longest_silence_ms": {
+   "before": [
+    3.31,
+    2.76,
+    2.5,
+    1.98,
+    1.2,
+    4.55,
+    1.65,
+    2.65,
+    1.58
+   ],
+   "after": [
+    0.79,
+    2.06,
+    1.28,
+    2.43,
+    1.49,
+    1.12,
+    1.0,
+    3.78,
+    2.13
+   ]
+  },
+  "gap 1000 apply open_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 1000 apply open_longest_silence_ms": {
+   "before": [
+    2.31,
+    3.59,
+    4.93,
+    3.53,
+    2.95,
+    2.34,
+    3.06,
+    3.07,
+    3.13
+   ],
+   "after": [
+    1.92,
+    3.52,
+    3.16,
+    1.49,
+    2.52,
+    2.86,
+    1.68,
+    5.62,
+    1.77
+   ]
+  },
+  "gap 1000 apply new_lost": {
+   "before": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "after": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "gap 1000 apply new_longest_silence_ms": {
+   "before": [
+    2.67,
+    3.56,
+    4.88,
+    3.49,
+    3.41,
+    2.28,
+    2.99,
+    2.97,
+    3.61
+   ],
+   "after": [
+    2.36,
+    3.47,
+    3.11,
+    1.49,
+    2.48,
+    2.98,
+    1.79,
+    5.58,
+    1.72
+   ]
+  }
+ }
+}

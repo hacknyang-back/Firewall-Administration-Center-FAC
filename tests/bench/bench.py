@@ -263,6 +263,8 @@ def main():
     for i in range(a.rounds):
         for job, extra in jobs:
             for name, folder in versions[::-1 if i % 2 else 1]:
+                for left in (("nft", "delete", "table", "inet", "fac"), ("conntrack", "-F")):  # of the job before: else the first one of a round carries it
+                    subprocess.run(left, capture_output=True)
                 r = subprocess.run([sys.executable, str(HERE), "--one", job, folder, *extra], capture_output=True, text=True)
                 if r.returncode:
                     sys.exit(f"{name} {job} {extra}: {r.stderr[-1500:]}")

@@ -1,0 +1,32 @@
+{
+ "broke in 0.6.0 before its release": "FAC says it stopped the traffic, the kernel holds other",
+ "story": [
+  [
+   "edit",
+   1
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "retry",
+   [
+    [
+     0,
+     "fail"
+    ]
+   ]
+  ],
+  [
+   "apply",
+   true,
+   []
+  ],
+  [
+   "world",
+   "unrule"
+  ]
+ ]
+}
