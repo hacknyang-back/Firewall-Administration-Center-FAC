@@ -2,7 +2,7 @@
 
 "적은 정책과 커널이 같은가"를 숫자로 본 기록입니다. 규칙의 뜻은 [RULES.md](../../RULES.md), 찾은 것과 고친 법은 [점검 기록](../../security/2026-12-27-same-as-kernel.md)에 있습니다. 여기서는 **전과 뒤의 숫자와, 다시 재는 법**만 적습니다.
 
-- **옛것**: v0.5.1. **새것**: v0.6.0(`@@SHA@@`)
+- **옛것**: v0.5.1. **새것**: v0.6.0(`b1fc4a7`)
 - 원본 숫자: [score.json](score.json), [bench-ubuntu-22.04.json](bench-ubuntu-22.04.json), [bench-ubuntu-24.04.json](bench-ubuntu-24.04.json), [machine-ubuntu-22.04.json](machine-ubuntu-22.04.json), [machine-ubuntu-24.04.json](machine-ubuntu-24.04.json)
 - 새것을 잰 GitHub 실행: [52098247296](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/actions/runs/52098247296)
 
