@@ -97,7 +97,7 @@ def answers(ns=None, host="127.0.0.1"):
 
 
 def table() -> str:
-    return re.sub(r"packets \d+ bytes \d+", "", sh("nft", "list", "table", "inet", "fac", ok=False))
+    return re.sub(r"packets \d+ bytes \d+| expires [\dhms]+", "", sh("nft", "list", "table", "inet", "fac", ok=False))     # what changes by itself
 
 
 def others() -> str:
@@ -307,7 +307,8 @@ def failed_upgrade(new: Path, old: Path):
         f.write("\nfac-no-such-package==1\n")
     bad = subprocess.run(["bash", str(broken / "install.sh"), "--no-rules", "--skip-packages"], cwd="/", capture_output=True, text=True, timeout=600)
     check(bad.returncode != 0, "the installer did not notice that the packages could not be fetched")
-    check(answers() and sh("systemctl", "show", "-p", "MainPID", "--value", "fac") == pid and table() == was, "the running firewall was touched")
+    check(answers() and sh("systemctl", "show", "-p", "MainPID", "--value", "fac") == pid, "the running service was touched")
+    check(table() == was, "the running firewall was touched")
     between = installed_version()
     sh("bash", old / "install.sh", "--no-rules", cwd="/", timeout=1500)
     wait(answers, 60, "the service does not answer")
