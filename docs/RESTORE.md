@@ -99,4 +99,4 @@ echo "FAC_AGENT_USER=$USER" | sudo tee -a /etc/fac/fac.env >/dev/null
 sudo systemctl restart fac
 ```
 
-이 절차는 격리 환경에서 apt와 systemd 단계를 뺀 부분만 실행했습니다(2026-12-25, v0.5.0). 새 VM에서 처음부터 끝까지 실행해 보지는 않았습니다.
+v0.6.0에서는 태그를 새로 받아 `install.sh`로 설치하는 것을 일회용 우분투 22.04와 24.04에서 처음부터 끝까지 확인했습니다. 위의 패키지에서 PyPI 없이 설치하는 길은 체크섬, 파일 일치, 프로그램이 켜지는 것까지만 확인했습니다(2026-12-27).
