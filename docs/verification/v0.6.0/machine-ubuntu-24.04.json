@@ -1,5 +1,5 @@
 {
- "system": "Ubuntu 24.04.5 LTS\n7.0.0-1020-azure",
+ "system": "Ubuntu 24.04.5 LTS\n7.0.0-1018-aws",
  "steps": [
   {
    "step": "a fresh installation with apt and systemd",
@@ -18,7 +18,7 @@
     },
     "engines": "This is Suricata version 7.0.3 RELEASE\nDnsmasq version 2.91  Copyright (c) 2000-2025 Simon Kelley\nnftables v1.0.9 (Old Doc Yak #3)"
    },
-   "seconds": 48.3
+   "seconds": 50.0
   },
   {
    "step": "an apply that nobody confirms goes back by itself",
@@ -40,7 +40,7 @@
     },
     "after": "confirm timeout expired"
    },
-   "seconds": 27.9
+   "seconds": 27.7
   },
   {
    "step": "an apply that is confirmed does what the policy says",
@@ -54,9 +54,9 @@
      "dmz to lan": null
     },
     "live": "loaded",
-    "milliseconds": 108
+    "milliseconds": 71
    },
-   "seconds": 6.4
+   "seconds": 6.2
   },
   {
    "step": "a rule from outside is noticed, and the next apply puts it right",
@@ -64,7 +64,7 @@
    "seen": {
     "said": "changed"
    },
-   "seconds": 15.9
+   "seconds": 15.8
   },
   {
    "step": "killed while it waits for the confirm: the service starts again and goes back",
@@ -73,19 +73,19 @@
     "event": "rolled_back",
     "live": "loaded"
    },
-   "seconds": 25.5
+   "seconds": 25.4
   },
   {
    "step": "the service is stopped: the firewall stays",
    "ok": true,
    "seen": {},
-   "seconds": 13.3
+   "seconds": 12.8
   },
   {
    "step": "uninstalled: nothing of FAC is left, everything else is",
    "ok": true,
    "seen": {},
-   "seconds": 1.5
+   "seconds": 0.8
   },
   {
    "step": "the version before, installed and in use",
@@ -93,7 +93,7 @@
    "seen": {
     "version": "0.5.1"
    },
-   "seconds": 23.7
+   "seconds": 20.0
   },
   {
    "step": "the upgrade keeps the configuration, the blocks and the traffic",
@@ -101,12 +101,12 @@
    "seen": {
     "version": "0.6.0",
     "ping during the upgrade": {
-     "sent": 368,
+     "sent": 276,
      "lost": 0,
      "longest silence ms": 0
     }
    },
-   "seconds": 20.0
+   "seconds": 17.9
   },
   {
    "step": "an upgrade that fails half way leaves the running firewall alone, and the version before can be put back",
@@ -117,13 +117,13 @@
     "after going back": "0.5.1",
     "at the end": "0.6.0"
    },
-   "seconds": 54.7
+   "seconds": 48.9
   },
   {
    "step": "uninstalled: nothing of FAC is left, everything else is",
    "ok": true,
    "seen": {},
-   "seconds": 1.5
+   "seconds": 0.8
   }
  ]
 }

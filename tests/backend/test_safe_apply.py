@@ -615,6 +615,49 @@ def test_a_damaged_list_after_a_reboot_is_said(host, before):
     assert am.restore_confirmed("admin", "host", "seen")["ok"] and am.status()["alerts"] == []
 
 
+def test_going_back_with_blocks_is_one_load(host, monkeypatch):
+    """nft 1.0.9 died of the text that emptied the sets of the saved ruleset, and the second best way left a moment without the blocks."""
+    am, _ = host
+    blocks = ids.get_monitor(am.store.dir, "host").blocks
+    assert am.apply(confirm_timeout=0)["ok"] and blocks.add("host", "198.51.100.9", timeout=600)["ok"] and blocks.add("host", "198.51.100.8", timeout=600)["ok"]
+    assert am.apply(confirm_timeout=30)["ok"]
+    assert blocks.remove("host", "198.51.100.8")["ok"] and blocks.add("host", "198.51.100.7", timeout=0)["ok"]
+    real, loads = NftApplier._load, []
+
+    def load(self, script, ns):
+        r = real(self, script, ns)
+        loads.append((r.rc, set(ids.kernel_set_elements(None)["fac_block4"])))
+        return r
+    monkeypatch.setattr(NftApplier, "_load", load)
+    assert am.rollback("admin")["ok"]
+    assert loads == [(0, {"198.51.100.9", "198.51.100.7"})]
+
+
+def test_the_blocks_of_an_older_ruleset_are_taken_out_and_nothing_else():
+    text = """table inet fac {
+\tset fac_block4 {
+\t\ttype ipv4_addr
+\t\tflags timeout
+\t\telements = { 10.0.0.1 timeout 50m expires 49m,
+\t\t\t     10.0.0.2 }
+\t}
+
+\tset app_7_c4 {
+\t\ttype ipv4_addr . ipv4_addr . inet_proto . inet_service
+\t\telements = { 10.0.0.1 . 10.0.0.2 . tcp . 443 }
+\t}
+
+\tset fac_never4 {
+\t\ttype ipv4_addr
+\t\telements = { 10.0.0.3 }
+\t}
+}
+"""
+    gone = ("\t\telements = { 10.0.0.1 timeout 50m expires 49m,\n\t\t\t     10.0.0.2 }\n", "\t\telements = { 10.0.0.1 . 10.0.0.2 . tcp . 443 }\n")
+    assert all(g in text for g in gone)
+    assert ids.without_blocks(text) == text.replace(gone[0], "").replace(gone[1], "")
+
+
 def test_the_banner_says_stopped_only_while_it_is(host, monkeypatch):
     am, _ = host
     assert am.apply(confirm_timeout=0)["ok"]

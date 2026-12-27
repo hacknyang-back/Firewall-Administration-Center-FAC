@@ -131,8 +131,10 @@ class NftApplier(Applier):
         from . import ids
         mon = ids.get_monitor(ctx.data_dir, target)
         with mon.blocks.lock:  # a block that is added now waits: it would go into the old table and be missing in the new one
+            bare = script
             try:
                 blocks = mon.block_script(cfg, script)
+                bare = ids.without_blocks(script)
             except ids.ListDamaged as e:
                 if not going_back:  # a new configuration can wait; loading it now would release every block
                     return runner.CmdResult(["nft", "-f", "-"], 1, "", str(e), 0, time.time()), []
@@ -142,10 +144,10 @@ class NftApplier(Applier):
                 log.error("blocks are not part of this ruleset load: %s", e)
                 blocks = ""
             for _ in range(2):  # once more before the blocks have to follow a moment later (the ips applier adds them again)
-                r = self._load(script + blocks, ns)
-                if r.ok or not blocks:
+                r = self._load(bare + blocks, ns)
+                if r.ok or bare + blocks == script:
                     break
-            if r.ok or not blocks:
+            if r.ok or bare + blocks == script:
                 return r, [f"# {blocks.count('add element')} set(s) of blocked addresses loaded with the ruleset"] if "add element" in blocks else []
             return self._load(script, ns), []
 

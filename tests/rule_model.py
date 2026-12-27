@@ -241,13 +241,12 @@ class Play:
 
         def run(argv, ns=None, input=None, timeout=15, record=True):
             def failed(rc, err):
-                play.refused += argv[:3] == ["nft", "-f", "-"] and "add element" in (input or "")
+                play.refused += argv[:3] == ["nft", "-f", "-"] and "delete table inet fac" in (input or "")
                 return runner.CmdResult(list(argv), rc, "", err, 1, real_time())
             def real():
                 r = real_run(argv, ns=ns, input=input, timeout=timeout, record=record)
-                if not r.ok and argv[:3] == ["nft", "-f", "-"] and "add element" in (input or ""):
-                    play.refused += 1
-                    play._count(f"the kernel refused rules with blocks: {r.stderr.strip()[:90]}")
+                if not r.ok and argv[:3] == ["nft", "-f", "-"] and "delete table inet fac" in (input or ""):
+                    play._count(f"nft refused a ruleset: rc {r.rc} {r.stderr.strip()[:90]}")
                 if r.ok and argv[:3] == ["nft", "-f", "-"] and "delete table inet fac" in (input or "") or argv[:3] == ["nft", "delete", "table"]:
                     play.under = play.under or play.touched
                     play.touched = False        # from here on it is FAC's own table again
@@ -521,6 +520,8 @@ class Play:
         """An alert with this sender address. ``seen``: the firewall itself has seen a connection of it; else the address is only claimed."""
         src = (*HOSTS, NEVER, ME, ADMIN)[who]
         self.conns = {src} if seen else set()
+        if seen:
+            self.blocked.pop(src, None)     # new evidence: an address that was released may be blocked again, also when FAC dies in it
         before = self._kernel_blocks()
         mon = ids.get_monitor(self.am.store.dir, "host")
         base = applymod.live_config(self.am.store, "host")
@@ -534,8 +535,6 @@ class Play:
             blocks = mon.poll()["blocks"]
         except OSError:
             blocks = []
-            if seen:
-                self.blocked.pop(src, None)     # full disk, new evidence: it may be blocked (again), the list could not be written
         new = self._kernel_blocks() - before
         if new and not seen:
             self._fail(f"{new} was blocked although the firewall never saw a connection")

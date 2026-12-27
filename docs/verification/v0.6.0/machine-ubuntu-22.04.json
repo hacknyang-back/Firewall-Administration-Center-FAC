@@ -18,7 +18,7 @@
     },
     "engines": "This is Suricata version 6.0.4 RELEASE\nDnsmasq version 2.91  Copyright (c) 2000-2025 Simon Kelley\nnftables v1.0.2 (Lester Gooch)"
    },
-   "seconds": 39.4
+   "seconds": 39.6
   },
   {
    "step": "an apply that nobody confirms goes back by itself",
@@ -54,9 +54,9 @@
      "dmz to lan": null
     },
     "live": "loaded",
-    "milliseconds": 100
+    "milliseconds": 108
    },
-   "seconds": 6.3
+   "seconds": 6.4
   },
   {
    "step": "a rule from outside is noticed, and the next apply puts it right",
@@ -79,7 +79,7 @@
    "step": "the service is stopped: the firewall stays",
    "ok": true,
    "seen": {},
-   "seconds": 13.3
+   "seconds": 13.4
   },
   {
    "step": "uninstalled: nothing of FAC is left, everything else is",
@@ -93,7 +93,7 @@
    "seen": {
     "version": "0.5.1"
    },
-   "seconds": 23.4
+   "seconds": 24.0
   },
   {
    "step": "the upgrade keeps the configuration, the blocks and the traffic",
@@ -101,12 +101,12 @@
    "seen": {
     "version": "0.6.0",
     "ping during the upgrade": {
-     "sent": 386,
+     "sent": 393,
      "lost": 0,
      "longest silence ms": 0
     }
    },
-   "seconds": 20.3
+   "seconds": 20.5
   },
   {
    "step": "an upgrade that fails half way leaves the running firewall alone, and the version before can be put back",
@@ -117,13 +117,13 @@
     "after going back": "0.5.1",
     "at the end": "0.6.0"
    },
-   "seconds": 55.4
+   "seconds": 56.0
   },
   {
    "step": "uninstalled: nothing of FAC is left, everything else is",
    "ok": true,
    "seen": {},
-   "seconds": 1.2
+   "seconds": 1.3
   }
  ]
 }

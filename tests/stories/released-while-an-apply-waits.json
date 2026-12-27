@@ -1,0 +1,29 @@
+{
+ "broke in 0.6.0 before its release (nft 1.0.9)": "right after a ruleset was loaded 2001:db8:a::9 is blocked again",
+ "story": [
+  [
+   "edit",
+   1
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "block",
+   3,
+   []
+  ],
+  [
+   "apply",
+   true,
+   []
+  ],
+  [
+   "unblock",
+   3,
+   []
+  ]
+ ]
+}
