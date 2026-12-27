@@ -261,7 +261,10 @@ def review(c: Ctx, name: str, a: _Proposal) -> dict:
 def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: int, base: str | None) -> dict:
     """Run an approved proposal on the Lab. ``base``: hash of the configuration it was made for."""
     a = TOOLS[name].args.model_validate(args)
+    stale = {"ok": False, "error": "the Lab configuration changed after the approval; nothing was applied", "response": None}
     if isinstance(a, BlockAddress):
+        if config_hash(lab_config(c)) != base:
+            return stale
         _blockable(c, a.ip)  # again: the never-block list may have changed since the proposal
         try:
             r = ids.BlockManager(c.data_dir).add(LAB, a.ip, reason=message, source=ACTOR, timeout=a.minutes * 60, user=actor)
@@ -273,7 +276,7 @@ def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: in
         return {"ok": r["ok"], "error": r["error"], "response": {"set": r["entry"]["set"], "expires_min": a.minutes}}
     with c.am.lock:  # nobody else can apply between this comparison and our apply
         if config_hash(lab_config(c)) != base:
-            return {"ok": False, "error": "the Lab configuration changed after the approval; nothing was applied", "response": None}
+            return stale
         r = c.am.apply_config(_new_config(c, a), actor, message, LAB, timeout)
     return {"ok": r["ok"], "error": r.get("error"),
             "response": {"state": r.get("state"), "duration_ms": r.get("duration_ms"),

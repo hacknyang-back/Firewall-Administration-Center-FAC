@@ -529,12 +529,15 @@ class Manager:
                 "The administrator rejected it. Do not repeat the same proposal."
             self._prompt(f"Proposal {pid} was not executed. {why}")
             return p
-        threading.Thread(target=self._execute, args=(self.s["id"], p, user), daemon=True).start()
+        threading.Thread(target=self._execute, args=(self.s["id"], p, user, self._key(p)), daemon=True).start()
         return p
 
-    def _execute(self, sid: str, p: dict, user: str) -> None:
+    def _execute(self, sid: str, p: dict, user: str, approved: str) -> None:
+        """``approved``: the ``key`` of what the administrator said yes to; nothing else is ever run."""
         msg = f"[{self.s['experiment_id']}/{p['id']}] {p['reason']}"[:200]
         try:
+            if self._key(p) != approved:
+                raise tools.ToolError("the proposal is not the approved one any more")
             r = tools.execute(self.c, p["tool"], p["args"], self._ai(), msg, CONFIRM_SEC, p["base"])
         except Exception as e:
             r = {"ok": False, "error": f"{type(e).__name__}: {e}"[:300], "response": None}
