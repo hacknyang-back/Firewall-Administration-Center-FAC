@@ -374,6 +374,7 @@ def test_same_content_is_tested_once(tmp_path, monkeypatch):
     monkeypatch.setattr(suricata, "installed", lambda: True)
     monkeypatch.setattr(suricata.system, "get_links", lambda ns: [])
     monkeypatch.setattr(suricata, "version", lambda: "6.0.4")
+    monkeypatch.setattr(suricata, "app_layer_protos", lambda: None)     # asked once in the life of a process: not a test of the rules
     monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: runs.append(argv) or suricata.runner.CmdResult(argv, 0 if ok[0] else 1, "", "", 0, 0.0))
     cfg = FacConfig.model_validate(DEFAULT_CONFIG)
     cfg.ips.enabled = True
@@ -397,6 +398,7 @@ def test_two_rule_tests_never_run_at_the_same_time(tmp_path, monkeypatch):
     monkeypatch.setattr(suricata, "installed", lambda: True)
     monkeypatch.setattr(suricata.system, "get_links", lambda ns: [])
     monkeypatch.setattr(suricata, "version", lambda: "6.0.4")
+    monkeypatch.setattr(suricata, "app_layer_protos", lambda: None)     # asked once in the life of a process: not a test of the rules
     monkeypatch.setattr(suricata.runner, "run", lambda argv, **k: (runs.append(1), time.sleep(0.3)) and suricata.runner.CmdResult(argv, 0, "", "", 0, 0.0))
     suricata.write_config(FacConfig.model_validate(DEFAULT_CONFIG), tmp_path, "lab", "ids")
     ts = [threading.Thread(target=suricata.test_config, args=(tmp_path, "lab")) for _ in range(2)]

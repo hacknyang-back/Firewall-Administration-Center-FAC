@@ -27,8 +27,9 @@ def test_policy_rules_and_order():
     pol = [x for x in r.rules if x.kind == "pol"]
     ids = [x.ref for x in pol]
     assert ids == sorted(ids, key=[10, 20, 30, 90].index)  # first-match order preserved
-    assert any('tcp dport { 80, 443, 53 }' in x.text and x.ref == 10 for x in pol)
-    assert any("udp dport 53" in x.text and x.ref == 10 for x in pol)
+    lan = 'iifname "ens34" oifname "ens33" ip saddr 192.168.10.0/24 '
+    assert [x.text for x in pol if x.ref == 10] == [f'{lan}{what} counter accept comment "fac:pol:10"'      # these and nothing wider
+                                                    for what in ("tcp dport { 80, 443, 53 }", "udp dport 53", "meta l4proto icmp")]
     drop = [x for x in pol if x.ref == 90][0].text
     assert drop.startswith('iifname "ens35" oifname "ens34"') and " drop " in drop
 
@@ -79,8 +80,8 @@ def test_group_and_range_and_ipv6_split():
     d["policies"] = [{"id": 1, "name": "g", "src_zone": "LAN", "dst_zone": "WAN", "src": ["G"], "service": ["HTTPS"]}]
     r = compile_config(FacConfig.model_validate(d))
     texts = [x.text for x in r.rules if x.kind == "pol"]
-    assert any("ip saddr 192.168.10.5-192.168.10.9" in t for t in texts)
-    assert any("ip6 saddr 2001:db8::/64" in t for t in texts)
+    assert len(texts) == 2 and all("tcp dport 443" in t for t in texts), texts      # one rule for each family, none without an address
+    assert "ip saddr 192.168.10.5-192.168.10.9 " in texts[0] and "ip6 saddr 2001:db8::/64 " in texts[1]
 
 
 def test_disabled_policy_skipped():
@@ -107,8 +108,8 @@ def test_service_generators():
          "dns_filter": {"enabled": True, "blocked_domains": ["Ads.Example.com."]}}
     cfg = FacConfig.model_validate(d)
     tc = [" ".join(c) for c in services.tc_commands(cfg)]
-    assert any("htb default 99" in c for c in tc)
-    assert any("flower ip_proto tcp dst_port 443 classid 1:a" in c for c in tc)
+    assert [c for c in tc if " htb default " in c] == ["tc qdisc add dev ens33 root handle 1: htb default 99"]
+    assert [c.split("flower ")[1] for c in tc if "flower" in c] == ["ip_proto tcp dst_port 443 classid 1:a", "ip_proto tcp src_port 443 classid 1:a"] * 2  # IPv4, IPv6
     conf = services.dnsmasq_conf(cfg)
     assert "address=/ads.example.com/" in conf and "interface=ens34" in conf
     assert "[Interface]" in services.wireguard_conf(cfg)

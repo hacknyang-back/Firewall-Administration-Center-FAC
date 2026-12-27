@@ -93,8 +93,8 @@ def test_safe_search_pins(tmp_path):
 def test_enforcement_fragment():
     f = dfrag.fragment(cfg(doh_block_ips=["8.8.8.8", "2001:4860:4860::8888"]))
     assert 'iifname { "ens34", "ens35" } meta l4proto { tcp, udp } th dport 53 counter redirect to :53 comment "fac:dns:redirect"' in f["prerouting"]
-    assert any("tcp dport 853" in r and "fac:dns:dot-block" in r for r in f["forward_pre"])
-    assert any("@fac_doh4" in r for r in f["forward_pre"]) and any("@fac_doh6" in r for r in f["forward_pre"])
+    assert all('iifname { "ens34", "ens35" }' in r and "fac:dns:" in r for r in f["forward_pre"]), f["forward_pre"]
+    assert [sum(x in r for r in f["forward_pre"]) for x in ("tcp dport 853", "@fac_doh4", "@fac_doh6")] == [1, 2, 2], f["forward_pre"]   # TCP and QUIC
     assert any(s.startswith("set fac_doh4") for s in f["sets"])
     assert dfrag.fragment(cfg(force_redirect=False, block_dot=False)) == {"sets": [], "prerouting": [],
                                                                          "forward_pre": []}

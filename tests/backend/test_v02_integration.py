@@ -332,7 +332,7 @@ def test_validation_error_reported_per_engine(env, monkeypatch):
     assert [e["name"] for e in bad] == ["dns"] and "dnsmasq --test" in bad[0]["errors"][0]
     r = am.apply(target="lab", confirm_timeout=0)
     assert not r["ok"] and "[dns]" in r["error"] and not r.get("steps")
-    assert any(e["name"] == "dns" and not e["ok"] for e in r["engines"])
+    assert [e["name"] for e in r["engines"] if not e["ok"]] == ["dns"]
     monkeypatch.setattr(svc, "dnsmasq_conf", real)
     assert_same(env["f1"], fingerprint(d))
 

@@ -130,21 +130,20 @@ def _filters(dev: str, parent: str, classid: str, ports, nets, dscp, classifier:
                                         "flowid", classid])
     for net in nets:
         n = ipaddress.ip_network(net)
-        fam = "ip" if n.version == 4 else "ipv6"
+        fam, prio = ("ip", "3") if n.version == 4 else ("ipv6", "5")    # one priority holds one protocol (tc refuses a second one)
         for side in ("dst", "src"):
             if classifier == "flower":
-                cmds.append(base + ["protocol", fam, "prio", "3", "flower", f"{side}_ip", net, "classid", classid])
+                cmds.append(base + ["protocol", fam, "prio", prio, "flower", f"{side}_ip", net, "classid", classid])
             else:
                 pf = "ip" if n.version == 4 else "ip6"
-                cmds.append(base + ["protocol", fam, "prio", "3", "u32", "match", pf, side, net, "flowid", classid])
+                cmds.append(base + ["protocol", fam, "prio", prio, "u32", "match", pf, side, net, "flowid", classid])
     if dscp:
         tos = _DSCP_VAL[dscp] << 2
-        if classifier == "flower":
-            cmds.append(base + ["protocol", "ip", "prio", "4", "flower", "ip_tos", f"{tos:#x}/0xfc",
-                                "classid", classid])
-        else:
-            cmds.append(base + ["protocol", "ip", "prio", "4", "u32", "match", "ip", "tos", f"{tos:#x}", "0xfc",
-                                "flowid", classid])
+        for fam, prio, match in (("ip", "4", ["ip", "tos"]), ("ipv6", "6", ["ip6", "priority"])):
+            if classifier == "flower":
+                cmds.append(base + ["protocol", fam, "prio", prio, "flower", "ip_tos", f"{tos:#x}/0xfc", "classid", classid])
+            else:
+                cmds.append(base + ["protocol", fam, "prio", prio, "u32", "match", *match, f"{tos:#x}", "0xfc", "flowid", classid])
     return cmds, notes
 
 

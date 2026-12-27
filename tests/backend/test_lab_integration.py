@@ -51,14 +51,14 @@ def test_allow_and_masquerade(env):
 def test_default_deny(env):
     p = probe("fac-lan", "tcp", "203.0.113.50", 22)
     assert not p["result"]["ok"]
-    assert "fac:sys:fwd-default" in {h["rule"] for h in p["rule_hits"]}
+    assert {h["rule"] for h in p["rule_hits"]} - {"fac:sys:icmpv6"} == {"fac:sys:fwd-default"}     # IPv6 hosts look for neighbours at any time
 
 
 def test_dnat_port_forward_and_conntrack(env):
     p = probe("fac-wan", "tcp", "203.0.113.1", 80)
     assert p["result"]["ok"] and p["result"]["reply"]["server"] == "fac-dmz"
     assert p["result"]["reply"]["port"] == 8080
-    assert any(s["dnat"] and s["reply"]["src"] == "172.16.10.10" for s in p["conntrack"])
+    assert p["conntrack"] and all(s["dnat"] and s["reply"]["src"] == "172.16.10.10" for s in p["conntrack"])
 
 
 def test_a_packet_from_the_middle_of_an_unknown_connection_is_dropped(env):
@@ -86,13 +86,13 @@ def test_a_packet_from_the_middle_of_an_unknown_connection_is_dropped(env):
 def test_zone_isolation(env):
     p = probe("fac-dmz", "icmp", "192.168.10.10", None)
     assert not p["result"]["ok"]
-    assert "fac:pol:90" in {h["rule"] for h in p["rule_hits"]}
+    assert {h["rule"] for h in p["rule_hits"]} - {"fac:sys:icmpv6"} == {"fac:pol:90"}
 
 
 def test_conntrack_accounting_enabled(env):
     probe("fac-lan", "tcp", "203.0.113.50", 443)
     s = system.get_sessions("fac-fw")["sessions"]
-    assert any(x["packets"] > 0 for x in s)
+    assert s and all(x["packets"] > 0 for x in s), [x for x in s if not x["packets"]]
 
 
 @pytest.mark.parametrize("src,proto,dst,port,in_if", [

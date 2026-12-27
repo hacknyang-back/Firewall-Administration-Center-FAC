@@ -5,6 +5,7 @@ import shutil
 import subprocess
 
 import pytest
+from conftest import needs_root
 
 from fac.compiler import services
 from fac.compiler.fragments import qos as qfrag
@@ -31,9 +32,9 @@ def test_ideal_plan_uses_fq_codel_and_flower():
     assert p["leaf"] == "fq_codel" and p["classifier"] == "flower"
     assert "tc qdisc add dev ens34 root handle 1: htb default 99" in cmds
     assert any("classid 1:a htb rate 10mbit ceil 20mbit prio 4" in c for c in cmds)
-    assert any("flower ip_proto tcp src_port 80 classid 1:a" in c for c in cmds)
-    assert any("flower ip_tos 0xb8/0xfc classid 1:b" in c for c in cmds)
-    assert any("flower dst_ip 172.16.10.0/24 classid 1:c" in c for c in cmds)
+    assert [c.split("flower ")[1] for c in cmds if "flower" in c] == [      # everything a class asks for, and nothing else
+        *(f"ip_proto tcp {way}_port {port} classid 1:a" for port in (80, 443) for family in (4, 6) for way in ("dst", "src")),
+        "ip_tos 0xb8/0xfc classid 1:b", "ip_tos 0xb8/0xfc classid 1:b", "dst_ip 172.16.10.0/24 classid 1:c", "src_ip 172.16.10.0/24 classid 1:c"]
     assert cmds[-1] == "tc qdisc add dev ens34 parent 1:99 handle 99: fq_codel"
 
 
@@ -129,3 +130,17 @@ def test_parse_tc_qdisc_json():
                                   "drops": 0, "overlimits": 3, "backlog": 0, "qlen": 0,
                                   "options": {"default": "0x99"}}])
     assert q[0]["kind"] == "htb" and q[0]["root"] and q[0]["overlimits"] == 3
+
+
+@needs_root
+@pytest.mark.parametrize("classifier", ["flower", "u32"])
+def test_the_kernel_takes_every_filter_for_both_families(classifier):
+    """0.5.1 gave the IPv4 and the IPv6 networks of one class the same priority: the kernel refused it, and the whole apply with it."""
+    c = FacConfig.model_validate({**DEFAULT_CONFIG, "addresses": [*DEFAULT_CONFIG["addresses"], {"name": "BOTH", "type": "network", "value": ["10.9.0.0/16", "2001:db8:9::/64"]}],
+                                  "qos": {**QOS, "interface": "ens34", "classes": [{"name": "A", "rate_mbit": 5, "match_address": ["BOTH"]}, {"name": "V", "rate_mbit": 5, "match_dscp": "ef"}]}})
+    plan = [" ".join(x) for x in services.tc_plan(c, None if classifier == "flower" else POOR)["commands"]]
+    script = "\n".join(["set -e", "ip link add ens34 type dummy", "ip link set ens34 up", *plan])
+    r = subprocess.run(["unshare", "-n", "sh", "-c", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    v6 = [x for x in plan if "protocol ipv6" in x]
+    assert len(v6) == 3 and all(classifier in x for x in v6), v6      # to the network, from the network, the DSCP value

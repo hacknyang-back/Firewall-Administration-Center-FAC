@@ -67,7 +67,7 @@ def test_dns_filter_blocks_redirects_and_counts(env):
                            "blocked_domains": ["video.streamcat.example"], "allowed_domains": ["c2.badcat.example"]}
     edit(store, f)
     r = apply(am)
-    assert any(s["engine"] == "dns" and s["ok"] for s in r["steps"])
+    assert "dns" in {s["engine"] for s in r["steps"]} and all(s["ok"] for s in r["steps"]), r["steps"]
     assert dnsfilter.running("lab", d)
     blocked = lab.dns_probe("fac-lan", "ads.tracker.example")
     assert blocked["result"]["rcode"] == "NXDOMAIN"
@@ -170,7 +170,7 @@ def test_qos_shapes_real_traffic(env):
                     "classes": [{"name": "Web", "rate_mbit": 6, "ceil_mbit": 8, "match_service": ["HTTP"]}]}
     edit(store, f)
     r = apply(am)
-    assert any(s["engine"] == "qos" and s["ok"] for s in r["steps"])
+    assert "qos" in {s["engine"] for s in r["steps"]} and all(s["ok"] for s in r["steps"]), r["steps"]
     client.get("/api/qos/stats?target=lab")
     shaped = lab.bulk_probe("fac-lan", "203.0.113.60", 80, 3)
     mbps = shaped["result"]["mbps"]
