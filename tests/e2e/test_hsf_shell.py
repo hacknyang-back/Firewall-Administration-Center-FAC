@@ -413,6 +413,23 @@ def test_no_page_is_wider_than_the_smallest_phone(browser, server, lang):
     ctx.close()
 
 
+def test_big_numbers_do_not_push_the_traffic_page_sideways(browser, server):
+    """Found because the test above failed only while the machine was busy: the rates of an interface did not wrap."""
+    ctx = browser.new_context(viewport={"width": 320, "height": 700})
+    ctx.add_init_script("localStorage.setItem('fac.target','host'); localStorage.setItem('fac.lang','en')")
+    pg = ctx.new_page()
+
+    def busy(route):
+        d = route.fetch().json()
+        d["rates"] = {i: {k: 987654321.0 if "bps" in k else 123456.0 for k in r} for i, r in d["rates"].items()}
+        route.fulfill(json=d)
+    pg.route("**/api/throughput*", busy)
+    pg.goto(server + "/#/traffic")
+    pg.wait_for_function("document.querySelector('.panel-head .tools')?.textContent.includes('988 Mbps')")
+    assert pg.evaluate("(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; })()") <= 1
+    ctx.close()
+
+
 @pytest.mark.parametrize("design", ["classic", "ember", "arena", "dense"])
 def test_top_bar_on_phones(browser, server, design):
     """The state of the change is visible in the top bar at every phone width (a button, or the dot when there is nothing to do),

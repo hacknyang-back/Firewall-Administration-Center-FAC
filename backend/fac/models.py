@@ -548,8 +548,8 @@ class IpsConfig(BaseModel):
             r = r.strip()
             if not r or r.startswith("#"):
                 continue
-            # Suricata joins a line that ends in a backslash with the next rule, and stops reading at a zero byte
-            if re.search(r"[\x00-\x08\x0a-\x1f\x7f]|\\$", r) or len(r) > 4000:
+            # Suricata joins a line that ends in a backslash with the next one, stops reading at a zero byte, and reads 8192 bytes at once
+            if re.search(r"[\x00-\x08\x0a-\x1f\x7f]|\\$", r) or len(r.encode()) > 4000:
                 raise ValueError("custom rule must be a single line, without control characters and without a backslash at its end")
             if r.split(" ", 1)[0] not in RULE_ACTIONS or not re.search(r"\bsid\s*:\s*\d+\s*;", r):
                 raise ValueError(f"custom rule needs a valid action and sid: {r[:60]}")
@@ -561,7 +561,9 @@ class IpsConfig(BaseModel):
         return out
 
 
-RULE_FORBIDDEN_RE = re.compile(r"(?:\b(?:lua|luajit)\s*:|\b(?:dataset|datarep)\s*:(?:[^;\\]|\\.)*\b(?:save|load|state)\b"
+# After "dataset:" the three words are refused up to the end of the rule, not up to the next ";": where Suricata sees the end of an
+# option depends on backslashes, and a filter that guesses that differently has a hole
+RULE_FORBIDDEN_RE = re.compile(r"(?:\b(?:lua|luajit)\s*:|\b(?:dataset|datarep)\s*:.*\b(?:save|load|state)\b"
                                r"|\bfilestore\b|\bfile(?:md5|sha1|sha256)\s*:)", re.I)
 
 

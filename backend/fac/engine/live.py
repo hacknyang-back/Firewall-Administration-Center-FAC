@@ -9,6 +9,7 @@ Counters, and the elements of sets that fill up while the firewall runs (blocks,
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import threading
 import time
@@ -44,8 +45,16 @@ def shape(listing: str) -> str:
     return "\n".join(out)
 
 
+def _zone() -> str:
+    """nft prints hours in the time zone of the machine: after a change of the zone the same rules read differently."""
+    try:
+        return f"{os.environ.get('TZ')} {os.path.realpath('/etc/localtime')} {os.stat('/etc/localtime').st_mtime_ns}"
+    except OSError:
+        return str(os.environ.get("TZ"))
+
+
 def _reference(script: str) -> tuple[str | None, str]:
-    key = hashlib.sha256(script.encode()).hexdigest()
+    key = hashlib.sha256(f"{_zone()}\n{script}".encode()).hexdigest()
     with _LOCK:
         if key in _REFERENCE:
             return _REFERENCE[key], ""
@@ -87,6 +96,6 @@ def state(ns: str | None, script, key: object = None) -> dict:
     with _LOCK:
         if len(_LAST) > 20:
             _LAST.clear()
-        if changes == _CHANGES:
+        if changes == _CHANGES and out["state"] != "unknown":  # "could not be read" is asked again at once
             _LAST[(ns, key)] = (now, out)
     return out

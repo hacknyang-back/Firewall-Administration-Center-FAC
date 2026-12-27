@@ -1,0 +1,4 @@
+{
+ "broke in 0.6.0 before its release": "the kernel holds 1, the screen says unknown",
+ "story": [["edit", 1], ["apply", false, []], ["restart", [[6, "fail"]]]]
+}

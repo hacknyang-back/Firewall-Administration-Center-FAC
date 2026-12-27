@@ -320,6 +320,9 @@ def test_ndpi_captures_are_pruned(tmp_path):
     'alert dns any any -> any any (dns.query; dataset:set,a\\;b,type string,save x; sid:1000006;)',
     'alert dns any any -> any any (sid:1000007; dns.query; dataset:set,bad,type string, \\',
     'alert dns any any -> any any (sid:1000008; dns.query; dataset:set,bad,\\\x00 )',
+    # and these two past the first repair of it
+    'alert dns any any -> any any (dns.query; dataset:set,a\\\\;,type string,save x; sid:1000009;)',
+    'alert dns any any -> any any (msg:"' + "\U0001f431" * 2100 + '"; sid:1000010;)',
 ])
 def test_custom_rules_cannot_run_scripts_or_write_files(rule):
     with pytest.raises(ValidationError):

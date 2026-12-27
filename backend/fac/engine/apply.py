@@ -62,6 +62,7 @@ class ApplyContext:
     user: str = "admin"
     prev: FacConfig | None = None  # running config of the target before this apply
     restoring: bool = False  # the confirmed configuration is loaded again: nothing new may start to count
+    lost_blocks: str = ""  # the ruleset had to be loaded without the blocks, and why
 
 
 class Applier:
@@ -125,7 +126,7 @@ class NftApplier(Applier):
         live.forget()
         return r
 
-    def _load_with_blocks(self, script: str, cfg, target, ns, ctx) -> tuple[runner.CmdResult, list[str]]:
+    def _load_with_blocks(self, script: str, cfg, target, ns, ctx, going_back: bool) -> tuple[runner.CmdResult, list[str]]:
         """The ruleset and the blocks in one transaction: a blocked address never gets a moment in between, and a released
         one does not come back with an older ruleset."""
         from . import ids
@@ -133,6 +134,11 @@ class NftApplier(Applier):
         with mon.blocks.lock:  # a block that is added now waits: it would go into the old table and be missing in the new one
             try:
                 blocks = mon.block_script(cfg, script)
+            except ids.ListDamaged as e:
+                if not going_back:  # a new configuration can wait; loading it now would release every block
+                    return runner.CmdResult(["nft", "-f", "-"], 1, "", str(e), 0, time.time()), []
+                log.error("the confirmed ruleset is loaded without the blocks: %s", e)
+                ctx.lost_blocks, blocks = str(e), ""
             except Exception as e:  # the list of blocks must never keep the firewall from being loaded
                 log.error("blocks are not part of this ruleset load: %s", e)
                 blocks = ""
@@ -142,15 +148,18 @@ class NftApplier(Applier):
             return self._load(script, ns), []
 
     def apply(self, cfg, target, ns, ctx):
-        r, kept = self._load_with_blocks(for_target(compile_config(cfg).script, target), cfg, target, ns, ctx)
+        return self._compiled(cfg, target, ns, ctx, ctx.restoring)
+
+    def _compiled(self, cfg, target, ns, ctx, going_back: bool) -> dict:
+        r, kept = self._load_with_blocks(for_target(compile_config(cfg).script, target), cfg, target, ns, ctx, going_back)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": [r.cmdline, *kept]}
 
     def restore(self, snap, target, ns, ctx):
         script = "table inet fac\ndelete table inet fac\n" + (snap or "")
-        r = self._load_with_blocks(script, ctx.prev or FacConfig(), target, ns, ctx)[0] if snap else self._load(script, ns)
+        r = self._load_with_blocks(script, ctx.prev or FacConfig(), target, ns, ctx, True)[0] if snap else self._load(script, ns)
         if not r.ok and snap and ctx.prev:  # nft 1.0.2 cannot read every time window that it prints: write the rules anew
             log.warning("the saved ruleset does not load, the confirmed configuration is compiled again: %s", r.stderr.strip()[:300])
-            return self.apply(ctx.prev, target, ns, ctx)
+            return self._compiled(ctx.prev, target, ns, ctx, True)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip()}
 
 
@@ -624,6 +633,8 @@ class ApplyManager:
                 else:
                     res["lockdown"] = self.lockdown(target, cfg)["ok"]
             steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
+        if ctx.lost_blocks:  # the firewall comes first, but nobody may think that the addresses are still blocked
+            steps.append({"engine": "blocks", "ok": False, "error": f"blocked addresses may be free again, look at the block list: {ctx.lost_blocks}"})
         failed = [s for s in steps if not s["ok"]]
         fw = next((s for s in failed if s["engine"] == "nftables"), None)
         if failed:

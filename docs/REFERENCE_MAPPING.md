@@ -304,3 +304,17 @@ Suricata(EVE, AF_PACKET, NFQUEUE, suricata-update), dnsmasq(nftset), WireGuard(w
 | 사용자 룰에서 파일 해시 키워드 제외 | Suricata — File Keywords | https://docs.suricata.io/en/latest/rules/file-keywords.html |
 | 세션을 쿠키 대신 헤더로 | RFC 6265 §8.5 / MDN sessionStorage | https://www.rfc-editor.org/rfc/rfc6265.html · https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage |
 | 화면 파일은 매번 재확인(`Cache-Control: no-cache`) | MDN — Cache-Control | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control |
+
+## v0.6.0 (2026-12)
+
+| 구현 | 공식 문서 | URL |
+|---|---|---|
+| 규칙과 차단 목록을 한 거래로 싣기 (`nft -f`에 표와 `add element`를 함께) | nftables wiki — Atomic rule replacement | https://wiki.nftables.org/wiki-nftables/index.php/Atomic_rule_replacement |
+| 집합의 값이 겹치지 않게 합치기 (`flags interval`) | nft(8) SETS | https://manpages.ubuntu.com/manpages/jammy/man8/nft.8.html |
+| 연결을 연 방향만 보기 (`ct direction original`) | nft(8) CONNTRACK EXPRESSIONS | https://manpages.ubuntu.com/manpages/jammy/man8/nft.8.html |
+| 견줄 규칙을 버려지는 네트워크 네임스페이스에 싣기 (`unshare -n`) | unshare(1), network_namespaces(7) | https://man7.org/linux/man-pages/man1/unshare.1.html · https://man7.org/linux/man-pages/man7/network_namespaces.7.html |
+| 벽시계가 아니라 단조 시계로 남은 시간 세기 | clock_gettime(2) `CLOCK_MONOTONIC` | https://man7.org/linux/man-pages/man2/clock_gettime.2.html |
+| QoS 분류의 우선순위 (`prio`, `protocol ip/ipv6`) | tc(8) | https://man7.org/linux/man-pages/man8/tc.8.html |
+| 사용자 탐지 규칙에서 파일을 쓰는 낱말 제외 (`dataset`) | Suricata — Datasets | https://docs.suricata.io/en/latest/rules/datasets.html |
+| 무작위 순서 시험 | Hypothesis — Stateful tests | https://hypothesis.readthedocs.io/en/latest/stateful.html |
+| 첫 화면의 모듈 미리 알리기 (`modulepreload`) | MDN — rel="modulepreload" | https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/modulepreload |

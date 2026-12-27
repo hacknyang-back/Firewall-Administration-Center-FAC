@@ -23,6 +23,12 @@ def test_the_kernel_fills_a_damaged_list(blocks):
     assert len(json.loads(blocks._path("host").read_text())["active"]) == 1
 
 
+def test_cut_connections_of_applications_are_taken_over(blocks):
+    blocks.answer = runner.CmdResult(["nft"], 0, HELD.replace("fac_block4", "app_3_c4").replace('"198.51.100.9"', '{"concat": ["192.168.10.5", "198.51.100.9", "tcp", 443]}'), "", 1, 0.0)
+    e, = blocks._load("host")["active"].values()
+    assert (e["client"], e["ip"], e["proto"], e["port"], ids.element(e)) == ("192.168.10.5", "198.51.100.9", "tcp", 443, "192.168.10.5 . 198.51.100.9 . tcp . 443")
+
+
 def test_when_neither_can_be_read_nothing_is_written_or_released(blocks):
     blocks.answer = runner.CmdResult(["nft"], 1, "", "nft: Cannot allocate memory", 1, 0.0)
     for call in (lambda: blocks._load("host"), lambda: blocks.resync("host"), lambda: blocks.prune("host")):

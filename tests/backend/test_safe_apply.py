@@ -566,3 +566,84 @@ def test_the_warning_about_open_connections_only_when_something_gets_stricter(ch
     new = json.loads(json.dumps(old))
     change(new)
     assert bool(ApplyManager._tightened(FacConfig.model_validate(old), FacConfig.model_validate(new))) == says
+
+
+def damaged_and_unreadable(am, monkeypatch, times):
+    """The list of blocks is cut off, and the next ``times`` reads of the kernel's sets fail."""
+    (am.store.dir / "security" / "blocks-host.json").write_text('{"active": {"fac_bl')
+    left = [times]
+
+    def when(a, _i):
+        left[0] -= (hit := a[1:3] == ["-j", "list"] and left[0] > 0)
+        return hit
+    return fail_nft(monkeypatch, when)
+
+
+def test_an_apply_does_not_release_blocks_that_it_cannot_read(host, monkeypatch):
+    am, _ = host
+    blocks = ids.get_monitor(am.store.dir, "host").blocks
+    assert am.apply(confirm_timeout=0)["ok"] and blocks.add("host", "198.51.100.9")["ok"]
+    undo = damaged_and_unreadable(am, monkeypatch, 1)
+    r = am.apply(confirm_timeout=30)
+    undo()
+    assert not r["ok"] and "nothing was changed" in r["error"] and not am.pending
+    assert [e["ip"] for e in blocks.list("host")["active"]] == ["198.51.100.9"] and "198.51.100.9" in ids.kernel_set_elements(None)["fac_block4"]
+
+
+def test_a_rollback_does_not_need_the_list(host, monkeypatch):
+    am, _ = host
+    blocks = ids.get_monitor(am.store.dir, "host").blocks
+    assert am.apply(confirm_timeout=0)["ok"] and blocks.add("host", "198.51.100.9")["ok"] and am.apply(confirm_timeout=30)["ok"]
+    undo = damaged_and_unreadable(am, monkeypatch, 1)
+    r = am.rollback()
+    undo()
+    assert r["ok"] and state() == "loaded" and "198.51.100.9" in ids.kernel_set_elements(None)["fac_block4"]
+
+
+def test_a_start_without_the_list_says_that_blocks_may_be_gone(host, monkeypatch):
+    am, _ = host
+    assert am.apply(confirm_timeout=0)["ok"] and ids.get_monitor(am.store.dir, "host").blocks.add("host", "198.51.100.9")["ok"]
+    undo = damaged_and_unreadable(am, monkeypatch, 1)
+    r = am.restore_confirmed("admin", "host", "start")
+    undo()
+    assert not r["ok"] and state() == "loaded" and am.status()["alerts"][0]["failed"][0]["engine"] == "blocks"
+    assert am.restore_confirmed("admin", "host", "start")["ok"] and am.status()["alerts"] == []
+
+
+def test_an_answer_from_before_a_change_is_not_kept(host, monkeypatch):
+    am, _ = host
+    assert am.apply(confirm_timeout=0)["ok"]
+    live.forget()
+    real = system.table_state
+
+    def slow(ns=None):
+        out = real(ns)
+        monkeypatch.setattr(system, "table_state", real)
+        am.disable()            # while somebody waits for the answer
+        return out
+    monkeypatch.setattr(system, "table_state", slow)
+    am.status()
+    assert am.status()["live"]["state"] == "absent"
+
+
+def test_another_time_zone_is_another_text(host, monkeypatch):
+    am, _ = host
+    monkeypatch.setenv("TZ", "UTC"), time.tzset()
+    try:
+        cfg = am.store.candidate()
+        cfg.app_control = type(cfg.app_control).model_validate({"enabled": True, "rules": [
+            {"id": 1, "name": "night", "app": "youtube", "action": "block", "schedule": {"days": [], "start": "22:00", "end": "06:00"}}]})
+        am.store.save_candidate(cfg)
+        assert am.apply(confirm_timeout=30)["ok"] and am.confirm()["ok"]
+        monkeypatch.setenv("TZ", "America/New_York")        # the machine; this process keeps the zone it started with
+        assert am.apply(confirm_timeout=30)["ok"] and am.confirm()["ok"]
+    finally:
+        monkeypatch.undo(), time.tzset()
+
+
+def test_a_confirm_that_could_not_compare_says_so(host, monkeypatch):
+    am, _ = host
+    assert am.apply(confirm_timeout=30)["ok"]
+    monkeypatch.setattr(live, "_reference", lambda s: (None, "no namespace"))
+    assert am.confirm()["ok"] and am.status()["live"]["state"] == "unknown"
+    assert "could not be compared" in (am.store.dir / "audit.log").read_text()

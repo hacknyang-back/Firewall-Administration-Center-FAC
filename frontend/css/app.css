@@ -1017,6 +1017,7 @@ button.heat-cell:focus-visible { box-shadow: var(--focus); }
   /* what does not fit beside the panel title or in one row goes below it: nothing is pushed off the page */
   :is(.panel-head, .scope-head):has(.tools button) { flex-wrap: wrap; }
   :is(.panel-head, .scope-head) .tools:has(button) { flex: 0 1 auto; flex-wrap: wrap; }
+  .panel-head .tools:not(:has(button, a)) { flex: 0 1 auto; min-width: 0; text-align: right; }   /* a line of live numbers wraps */
   .page .seg { max-width: 100%; flex-wrap: wrap; }
 }
 /* two columns of about 150 px: a number with its unit ("25.8 Kbps") gets the row for itself, the small curve the next one */

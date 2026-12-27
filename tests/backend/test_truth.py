@@ -126,6 +126,9 @@ def test_simulator_knows_every_own_address_and_the_block_list():
     p = Packet("192.168.0.5", "198.51.100.7", "tcp", 1, 443, "ens34")
     r = simulate(cfg, p, lambda d: "ens33", lambda i: "203.0.113.1", blocked=lambda s, d: "fac:ips:block-src" if s == "192.168.0.5" else None)
     assert (r["verdict"], r["steps"][-1]["rule"]) == ("drop", "fac:ips:block-src")
+    r = simulate(cfg, Packet("192.168.0.5", "192.168.0.1", "tcp", 1, 80, "ens34"), lambda d: "ens34", lambda i: "192.168.0.1", own={"192.168.0.1"},
+                 blocked=lambda s, d: "fac:ips:block-src" if s == "192.168.0.5" else None)
+    assert r["verdict"] == "local" and r["steps"][-1]["rule"] == "fac:ips:block-src"
 
 
 def test_the_answer_sheet_itself():
