@@ -1,4 +1,4 @@
-Linux guru-virtual-machine 6.8.0-149-generic #149~22.04.1-Ubuntu SMP PREEMPT_DYNAMIC Wed Oct 28 20:58:45 UTC  x86_64 x86_64 x86_64 GNU/Linux
+Linux user-virtual-machine 6.8.0-149-generic #149~22.04.1-Ubuntu SMP PREEMPT_DYNAMIC Wed Oct 28 20:58:45 UTC  x86_64 x86_64 x86_64 GNU/Linux
 nftables v1.0.2 (Lester Gooch)
 This is Suricata version 6.0.4 RELEASE
 Dnsmasq version 2.91  Copyright (c) 2000-2025 Simon Kelley

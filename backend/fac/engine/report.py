@@ -228,6 +228,9 @@ def render_csv(s: dict) -> str:
     """Flat CSV: section,key,value[,extra] rows (totals, tops, series)."""
     buf = io.StringIO()
     w = csv.writer(buf)
+
+    def cell(v):   # names come from the network: a spreadsheet must not read one as a formula
+        return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
     w.writerow(["section", "key", "value", "extra"])
     w.writerow(["meta", "target", s["target"], ""])
     w.writerow(["meta", "since", time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(s["since"])), ""])
@@ -238,7 +241,7 @@ def render_csv(s: dict) -> str:
         w.writerow(["alerts_by_severity", k, v, ""])
     for sec, rows in s["top"].items():
         for r in rows:
-            w.writerow([f"top_{sec}", r.get("key"), r.get("value", r.get("count")), r.get("peak", r.get("last", ""))])
+            w.writerow([f"top_{sec}", cell(r.get("key")), r.get("value", r.get("count")), r.get("peak", r.get("last", ""))])
     for name, pts in s["series"].items():
         for p in pts:
             w.writerow([f"series_{name}", time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(p["t"])), p["v"], ""])

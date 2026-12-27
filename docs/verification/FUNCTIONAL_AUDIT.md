@@ -1,7 +1,7 @@
 # FUNCTIONAL_AUDIT — HackNyang FAC (Aegis) 기능 전수 검증
 
 - 대상: HackNyang FAC v0.2.1 + UI 고도화(`6b2448e`), 브랜치 `ui/enterprise-refresh`. 감사 커밋: `50d9a19`, `2b42d35`, `08ab081`, 마무리 커밋
-- 환경: VMware VM, Ubuntu 22.04.5, 커널 6.8.0-149, Python 3.10.12, nftables 1.0.2, Suricata 6.0.4, dnsmasq 2.91(no-nftset), wireguard-tools 1.0.20210914 + 커널 모듈, iproute2 5.15. NIC는 관리용 `ens32` 1개(192.168.111.100/24)
+- 환경: VMware VM, Ubuntu 22.04.5, 커널 6.8.0-149, Python 3.10.12, nftables 1.0.2, Suricata 6.0.4, dnsmasq 2.91(no-nftset), wireguard-tools 1.0.20210914 + 커널 모듈, iproute2 5.15. NIC는 관리용 `ens32` 1개(<VM>/24)
 - 기간: 2026-12-09
 - 관련 문서: [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md)(발견 문제와 수정), [REGRESSION_REPORT.md](REGRESSION_REPORT.md)(회귀 결과)
 

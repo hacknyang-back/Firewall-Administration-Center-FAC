@@ -432,8 +432,10 @@ class BlockManager:
         """The list cannot be read: "unreadable" is not "nothing is blocked". The kernel still knows the blocks, so they are
         taken from there, and the damaged file is kept."""
         log.error("the list of blocks of %s is damaged (%s); it is made again from the kernel", target, why)
-        now, active = time.time(), {}
-        for name, els in _kernel_timeouts(_ns(target)).items():
+        now, active, kernel = time.time(), {}, _kernel_timeouts(_ns(target))
+        if kernel is None:   # neither is readable: nothing may be written or released on a guess
+            raise RuntimeError(f"the list of blocks is damaged ({why}) and the kernel could not be read; nothing was changed")
+        for name, els in kernel.items():
             for el, left in els.items() if re.match(r"^fac_(block|cut)[46]$", name) else ():
                 client, _, ip = el.rpartition(" . ")
                 e = {"ip": ip, "set": name, "reason": "the list was damaged, this block was found in the kernel", "source": "auto" if client else "manual",
@@ -443,7 +445,9 @@ class BlockManager:
                 active[self._key(e)] = e
         st = {"active": active, "history": [{**e, "event": "block", "time": now} for e in active.values()]}
         try:
-            os.replace(self._path(target), self._path(target).with_suffix(".damaged"))
+            keep = self._path(target).with_suffix(".damaged")
+            keep.unlink(missing_ok=True)
+            os.link(self._path(target), keep)   # a second name: when the disk is full the damaged list stays, and is read as damaged again
             self._save(target, st)
         except OSError as e:
             log.error("the list of blocks was not written: %s", e)
@@ -452,11 +456,14 @@ class BlockManager:
     def _save(self, target: str, st: dict) -> None:
         st["history"] = st["history"][-1000:]
         tmp = self._path(target).with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-        with open(tmp, "w") as f:
-            f.write(json.dumps(st))
-            f.flush()
-            os.fsync(f.fileno())  # a power loss leaves the old or the new list, never an empty one
-        tmp.replace(self._path(target))
+        try:
+            with open(tmp, "w") as f:
+                f.write(json.dumps(st))
+                f.flush()
+                os.fsync(f.fileno())  # a power loss leaves the old or the new list, never an empty one
+            tmp.replace(self._path(target))
+        finally:
+            tmp.unlink(missing_ok=True)
 
     @staticmethod
     def _key(entry: dict) -> str:
@@ -670,14 +677,16 @@ class BlockManager:
         return {"restored": len(changes) - drop - sum(1 for x in errors[drop:] if x), "failed": failed}
 
 
-def _kernel_timeouts(ns) -> dict[str, dict[str, int]]:
-    """Set -> element -> seconds until the kernel drops it (0 = never)."""
+def _kernel_timeouts(ns) -> dict[str, dict[str, int]] | None:
+    """Set -> element -> seconds until the kernel drops it (0 = never). None = it could not be read; no FAC table = no set."""
     r = runner.run(["nft", "-j", "list", "table", "inet", "fac"], ns=ns, record=False)
     out: dict[str, dict[str, int]] = {}
     try:
-        items = json.loads(r.stdout)["nftables"] if r.ok else []
+        if not r.ok:
+            return {} if "No such file" in r.stderr else None
+        items = json.loads(r.stdout)["nftables"]
     except (ValueError, KeyError):
-        items = []
+        return None
     for s in (i["set"] for i in items if "set" in i):
         for el in s.get("elem", []) or []:
             inner = el.get("elem", {}) if isinstance(el, dict) else {}

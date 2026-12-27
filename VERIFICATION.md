@@ -348,7 +348,7 @@ v0.4.1과 다른 제품 코드는 앱 제어 스케줄(`compiler/fragments/appct
 | --- | --- |
 | 비 root 백엔드 전체 `pytest tests/backend` | 181 통과, 0 실패, 52 skip(root·커널 필요). 05단계보다 26개(보안 회귀)·1개(`test_version`) 늘어난 수 |
 | GUI·교육·Trust e2e (`test_gui_smoke.py`, `test_edu_smoke.py`, `test_trust.py`) | 22개 중 21 통과, 1 skip(root·실제 Lab 필요) |
-| 공개 대상 비밀정보 검사 (Gitleaks, 원격 `master` 이후 커밋 범위와 릴리스 트리) | Gitleaks 8.30.1: 원격 `master` 이후 커밋 범위와 릴리스 트리 모두 0건. 추가로 키·pcap·`.env`·사용자 데이터 파일 0개. 기능 감사 증거(`docs/verification/evidence/`)의 테스트 로그에는 개발 VM의 홈 경로, 호스트명, 관리망 주소(192.168.111.0/24, 이미 v0.2.1 문서에 공개)가 있으며 비밀정보는 없음 |
+| 공개 대상 비밀정보 검사 (Gitleaks, 원격 `master` 이후 커밋 범위와 릴리스 트리) | Gitleaks 8.30.1: 원격 `master` 이후 커밋 범위와 릴리스 트리 모두 0건. 추가로 키·pcap·`.env`·사용자 데이터 파일 0개. 기능 감사 증거(`docs/verification/evidence/`)의 테스트 로그에는 개발 VM의 홈 경로, 호스트명, 관리망 주소(<VM-NET>/24, 이미 v0.2.1 문서에 공개)가 있으며 비밀정보는 없음 |
 
 ## 설치본 반영 검증
 
@@ -391,7 +391,7 @@ Codex의 Mission 01은 앞서 두 번 통과하지 못했습니다. 한 번은 �
 
 ### root 환경 검증 (2026-12-10, 저장소 소유자가 직접 실행)
 
-`sudo tests/agent/verify_root.sh guru claude`와 `... guru codex`를 커밋 `e6ffc56`의 작업 트리에서 실행한 결과입니다. 원본 출력은 보관하지 않았고, 소유자가 전달한 결과를 그대로 옮겼습니다.
+`sudo tests/agent/verify_root.sh user claude`와 `... user codex`를 커밋 `e6ffc56`의 작업 트리에서 실행한 결과입니다. 원본 출력은 보관하지 않았고, 소유자가 전달한 결과를 그대로 옮겼습니다.
 
 | 확인 | Claude Code | Codex CLI |
 | --- | --- | --- |

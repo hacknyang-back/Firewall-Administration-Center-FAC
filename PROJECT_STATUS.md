@@ -45,7 +45,7 @@ v0.3.0은 AI 기능이 없는 독립형 제품 기준선입니다. 단계별 커
 
 ## 0. v0.2.1 VMware 통합 검증 요약 (2026-12-06)
 
-환경: VMware VM, Ubuntu 22.04.5, 커널 6.8.0-149, 2 vCPU / 3.8 GB RAM, Python 3.10.12, nftables 1.0.2, Suricata 6.0.4, dnsmasq 2.91(no-nftset), wireguard-tools + 커널 모듈, 관리 NIC `ens32` 1개(192.168.111.100/24). 설치본 `/opt/fac` = 개발 소스(차이 없음), `fac.service` active/enabled, HTTPS 로그인 확인.
+환경: VMware VM, Ubuntu 22.04.5, 커널 6.8.0-149, 2 vCPU / 3.8 GB RAM, Python 3.10.12, nftables 1.0.2, Suricata 6.0.4, dnsmasq 2.91(no-nftset), wireguard-tools + 커널 모듈, 관리 NIC `ens32` 1개(<VM>/24). 설치본 `/opt/fac` = 개발 소스(차이 없음), `fac.service` active/enabled, HTTPS 로그인 확인.
 
 | 테스트 | 결과 |
 |---|---|

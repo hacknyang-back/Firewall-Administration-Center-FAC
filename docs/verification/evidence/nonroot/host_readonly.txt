@@ -1,13 +1,13 @@
 # 2026-12-09 host read-only: API (dev server, target host) vs kernel
 $ ip -br addr
 lo               UNKNOWN        127.0.0.1/8 ::1/128 
-ens32            UP             192.168.111.100/24 fe80::d298:f363:a870:3a3d/64 
+ens32            UP             <VM>/24 <VM-LL>/64 
 ifb0             DOWN           
 ifb1             DOWN           
 $ ip route show table main
-default via 192.168.111.2 dev ens32 proto static metric 100 
+default via <GW> dev ens32 proto static metric 100 
 169.254.0.0/16 dev ens32 scope link metric 1000 
-192.168.111.0/24 dev ens32 proto kernel scope link src 192.168.111.100 metric 100 
+<VM-NET>/24 dev ens32 proto kernel scope link src <VM> metric 100 
 $ cat /proc/sys/net/ipv4/ip_forward
 1
 

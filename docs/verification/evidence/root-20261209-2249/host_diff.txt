@@ -1,5 +1,5 @@
---- /home/guru/firewall-administration-center/docs/verification/evidence/root-20261209-2249/host_before.txt	2026-12-09 22:49:26.952747689 +0900
-+++ /home/guru/firewall-administration-center/docs/verification/evidence/root-20261209-2249/host_after.txt	2026-12-09 23:01:19.529441699 +0900
+--- /home/user/firewall-administration-center/docs/verification/evidence/root-20261209-2249/host_before.txt	2026-12-09 22:49:26.952747689 +0900
++++ /home/user/firewall-administration-center/docs/verification/evidence/root-20261209-2249/host_after.txt	2026-12-09 23:01:19.529441699 +0900
 @@ -11,3 +11,8 @@
  ifb0             DOWN           
  ifb1             DOWN           

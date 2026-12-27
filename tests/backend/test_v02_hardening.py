@@ -316,6 +316,10 @@ def test_ndpi_captures_are_pruned(tmp_path):
     'alert ip any any -> any any (msg:"x"; luajit:x.lua; sid:1000002;)',
     'alert dns any any -> any any (dns.query; dataset:set,bad,type string,save /etc/cron.d/x; sid:1000003;)',
     'alert http any any -> any any (msg:"x"; filestore; sid:1000004;)',
+    # up to 0.5.1 these two forms got past the check
+    'alert dns any any -> any any (dns.query; dataset:set,a\\;b,type string,save x; sid:1000006;)',
+    'alert dns any any -> any any (sid:1000007; dns.query; dataset:set,bad,type string, \\',
+    'alert dns any any -> any any (sid:1000008; dns.query; dataset:set,bad,\\\x00 )',
 ])
 def test_custom_rules_cannot_run_scripts_or_write_files(rule):
     with pytest.raises(ValidationError):

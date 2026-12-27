@@ -37,7 +37,7 @@ E
 E             Query DNS
 E             Verify again
 E             Commands the server actually ran
-E             #ip netns exec fs-lan /home/guru/firewall-administration-center/.venv/bin/python /home/guru/firewall-administration-center/backend/fac/engine/lab_agent.py dns 203.0.113.50 update.catos.example 2.0
+E             #ip netns exec fs-lan /home/user/firewall-administration-center/.venv/bin/python /home/user/firewall-administration-center/backend/fac/engine/lab_agent.py dns 203.0.113.50 update.catos.example 2.0
 E             Allowed
 E             0 ms
 E             Your packet

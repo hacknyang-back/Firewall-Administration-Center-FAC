@@ -62,7 +62,7 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 
 ## Next priorities (from PROJECT_STATUS)
 1. v0.5.0 (2026-12-25; HSF 1.3.0, four looks; only screen files changed since v0.4.5) follows v0.4.5 (2026-12-23, 51 weaknesses of a full security audit fixed). Feature development is closed, read `NEXT.md` and `docs/TO_VERIFY.md` first. Every audit is recorded in `docs/security/` for the students who read this repository: when, with which tool, what was wrong, why, how it was fixed, in the version that fixes it. Never write down a weakness that is still open, or steps that repeat an attack (`SECURITY.md`). v0.3.0 (tag) is the baseline before AI Agent Boarding and builds on v0.2.1, verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply (`tests/vmware/verify_host_rollback.py`, disposable VM only), V5–V8, V18, V19, V20 real client, V23.
-2. The VM has only `ens32` (management, 192.168.111.100): never apply to target host from automation.
+2. The VM has only `ens32` (management): never apply to target host from automation.
 3. Role separation (SYS-05 admin/learner), HA/config sync remain out of scope so far.
 4. Packaging: .deb / OVA for classroom distribution.
 

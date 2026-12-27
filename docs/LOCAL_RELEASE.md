@@ -32,7 +32,7 @@ AI 탑승을 포함한 FAC Aegis를 개인 연구와 교육 준비용으로 보�
 
 ```bash
 cd ~/firewall-administration-center
-sudo tests/agent/install_dev.sh guru                      # 백업 → 설치 → 비교 → 두 제공자 화면 점검
+sudo tests/agent/install_dev.sh user                      # 백업 → 설치 → 비교 → 두 제공자 화면 점검
 sudo tests/agent/install_dev.sh --rollback <백업 파일>    # 이전 프로그램으로 (데이터와 설정 유지)
 ```
 
