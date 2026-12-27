@@ -405,6 +405,10 @@ def _command(verb: str, entry: dict, timeout: int = 0) -> list[str]:
     return [verb, "element", "inet", "fac", entry["set"], "{ " + el + " }"]
 
 
+class ListDamaged(OSError):
+    """The list of blocks cannot be read, and the kernel cannot be asked either."""
+
+
 class BlockManager:
     """Manual and automatic address blocks in nft sets, with history."""
 
@@ -430,18 +434,19 @@ class BlockManager:
 
     def _adopt(self, target: str, why: Exception) -> dict:
         """The list cannot be read: "unreadable" is not "nothing is blocked". The kernel still knows the blocks, so they are
-        taken from there, and the damaged file is kept."""
+        taken from there, and the damaged file is kept. Addresses in the set of an application may also have been learned from
+        DNS: they stay in the kernel until their time is over, without an entry here."""
         log.error("the list of blocks of %s is damaged (%s); it is made again from the kernel", target, why)
         now, active, kernel = time.time(), {}, _kernel_timeouts(_ns(target))
         if kernel is None:   # neither is readable: nothing may be written or released on a guess
-            raise RuntimeError(f"the list of blocks is damaged ({why}) and the kernel could not be read; nothing was changed")
+            raise ListDamaged(f"the list of blocks is damaged ({why}) and the kernel could not be read; nothing was changed")
         for name, els in kernel.items():
-            for el, left in els.items() if re.match(r"^fac_(block|cut)[46]$", name) else ():
-                client, _, ip = el.rpartition(" . ")
+            for el, left in els.items() if name.startswith("fac_block") or holds_connections(name) else ():
+                client, ip, proto, port = [*el.split(" . "), None, None][:4] if " . " in el else ("", el, None, None)
                 e = {"ip": ip, "set": name, "reason": "the list was damaged, this block was found in the kernel", "source": "auto" if client else "manual",
                      "since": now, "expires": now + left if left else None, "until": time.monotonic() + left if left else None, "boot": _BOOT, "timeout": left or 0,
                      "app": None, "user": "system", "sid": None, "signature": None, "applied": True, "error": None}
-                e |= {"client": client, "proto": None, "port": None} if client else {}
+                e |= {"client": client, "proto": proto, "port": int(port) if port else None} if client else {}
                 active[self._key(e)] = e
         st = {"active": active, "history": [{**e, "event": "block", "time": now} for e in active.values()]}
         try:
@@ -601,6 +606,11 @@ class BlockManager:
                     changed = True
             if changed:
                 self._save(target, st)
+
+    def active(self, target: str) -> "list[dict]":
+        """The blocks that are in force, without asking the kernel."""
+        with self.lock:
+            return [e for e in self._load(target)["active"].values() if not _over(e)]
 
     def list(self, target: str, history: int = 100) -> dict:
         self.prune(target)

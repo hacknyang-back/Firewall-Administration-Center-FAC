@@ -597,7 +597,8 @@ class Play:
             self._fail(self.found)
         self.quiet += 1
         try:
-            live.forget()
+            if self.touched:
+                live.forget()       # what somebody else does may be noticed 3 s later; what FAC does itself: at once
             st, t = self.am.status("host"), self.truth()
             state, should = st["live"]["state"], self._pend() if self.am.pending else self._running()
             if should is not None:

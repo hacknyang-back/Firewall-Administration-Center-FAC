@@ -605,12 +605,18 @@ class Manager:
     def _sync(self) -> None:
         """Follow confirm / rollback / timeout done elsewhere (banner, API, timer) and expired blocks."""
         with self.lock:
+            left = None
+            if any(p["state"] == "active" for p in self.s["proposals"]):
+                try:  # the clock may have been set meanwhile: over is what the list, which counts like the kernel, says is over
+                    left = {e["ip"] for e in ids.BlockManager(self.c.data_dir).active(tools.LAB) if e["source"] == tools.ACTOR}
+                except OSError:
+                    pass  # not known: it stays open and can be taken back
             for p in self.s["proposals"]:
                 out = getattr(self.pending_apply.get(p["id"]), "outcome", None)
                 if p["state"] == "applied" and out:
                     p["state"] = out
                     del self.pending_apply[p["id"]]
-                elif p["state"] == "active" and p.get("until") and time.time() > p["until"]:
+                elif p["state"] == "active" and p.get("until") and time.time() > p["until"] and left is not None and p["change"]["ip"] not in left:
                     p["state"] = "expired"
                 else:
                     continue

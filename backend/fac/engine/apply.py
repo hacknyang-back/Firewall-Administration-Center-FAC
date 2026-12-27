@@ -129,15 +129,17 @@ class NftApplier(Applier):
         """The ruleset and the blocks in one transaction: a blocked address never gets a moment in between, and a released
         one does not come back with an older ruleset."""
         from . import ids
-        try:
-            blocks = ids.get_monitor(ctx.data_dir, target).block_script(cfg, script)
-        except Exception as e:  # the list of blocks must never keep the firewall from being loaded
-            log.error("blocks are not part of this ruleset load: %s", e)
-            blocks = ""
-        r = self._load(script + blocks, ns)
-        if r.ok or not blocks:
-            return r, [f"# {blocks.count('add element')} set(s) of blocked addresses loaded with the ruleset"] if "add element" in blocks else []
-        return self._load(script, ns), []
+        mon = ids.get_monitor(ctx.data_dir, target)
+        with mon.blocks.lock:  # a block that is added now waits: it would go into the old table and be missing in the new one
+            try:
+                blocks = mon.block_script(cfg, script)
+            except Exception as e:  # the list of blocks must never keep the firewall from being loaded
+                log.error("blocks are not part of this ruleset load: %s", e)
+                blocks = ""
+            r = self._load(script + blocks, ns)
+            if r.ok or not blocks:
+                return r, [f"# {blocks.count('add element')} set(s) of blocked addresses loaded with the ruleset"] if "add element" in blocks else []
+            return self._load(script, ns), []
 
     def apply(self, cfg, target, ns, ctx):
         r, kept = self._load_with_blocks(for_target(compile_config(cfg).script, target), cfg, target, ns, ctx)
@@ -146,6 +148,9 @@ class NftApplier(Applier):
     def restore(self, snap, target, ns, ctx):
         script = "table inet fac\ndelete table inet fac\n" + (snap or "")
         r = self._load_with_blocks(script, ctx.prev or FacConfig(), target, ns, ctx)[0] if snap else self._load(script, ns)
+        if not r.ok and snap and ctx.prev:  # nft 1.0.2 cannot read every time window that it prints: write the rules anew
+            log.warning("the saved ruleset does not load, the confirmed configuration is compiled again: %s", r.stderr.strip()[:300])
+            return self.apply(ctx.prev, target, ns, ctx)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip()}
 
 
@@ -206,6 +211,7 @@ class ApplyManager:
         self.lock = threading.RLock()
         self.last_event: dict | None = None
         self.alerts: dict[str, dict] = {}  # target -> a restore that did not (fully) succeed; stays until it does
+        self._moving: PendingApply | None = None  # the apply whose engines are being switched right now, forth or back
         self._scripts: dict[tuple, tuple[float, str | None]] = {}  # what ``live`` compares with, by configuration
         _MANAGERS[str(Path(store.dir).resolve())] = self
 
@@ -308,12 +314,13 @@ class ApplyManager:
         except CompileError:
             return []
         rest = iter(new)
-        kept = all(any(x == y for y in rest) for x in old)  # every old rule is still there, in the same order
-        known = set(old)
+        known, there = set(old), set(new)
+        # every old rule is still there, in the same order; an old drop that is gone stops nothing any more
+        kept = all(any(x == y for y in rest) for x in old if x in there or " accept " in x)
         added = [r for r in new if r not in known]
         same = kept and all(" accept " in r for r in added) \
             and (prev.settings.default_forward_policy, cfg.settings.default_forward_policy) != ("accept", "drop")
-        return [] if same else ["a stricter policy"]
+        return [] if same else ["a changed or stricter policy"]
 
     def _host_warnings(self, cfg: FacConfig) -> list[str]:
         """What could cost the operator the access to this machine (shown before the apply)."""
@@ -381,22 +388,26 @@ class ApplyManager:
             err = f"{name}: cannot save the current state, so nothing was changed: {e}"
             self.store.audit(user, "apply", err, ok=False)
             return {"ok": False, "error": err, "failed_engine": name, "steps": [], "restored": [], "validation": v}
-        for i, a in enumerate(active):
-            t0 = time.time()
-            try:
-                res = a.apply(cfg, target, ns, ctx)
-            except Exception as e:
-                res = {"ok": False, "error": f"internal error: {e}", "commands": []}
-            p.steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
-            if not res.get("ok"):
-                restored = self._restore_all(p.snapshots[:i + 1], target, ns, ctx)
-                self._after_restore(target, restored, f"{a.name} failed during an apply", ctx.prev)
-                self.store.audit(user, "apply", f"{a.name} failed: {res.get('error')}", ok=False)
-                return {"ok": False, "error": f"{a.name}: {res.get('error')}", "failed_engine": a.name,
-                        "steps": p.steps, "restored": restored, "validation": v,
-                        "duration_ms": int((time.time() - t_start) * 1000)}
-        p.started = time.time()
-        self.pending = p
+        self._moving = p
+        try:
+            for i, a in enumerate(active):
+                t0 = time.time()
+                try:
+                    res = a.apply(cfg, target, ns, ctx)
+                except Exception as e:
+                    res = {"ok": False, "error": f"internal error: {e}", "commands": []}
+                p.steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
+                if not res.get("ok"):
+                    restored = self._restore_all(p.snapshots[:i + 1], target, ns, ctx)
+                    self._after_restore(target, restored, f"{a.name} failed during an apply", ctx.prev)
+                    self.store.audit(user, "apply", f"{a.name} failed: {res.get('error')}", ok=False)
+                    return {"ok": False, "error": f"{a.name}: {res.get('error')}", "failed_engine": a.name,
+                            "steps": p.steps, "restored": restored, "validation": v,
+                            "duration_ms": int((time.time() - t_start) * 1000)}
+            p.started = time.time()
+            self.pending = p
+        finally:
+            self._moving = None
         if timeout:
             self._arm(p, timeout)
         self.store.audit(user, "apply", f"target={target} engines={[a.name for a in active]} timeout={timeout}")
@@ -466,6 +477,7 @@ class ApplyManager:
             r = runner.run(["nft", "-f", "-"], ns=target_ns(target), input=script)
             if r.ok:
                 break
+        live.forget()
         self.store.audit("system", "lockdown", f"target={target} {r.stderr.strip()}", ok=r.ok)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip()}
 
@@ -562,6 +574,7 @@ class ApplyManager:
         failed = [s for s in steps if not s["ok"]]
         if not failed:
             r = runner.run(["nft", "delete", "table", "inet", "fac"], ns=ns)
+            live.forget()
             ok = r.ok or system.ruleset_absent(r.stderr)
             steps.append({"engine": "nftables", "ok": ok, "error": None if ok else r.stderr.strip()})
             failed = [s for s in steps if not s["ok"]]
@@ -673,7 +686,7 @@ class ApplyManager:
             except OSError as e:  # the firewall state is committed; only its history entry is missing
                 log.error("revision was not saved: %s", e)
                 rev = None
-            self.store.audit(user, "confirm", f"revision {rev}")
+            self.store.audit(user, "confirm", f"revision {rev}" + (" (the rules in the kernel could not be compared)" if held == "unknown" else ""))
             self.last_event = {"type": "confirmed", "rev": rev, "time": time.time()}
             return {"ok": True, "state": "committed", "revision": rev}
 
@@ -699,7 +712,11 @@ class ApplyManager:
             ns = target_ns(p.target)
             prev = FacConfig.model_validate(p.previous_running) if p.previous_running else None
             ctx = ApplyContext(self.store, self.store.dir, user, prev)
-            results = self._restore_all(p.snapshots, p.target, ns, ctx)
+            self._moving = p
+            try:
+                results = self._restore_all(p.snapshots, p.target, ns, ctx)
+            finally:
+                self._moving = None
             ok = self._after_restore(p.target, results, f"rollback ({reason}) failed", prev)
             p.outcome = "rolled_back" if ok else "rollback_failed"
             self.pending = None
@@ -718,8 +735,17 @@ class ApplyManager:
             self.rollback(user="system", reason="confirm timeout expired")
 
     def live(self, target: str) -> dict:
-        """What the kernel holds, compared with the configuration that should be live (see ``engine/live.py``)."""
-        p = self.pending
+        """What the kernel holds, compared with the configuration that should be live (see ``engine/live.py``). While FAC goes
+        from one configuration to the other (the rules are only one of the steps), either of the two is right."""
+        p = self._moving
+        if p is None or p.target != target:
+            return self._live(target, self.pending)
+        for q in (p, None, p):  # the third: the rules were loaded between the first two looks
+            if (st := self._live(target, q))["state"] not in ("changed", "absent"):
+                break
+        return st
+
+    def _live(self, target: str, p: PendingApply | None) -> dict:
         path = self.store._running_path(target)
 
         try:
@@ -768,5 +794,6 @@ class ApplyManager:
     def disable(self, user: str = "admin", target: str = "host") -> dict:
         """Emergency: remove FAC table completely (fail-open for the FAC table)."""
         r = runner.run(["nft", "delete", "table", "inet", "fac"], ns=target_ns(target))
+        live.forget()
         self.store.audit(user, "disable", r.stderr if not r.ok else "table removed", ok=r.ok)
         return {"ok": r.ok, "error": r.stderr.strip() or None}

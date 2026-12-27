@@ -43,7 +43,7 @@ def compare(want: Answer, went: bool, where: tuple | None, rule: str | None) -> 
 
 
 # ---------------------------------------------------------------- the simulator
-def simulator(cfg, p: Pkt) -> tuple[bool, tuple | None, str | None, str]:
+def simulator(cfg, p: Pkt, blocked=()) -> tuple[bool, tuple | None, str | None, str]:
     """(went through, where, rule, verdict) as the simulator says. ``cfg`` is a FacConfig."""
     from fac.engine.simulator import Packet, simulate
     from ipaddress import ip_address
@@ -53,7 +53,8 @@ def simulator(cfg, p: Pkt) -> tuple[bool, tuple | None, str | None, str]:
         return next((i for i, own in make.WORLD.own.items() if ip in own), None) or make.WORLD.out(ip)
     args = (cfg, Packet(p.src, p.dst, p.proto, p.sport, None if p.proto == "icmp" else p.dport, p.in_if), route, lambda i: make.LINKS[i][0] if i in make.LINKS else None)
     try:
-        r = simulate(*args, own={str(a) for v in make.WORLD.own.values() for a in v})
+        r = simulate(*args, own={str(a) for v in make.WORLD.own.values() for a in v},
+                     blocked=lambda src, dst: "fac:ips:block-src" if src in blocked else "fac:ips:block-dst" if dst in blocked else None)
     except TypeError:       # up to 0.5.1 it only knew one address of each interface
         r = simulate(*args)
     rule = next((s["rule"] for s in r["steps"] if s["stage"] == "filter"), None)
@@ -62,14 +63,14 @@ def simulator(cfg, p: Pkt) -> tuple[bool, tuple | None, str | None, str]:
     return r["verdict"] == "accept", (out, f["src"], f["dst"], f["dport"] or 0), rule, r["verdict"]
 
 
-def grade_simulator(cfg, raw: dict, pkts: list[Pkt]) -> list[dict]:
+def grade_simulator(cfg, raw: dict, pkts: list[Pkt], blocked=()) -> list[dict]:
     bad = []
     for p in pkts:
         if not p.opens or p.known:
             continue            # the simulator only speaks about new connections
-        want = answer(raw, p, make.WORLD)
+        want = answer(raw, p, make.WORLD, blocked)
         try:
-            went, where, rule, verdict = simulator(cfg, p)
+            went, where, rule, verdict = simulator(cfg, p, blocked)
         except Exception as e:  # noqa: BLE001 - a crash is a wrong answer
             bad.append({"kind": "wrongly_stopped" if want.verdict == "accept" else "wrong_rule", "packet": vars_of(p), "want": vars_of(want), "got": f"{type(e).__name__}: {e}"})
             continue
@@ -278,7 +279,7 @@ def _run(cases, count, seed, wire, apps, blocks, until, clock, opened) -> dict:
         for p in pkts:
             v = answer(raw, p, make.WORLD, blocked, minute).verdict
             res["expected"][v] = res["expected"].get(v, 0) + 1
-        bads = [("simulator", b) for b in (grade_simulator(cfg, raw, pkts) if not apps and not blocks else [])]
+        bads = [("simulator", b) for b in (grade_simulator(cfg, raw, pkts, blocked) if not apps else [])]
         if wire is not None:
             try:
                 bads += [("kernel", b) for b in grade_kernel(wire, compile_config(cfg).script, raw, pkts, blocked, minute)]

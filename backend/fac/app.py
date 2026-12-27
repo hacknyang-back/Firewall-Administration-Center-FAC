@@ -242,6 +242,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     async def _ve(_req, exc: ValidationError):
         return JSONResponse({"detail": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}, status_code=422)
 
+    @app.exception_handler(ids.ListDamaged)
+    async def _ld(_req, exc: ids.ListDamaged):
+        return JSONResponse({"detail": str(exc)}, status_code=503)
+
     @app.exception_handler(ValueError)
     async def _vale(_req, exc: ValueError):
         return JSONResponse({"detail": str(exc)}, status_code=400)

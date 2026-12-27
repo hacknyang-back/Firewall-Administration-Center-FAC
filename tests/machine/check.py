@@ -183,8 +183,9 @@ def fresh(src: Path):
 
 @step("an apply that nobody confirms goes back by itself")
 def unconfirmed():
+    sh("sysctl", "-qw", "net.ipv4.ip_forward=1")     # a router before FAC: that is what has to come back
     api, foreign, before = Api(password()), others(), traffic()
-    check(before["outside to lan"] is None or before["dmz to lan"], "the machine does not forward yet: nothing to compare")
+    check(before["outside to lan"] and before["dmz to lan"], f"the machine does not forward: nothing to compare {before}")
     v = api("/api/validate", {"target": "host"})
     check(v["ok"], v["errors"] if "errors" in v else v)
     r = api("/api/apply", {"target": "host", "confirm_timeout": 15, "message": "nobody confirms"})
@@ -195,8 +196,9 @@ def unconfirmed():
     st = api("/api/apply/status?target=host")
     check(st["last_event"]["type"] == "rolled_back" and st["last_event"]["ok"] and not st["alerts"], st["last_event"])
     check(not table() and others() == foreign, "something else than before is loaded")
-    check(sh("sysctl", "-n", "net.ipv4.ip_forward") == FORWARD[0], "forwarding is not what it was")
-    return {"while it waited": during, "after": st["last_event"]["reason"]}
+    check(sh("sysctl", "-n", "net.ipv4.ip_forward") == "1" and traffic() == before, "the traffic is not what it was")
+    sh("sysctl", "-qw", f"net.ipv4.ip_forward={FORWARD[0]}")
+    return {"before": before, "while it waited": during, "after": st["last_event"]["reason"]}
 
 
 @step("an apply that is confirmed does what the policy says")

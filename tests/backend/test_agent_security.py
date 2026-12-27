@@ -474,3 +474,18 @@ def test_never_block_list_is_respected_at_proposal_and_approval(app, monkeypatch
             tools.review(c, "propose_block_address", a.model_copy(update={"ip": ip}))
     with pytest.raises(tools.ToolError, match="protected address"):
         tools.execute(c, "propose_block_address", BLOCK, "ai:claude", "m", 60, None)
+
+
+def test_a_clock_that_jumps_does_not_hide_a_block_of_the_ai(app, monkeypatch):  # noqa: F811
+    """Up to the review of 0.6.0 the card said "expired" after a jump, and Stop experiment left the block in force."""
+    monkeypatch.setattr(session.ids.BlockManager, "_nft", staticmethod(lambda ns, changes: [None] * len(changes)))
+    monkeypatch.setattr(tools, "_blockable", lambda *a: None)
+    m = start(app)
+    m.call(m.token, "propose_block_address", BLOCK)
+    m.decide("admin", "p1", True)
+    until(lambda: m.view()["session"]["proposals"][0]["state"] == "active")
+    b, real = session.ids.BlockManager(m.c.data_dir), time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 7200)
+    assert m.view()["session"]["proposals"][0]["state"] == "active" and len(b.active("lab")) == 1
+    m.stop_experiment("admin")
+    assert m.view()["session"]["proposals"][0]["state"] == "rolled_back" and b.active("lab") == []

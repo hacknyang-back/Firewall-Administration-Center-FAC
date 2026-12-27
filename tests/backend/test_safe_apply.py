@@ -19,7 +19,7 @@ from fac.app import create_app
 from fac.appliers.forwarding import ForwardingApplier
 from fac.compiler.nft import compile_config, compile_lockdown, mgmt_access
 from fac.defaults import DEFAULT_CONFIG, default_config
-from fac.engine import network, runner, system
+from fac.engine import ids, live, network, runner, system
 from fac.engine.apply import Applier, ApplyManager, NftApplier
 from fac.models import FacConfig
 from fac.store import Store
@@ -479,3 +479,90 @@ def test_a_lab_cannot_touch_or_lose_the_real_configuration(data_dir):
     c2.app.state.auth_disabled = True
     assert c2.get("/api/config").json() == mine and c2.get("/api/config/draft").json()["active"]
     assert c2.delete("/api/config/draft", headers=H).json()["ok"] and c2.get("/api/config", headers=E).json() == mine
+
+
+# ---- found by the review of 0.6.0
+POL = {"name": "p", "src_zone": "LAN", "dst_zone": "WAN", "src": ["any"], "dst": ["any"], "service": ["any"]}
+
+
+def test_a_snapshot_that_does_not_load_is_compiled_again(host, monkeypatch):
+    """nft 1.0.2 prints some time windows in a form it refuses to read (time zones west of UTC)."""
+    am, _ = host
+    assert am.apply(confirm_timeout=0)["ok"]
+    before = live.shape(sh("nft", "list", "table", "inet", "fac").stdout)
+    cfg = am.store.candidate()
+    cfg.policies[0].enabled = False
+    am.store.save_candidate(cfg)
+    assert am.apply(confirm_timeout=30)["ok"]
+    saved = next(snap for a, snap in am.pending.snapshots if isinstance(a, NftApplier))
+    undo = fail_nft(monkeypatch, lambda a, i: saved in i)
+    r = am.rollback()
+    undo()
+    assert r["ok"] and state() == "loaded" and am.status()["alerts"] == [] and live.shape(sh("nft", "list", "table", "inet", "fac").stdout) == before
+
+
+def test_a_window_of_new_york_survives_a_rollback(host, monkeypatch):
+    am, _ = host
+    monkeypatch.setenv("TZ", "America/New_York"), time.tzset()
+    try:
+        cfg = am.store.candidate()
+        cfg.app_control = type(cfg.app_control).model_validate({"enabled": True, "rules": [
+            {"id": 1, "name": "night", "app": "youtube", "action": "block", "schedule": {"days": [], "start": "22:00", "end": "06:00"}}]})
+        am.store.save_candidate(cfg)
+        assert am.apply(confirm_timeout=0)["ok"] and "meta hour" in sh("nft", "list", "table", "inet", "fac").stdout
+        cfg.policies[0].enabled = False
+        am.store.save_candidate(cfg)
+        assert am.apply(confirm_timeout=30)["ok"] and am.rollback()["ok"]
+        assert am.status()["live"]["state"] == "loaded"
+    finally:
+        monkeypatch.undo(), time.tzset()
+
+
+def test_while_the_engines_are_switched_nothing_is_called_different(host, monkeypatch):
+    am, aux = host
+    assert am.apply(confirm_timeout=0)["ok"]
+    cfg, seen, aux.always = am.store.candidate(), [], True
+    cfg.policies[0].enabled = False
+    am.store.save_candidate(cfg)
+    look = lambda real: lambda *a, **k: (seen.append(am.status()["live"]["state"]), real(*a, **k))[1]  # noqa: E731
+    monkeypatch.setattr(aux, "apply", look(aux.apply)), monkeypatch.setattr(aux, "restore", look(aux.restore))
+    monkeypatch.setattr(aux, "restored", look(aux.restored))
+    assert am.apply(confirm_timeout=30)["ok"] and am.rollback()["ok"]
+    assert seen == ["loaded"] * 3
+
+
+def test_the_status_changes_at_once_when_fac_changed_the_rules(host):
+    am, _ = host
+    assert am.apply(confirm_timeout=0)["ok"] and am.status()["live"]["state"] == "loaded"
+    assert am.lockdown("host", am.store.candidate())["ok"] and am.status()["live"]["state"] == "lockdown"
+    assert am.apply(confirm_timeout=0)["ok"] and am.status()["live"]["state"] == "loaded"
+    assert am.disable()["ok"] and am.status()["live"]["state"] == "absent"
+
+
+def test_a_block_that_comes_during_a_load_is_in_the_new_table(host, monkeypatch):
+    am, _ = host
+    mon, real, late = ids.get_monitor(am.store.dir, "host"), NftApplier._load, []
+
+    def load(self, script, ns):
+        t = threading.Thread(target=lambda: mon.blocks.add("host", "198.51.100.9"))
+        late.append(t), t.start(), time.sleep(.3)
+        return real(self, script, ns)
+    assert am.apply(confirm_timeout=0)["ok"]
+    monkeypatch.setattr(NftApplier, "_load", load)
+    assert am.apply(confirm_timeout=0)["ok"]
+    [t.join() for t in late]
+    assert "198.51.100.9" in ids.kernel_set_elements(None)["fac_block4"]
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda c: c["policies"].insert(0, POL | {"id": 190, "action": "accept"}), False),
+    (lambda c: c["policies"].insert(0, POL | {"id": 190, "action": "drop"}), True),
+    (lambda c: c["policies"].remove(next(p for p in c["policies"] if p["action"] == "accept")), True),
+    (lambda c: c["policies"].remove(next(p for p in c["policies"] if p["action"] == "drop")), False),
+    (lambda c: next(p for p in c["policies"] if p["action"] == "drop").update(action="accept"), False)])
+def test_the_warning_about_open_connections_only_when_something_gets_stricter(change, says):
+    old = default_config().model_dump()
+    old["policies"].insert(1, POL | {"id": 191, "action": "drop"})
+    new = json.loads(json.dumps(old))
+    change(new)
+    assert bool(ApplyManager._tightened(FacConfig.model_validate(old), FacConfig.model_validate(new))) == says

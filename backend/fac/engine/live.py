@@ -18,6 +18,7 @@ from . import runner, system
 _LOCK = threading.Lock()
 _REFERENCE: dict[str, str] = {}          # sha256 of a script -> shape of its ruleset; the last few
 _LAST: dict[tuple, tuple[float, dict]] = {}
+_CHANGES = 0                             # how often FAC changed the ruleset: an answer from before a change is not kept
 FRESH_SEC = 3.0                          # several browser tabs ask for the same answer
 
 _LOAD = 'nft -f - && exec nft -s list table inet fac'
@@ -37,7 +38,9 @@ def shape(listing: str) -> str:
         if skip:
             skip = not s.endswith("}")
             continue
-        out.append(re.sub(r"counter packets \d+ bytes \d+", "counter", s))
+        s = re.sub(r"counter packets \d+ bytes \d+", "counter", s)
+        # nft prints values that merged into one as "{ 80-90 }" the first time and as "80-90" once that text was loaded again
+        out.append(re.sub(r"\{ ([^,{}]+) \}", r"\1", s))
     return "\n".join(out)
 
 
@@ -58,7 +61,9 @@ def _reference(script: str) -> tuple[str | None, str]:
 
 def forget() -> None:
     """The ruleset was just changed by FAC: the next question is asked anew."""
+    global _CHANGES
     with _LOCK:
+        _CHANGES += 1
         _LAST.clear()
 
 
@@ -68,6 +73,7 @@ def state(ns: str | None, script, key: object = None) -> dict:
     now = time.monotonic()
     with _LOCK:
         at, known = _LAST.get((ns, key), (0.0, {}))
+        changes = _CHANGES
     if known and now - at < FRESH_SEC:
         return known
     out = system.table_state(ns)
@@ -81,5 +87,6 @@ def state(ns: str | None, script, key: object = None) -> dict:
     with _LOCK:
         if len(_LAST) > 20:
             _LAST.clear()
-        _LAST[(ns, key)] = (now, out)
+        if changes == _CHANGES:
+            _LAST[(ns, key)] = (now, out)
     return out

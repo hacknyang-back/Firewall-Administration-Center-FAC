@@ -113,7 +113,6 @@ def not_evaluated(cfg: FacConfig) -> list[str]:
         ("app_control", cfg.app_control.enabled and (cfg.app_control.block_quic or any(
             r.enabled and r.action == "block" for r in cfg.app_control.rules))),
         ("dns_filter", cfg.dns_filter.enabled),
-        ("quarantine", cfg.ips.enabled and cfg.ips.active_response.enabled),
         ("inline_ips", cfg.ips.enabled and cfg.ips.mode == "ips" and (
             cfg.ips.inline_scope == "all" or any(p.ips and p.enabled for p in cfg.policies))),
     ) if on]
@@ -156,6 +155,9 @@ def simulate(cfg: FacConfig, pkt: Packet, route_lookup, iface_addr, own=(), bloc
     if cur["dst"] in own or iface_addr(out_if) == cur["dst"]:
         steps.append({"stage": "routing", "detail": f"{cur['dst']} is the firewall itself -> INPUT chain",
                       "packet": dict(cur)})
+        if blocked and (q := blocked(cur["src"], cur["dst"])):
+            steps.append({"stage": "filter", "hook": "input", "rule": q, "packet": dict(cur),
+                          "detail": f"{cur['src']} is on the block list -> only the management ports of the firewall answer"})
         return {"verdict": "local", "reason": "destined to firewall (input chain)", "steps": steps,
                 "original": original, "final": cur}
     steps.append({"stage": "routing", "detail": f"route lookup {cur['dst']} -> egress {out_if} (zone {out_zone or 'none'})",

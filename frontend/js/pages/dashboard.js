@@ -213,7 +213,7 @@ export async function renderDashboard(el, ctx) {
     const bad = st.live && st.live.expected && st.live.state !== 'loaded';   // confirmed, but the kernel does not run it
     const state = st.pending ? 'pending' : st.dirty ? 'dirty' : 'synced';
     kpis.set('cfg', { value: bad && !st.pending ? t('visor.live.' + st.live.state) : state === 'synced' ? t('dash.kSynced') : state === 'dirty' ? t('dash.kDirty') : t('dash.kPending'),
-      status: bad ? 'bad' : state === 'synced' ? 'ok' : 'warn', note: t('dash.kRuleset', { s: (st.live ? st.live.state === 'loaded' : d.ruleset_loaded) ? t('dash.loaded') : t('dash.notLoaded') }) + (st.running_revision ? ` · r${st.running_revision}` : '') });
+      status: bad ? 'bad' : state === 'synced' ? 'ok' : 'warn', note: t('dash.kRuleset', { s: (st.live ? ['loaded', 'changed'].includes(st.live.state) : d.ruleset_loaded) ? t('dash.loaded') : t('dash.notLoaded') }) + (st.running_revision ? ` · r${st.running_revision}` : '') });
     put(dirtyBox, st.dirty && !st.pending ? callout('warn', 'alert',
       h('div.row', h('div.grow', h('p', h('strong', t('dash.pendingTitle'))), h('p', t('dash.pendingText'))),
         btn(t('visor.validate'), { onclick: () => validateNow() }), btn(t('visor.apply'), { kind: 'primary', onclick: () => applyDialog() }))) : '');

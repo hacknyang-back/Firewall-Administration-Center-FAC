@@ -137,3 +137,27 @@ def test_the_answer_sheet_itself():
     assert in_window({"days": [], "start": "00:00", "end": "23:59"}, 1439)
     a = answer({**BASE, "policies": [pol(action="drop", enabled=False), pol(id=2)]}, Pkt("ens34", "192.168.0.5", "198.51.100.7", "tcp", 5, 80), make.WORLD)
     assert (a.verdict, a.rule) == ("accept", "fac:pol:2")
+
+
+@pytest.mark.parametrize("clock", [False, True])
+def test_a_ruleset_reads_the_same_after_its_own_listing_was_loaded(wire, clock):
+    """That is what a rollback does. Up to the review of 0.6.0 values that merged ("80" and "80-90") made it look different."""
+    from random import Random
+
+    from fac.engine import live
+    from truth.wire import _sh
+    odd = same = 0
+    for n in range(40):
+        try:
+            script = compile_config(FacConfig.model_validate(make.config(Random(f"list:{n}"), apps=clock))).script
+        except CompileError:
+            continue
+        if wire.load(script):
+            continue
+        first = _sh("nft", "list", "table", "inet", "fac", ns=wire.fw).stdout
+        if wire.load("table inet fac\ndelete table inet fac\n" + first):
+            odd += 1            # nft 1.0.2 and its hours: then the configuration is compiled again (test_safe_apply.py)
+            continue
+        assert live.shape(_sh("nft", "list", "table", "inet", "fac", ns=wire.fw).stdout) == live.shape(first)
+        same += 1
+    assert same > 25 and (clock or not odd)

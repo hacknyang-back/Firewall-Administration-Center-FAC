@@ -26,7 +26,7 @@ def test_the_kernel_fills_a_damaged_list(blocks):
 def test_when_neither_can_be_read_nothing_is_written_or_released(blocks):
     blocks.answer = runner.CmdResult(["nft"], 1, "", "nft: Cannot allocate memory", 1, 0.0)
     for call in (lambda: blocks._load("host"), lambda: blocks.resync("host"), lambda: blocks.prune("host")):
-        with pytest.raises(RuntimeError, match="nothing was changed"):
+        with pytest.raises(ids.ListDamaged, match="nothing was changed"):
             call()
     assert blocks._path("host").read_text() == '{"active": {"fac_bl'
 
