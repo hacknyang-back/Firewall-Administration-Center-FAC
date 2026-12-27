@@ -206,6 +206,7 @@ class ApplyManager:
         self.lock = threading.RLock()
         self.last_event: dict | None = None
         self.alerts: dict[str, dict] = {}  # target -> a restore that did not (fully) succeed; stays until it does
+        self._scripts: dict[tuple, tuple[float, str | None]] = {}  # what ``live`` compares with, by configuration
         _MANAGERS[str(Path(store.dir).resolve())] = self
 
     def _ctx(self, user: str, target: str) -> ApplyContext:
@@ -308,7 +309,8 @@ class ApplyManager:
             return []
         rest = iter(new)
         kept = all(any(x == y for y in rest) for x in old)  # every old rule is still there, in the same order
-        added = [r for r in new if r not in old]
+        known = set(old)
+        added = [r for r in new if r not in known]
         same = kept and all(" accept " in r for r in added) \
             and (prev.settings.default_forward_policy, cfg.settings.default_forward_policy) != ("accept", "drop")
         return [] if same else ["a stricter policy"]
@@ -720,15 +722,23 @@ class ApplyManager:
         p = self.pending
         path = self.store._running_path(target)
 
-        def script() -> str | None:
-            cfg = FacConfig.model_validate(p.config) if p and p.target == target else self.store.running_or_none(target)
-            return for_target(compile_config(cfg).script, target) if cfg else None
         try:
             stamp = path.stat().st_mtime_ns
         except OSError:
             stamp = None
+        key = (str(path), stamp, p.id if p else None)
+
+        def script() -> str | None:
+            """Open pages ask every few seconds. The same configuration gives the same ruleset for a minute: what a script
+            depends on besides (the clock for a daylight-saving change, the abilities of the kernel) is asked again then."""
+            at, text = self._scripts.get(key, (None, None))
+            if at is None or time.monotonic() - at > 60:
+                cfg = FacConfig.model_validate(p.config) if p and p.target == target else self.store.running_or_none(target)
+                text = for_target(compile_config(cfg).script, target) if cfg else None
+                self._scripts = {k: v for k, v in list(self._scripts.items())[-3:] if k != key} | {key: (time.monotonic(), text)}
+            return text
         try:
-            return live.state(target_ns(target), script, (str(path), stamp, p.id if p else None))
+            return live.state(target_ns(target), script, key)
         except CompileError as e:
             return {"state": "unknown", "error": str(e)}
 

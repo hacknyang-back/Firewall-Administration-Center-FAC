@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Real root, but with network and mount namespaces of its own (only on test machines): sudo tests/machine/apart.sh <program> ...
+exec unshare -nm --propagation private --kill-child bash -c 'mount -t tmpfs none /run && mkdir -p /run/netns && ip link set lo up && exec "$@"' _ "$@"

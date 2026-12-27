@@ -16,7 +16,7 @@ import ipaddress
 import re
 from dataclasses import dataclass, field
 
-from ..models import AddressObject, FacConfig, NatRule, Policy, _net
+from ..models import AddressObject, FacConfig, NatRule, Policy, ServiceObject, _net
 
 TABLE = "fac"
 IPS_MARK = "0x00000001"
@@ -61,9 +61,17 @@ def merged(nets: list[str]) -> list[str]:
 class AddressResolver:
     def __init__(self, objects: list[AddressObject]):
         self.by_name = {o.name: o for o in objects}
+        self._known: dict[tuple, tuple | None] = {}     # a large rule set names the same few objects again and again
 
     def expand(self, names: list[str], _depth: int = 0) -> tuple[list[str], list[str]] | None:
         """Return (ipv4_elems, ipv6_elems); None means 'any'."""
+        key = tuple(names)
+        if key not in self._known:
+            self._known[key] = self._expand(names, _depth)
+        r = self._known[key]
+        return r and (list(r[0]), list(r[1]))
+
+    def _expand(self, names: list[str], _depth: int) -> tuple[list[str], list[str]] | None:
         if _depth > 8:
             raise CompileError("address group nesting too deep")
         if "any" in names:
@@ -108,11 +116,10 @@ def _zone_ifaces(cfg: FacConfig, zone: str) -> list[str] | None:
     raise CompileError(f"unknown zone {zone}")
 
 
-def _service_matches(cfg: FacConfig, names: list[str]) -> list[str]:
-    """Return a list of L4 match fragments (one rule per fragment). [''] = any."""
+def _service_matches(by: dict[str, ServiceObject], names: list[str]) -> list[str]:
+    """Return a list of L4 match fragments (one rule per fragment). [''] = any. ``by``: the services by name."""
     if "any" in names:
         return [""]
-    by = {s.name: s for s in cfg.services}
     tcp: list[str] = []
     udp: list[str] = []
     frags: list[str] = []
@@ -151,7 +158,7 @@ def _verdict(p: Policy, cfg: FacConfig) -> str:
     return "drop"
 
 
-def compile_policy(p: Policy, cfg: FacConfig, res: AddressResolver) -> list[str]:
+def compile_policy(p: Policy, cfg: FacConfig, res: AddressResolver, services: dict[str, ServiceObject]) -> list[str]:
     if not p.enabled:
         return []
     base: list[str] = []
@@ -184,7 +191,7 @@ def compile_policy(p: Policy, cfg: FacConfig, res: AddressResolver) -> list[str]
     if src is None and dst is None:
         fams = [("", [])]
     rules: list[str] = []
-    svc = _service_matches(cfg, p.service)
+    svc = _service_matches(services, p.service)
     verdict = _verdict(p, cfg)
     for fam, addr in fams:
         for frag in svc:
@@ -342,8 +349,9 @@ def compile_config(cfg: FacConfig) -> CompileResult:
     st = cfg.settings
 
     fwd: list[str] = []
+    services = {s.name: s for s in cfg.services}
     for p in cfg.policies:
-        rules = compile_policy(p, cfg, res)
+        rules = compile_policy(p, cfg, res, services)
         for r in rules:
             fwd.append(r)
             out.rules.append(CompiledRule("log" if '"fac:log:' in r else "pol", p.id, "forward", r))

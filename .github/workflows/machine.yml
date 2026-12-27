@@ -1,0 +1,96 @@
+# Machines that are thrown away afterwards: what cannot be tested in network namespaces (apt, systemd, the firewall of a whole
+# machine, an upgrade, real root). Nothing is published from here and no secret is used.
+name: machine
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "machine, tests, score, bench or screen (empty: all)"
+        default: ""
+  push:
+    branches: ["feat/**"]
+    paths: [".github/workflows/machine.yml", "tests/machine/**", "install.sh", "deploy/**"]
+permissions:
+  contents: read
+concurrency:
+  group: machine-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  BEFORE: v0.5.1
+
+jobs:
+  machine:
+    if: ${{ !inputs.only || inputs.only == 'machine' }}
+    strategy:
+      fail-fast: false
+      matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: git worktree add --detach ../before "$BEFORE"
+      - run: sudo python3 tests/machine/check.py --old ../before --out machine.json --this-is-a-disposable-machine
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: "machine-${{ matrix.os }}", path: machine.json}
+
+  tests:
+    if: ${{ !inputs.only || inputs.only == 'tests' }}
+    strategy:
+      fail-fast: false
+      matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: tests/machine/prepare.sh
+      # real root, and network and mount namespaces of its own: the machine keeps its network whatever a test does
+      - run: sudo tests/machine/apart.sh .venv/bin/python -m pytest -p no:cacheprovider tests/backend tests/test_content.py -q -ra
+
+  score:
+    if: ${{ !inputs.only || inputs.only == 'score' }}
+    strategy:
+      fail-fast: false
+      matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: tests/machine/prepare.sh
+      - run: sudo env FAC_APART=1 tests/truth/score.sh score
+      - run: sudo tests/machine/apart.sh .venv/bin/python tests/truth/attacks.py --rounds 5 --seed 11 --out score/attacks.json
+      - run: sudo tests/machine/apart.sh .venv/bin/python tests/truth/attacks.py --rounds 3 --seed 12 --resolver --out score/attacks-resolver.json
+      - run: sudo tests/machine/apart.sh .venv/bin/python tests/rule_model.py --minutes 20 --seed 31 --out score/broken
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: "score-${{ matrix.os }}", path: score}
+
+  bench:
+    if: ${{ !inputs.only || inputs.only == 'bench' }}
+    strategy:
+      fail-fast: false
+      matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: tests/machine/prepare.sh
+      - run: git worktree add --detach ../before "$BEFORE" && ln -s "$PWD/.venv" ../before/.venv
+      - run: sudo tests/machine/apart.sh .venv/bin/python tests/bench/bench.py --rounds 9 --out bench.json before=../before after=.
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: "bench-${{ matrix.os }}", path: bench.json}
+
+  screen:
+    if: ${{ !inputs.only || inputs.only == 'screen' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: tests/machine/prepare.sh
+      - run: .venv/bin/python -m pytest -p no:cacheprovider tests/e2e -q -ra
