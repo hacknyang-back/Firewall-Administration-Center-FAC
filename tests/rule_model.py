@@ -493,8 +493,8 @@ class Play:
                 self.blocked[HOSTS[a[0]]] = True
                 if not self.touched and not self._in_kernel(HOSTS[a[0]]):
                     self._fail(f"{HOSTS[a[0]]} is said to be blocked, the kernel does not have it")
-            elif r and said is not None:
-                self.blocked[HOSTS[a[0]]] = said        # refused; after an error (no r) the list tells
+            elif r and said:
+                self.blocked[HOSTS[a[0]]] = said        # still blocked from before; one that was free is on the list now, "not applied"
         elif what == "unblock":
             r, said = None, self.blocked.pop(HOSTS[a[0]], None)
             try:

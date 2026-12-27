@@ -92,11 +92,15 @@ def swap_status(page, handler):
 def test_reads_that_hang_hold_back_neither_the_next_page_nor_the_apply_dialog_nor_the_login(pg, base):
     """What a page left unanswered is not in the way of the next one, of the apply dialog or of a new login."""
     held = []
+    # one page only: reads of the dashboard that are still under way after the login would be held, too, and take the last turn
+    pg.goto(base + "/#/policies")
+    pg.reload()
+    pg.get_by_text("LAN-to-Internet-Web").first.wait_for()
     for part in ("security", "analytics", "dns", "vpn", "qos", "agent"):
-        pg.route(f"**/api/{part}/**", lambda r: held.append(r))
+        pg.route(f"**/api/{part}/**", lambda r: held.append(r) if held or "#/threats" in pg.url else r.continue_())
     pg.goto(base + "/#/threats")
     pg.wait_for_timeout(1500)
-    assert len(held) >= 4
+    assert len(held) == 4             # what one page may ask at once
     pg.set_default_timeout(5000)      # the reads above end after 30 s only
     pg.locator(".visor .vbtn").last.click()
     pg.locator(".modal :focus").wait_for()   # the dialog takes the keyboard a moment after it is drawn
