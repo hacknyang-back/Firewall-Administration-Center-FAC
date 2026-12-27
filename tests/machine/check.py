@@ -134,7 +134,7 @@ def build():
     # Docker on the test machine drops everything that is forwarded: this is a test of FAC, not of the two together
     sh("systemctl", "stop", "docker.socket", "docker", ok=False)
     sh("iptables", "-P", "FORWARD", "ACCEPT", ok=False)
-    sh("nft", "-f", "-", input='table inet other { chain watch { type filter hook input priority 10; policy accept; tcp dport 9 counter drop comment "not of FAC" } }\n')
+    sh("nft", "-f", "-", input='table inet other {\n chain watch {\n  type filter hook input priority 10; policy accept;\n  tcp dport 9 counter drop comment "not of FAC"\n }\n}\n')
     sh("systemd-run", "--on-active=2400", "--unit=fac-safety", "nft", "delete", "table", "inet", "fac")     # the machine always comes back
     time.sleep(1)
 
@@ -339,8 +339,8 @@ def main() -> int:
         ap.error("FAC is installed here: this is no disposable machine")
     old = o.old.resolve()
     sh("sysctl", "-qw", "net.ipv4.ip_forward=0")
-    build()
     try:
+        build()
         if fresh(HERE):
             unconfirmed() and confirmed() and outside_rule()
             killed()

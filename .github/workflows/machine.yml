@@ -2,6 +2,7 @@
 # machine, an upgrade, real root). Nothing is published from here and no secret is used.
 # Plain "git clone": this repository uses SHA-256 object names, and actions/checkout v4 fetched it as SHA-1 and failed.
 name: machine
+# A push runs everything, or one job with a line "only: machine" in the commit message.
 on:
   workflow_dispatch:
     inputs:
@@ -13,15 +14,12 @@ on:
     paths: [".github/workflows/machine.yml", "tests/machine/**", "install.sh", "deploy/**"]
 permissions:
   contents: read
-concurrency:
-  group: machine-${{ github.ref }}
-  cancel-in-progress: true
 env:
   BEFORE: v0.5.1
 
 jobs:
   machine:
-    if: ${{ !inputs.only || inputs.only == 'machine' }}
+    if: ${{ inputs.only == 'machine' || contains(github.event.head_commit.message, 'only: machine') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -36,7 +34,7 @@ jobs:
         with: {name: "machine-${{ matrix.os }}", path: machine.json}
 
   tests:
-    if: ${{ !inputs.only || inputs.only == 'tests' }}
+    if: ${{ inputs.only == 'tests' || contains(github.event.head_commit.message, 'only: tests') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -49,7 +47,7 @@ jobs:
       - run: sudo tests/machine/apart.sh .venv/bin/python -m pytest -p no:cacheprovider tests/backend tests/test_content.py -q -ra
 
   score:
-    if: ${{ !inputs.only || inputs.only == 'score' }}
+    if: ${{ inputs.only == 'score' || contains(github.event.head_commit.message, 'only: score') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -67,7 +65,7 @@ jobs:
         with: {name: "score-${{ matrix.os }}", path: score}
 
   bench:
-    if: ${{ !inputs.only || inputs.only == 'bench' }}
+    if: ${{ inputs.only == 'bench' || contains(github.event.head_commit.message, 'only: bench') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -83,7 +81,7 @@ jobs:
         with: {name: "bench-${{ matrix.os }}", path: bench.json}
 
   screen:
-    if: ${{ !inputs.only || inputs.only == 'screen' }}
+    if: ${{ inputs.only == 'screen' || contains(github.event.head_commit.message, 'only: screen') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
