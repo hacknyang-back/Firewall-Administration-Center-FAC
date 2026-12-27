@@ -1,5 +1,6 @@
 # Machines that are thrown away afterwards: what cannot be tested in network namespaces (apt, systemd, the firewall of a whole
 # machine, an upgrade, real root). Nothing is published from here and no secret is used.
+# Plain "git clone": this repository uses SHA-256 object names, and actions/checkout v4 fetched it as SHA-1 and failed.
 name: machine
 on:
   workflow_dispatch:
@@ -27,8 +28,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {fetch-depth: 0, persist-credentials: false}
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git checkout -q --detach "$GITHUB_SHA"
       - run: git worktree add --detach ../before "$BEFORE"
       - run: sudo python3 tests/machine/check.py --old ../before --out machine.json --this-is-a-disposable-machine
       - if: always()
@@ -43,8 +43,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {fetch-depth: 0, persist-credentials: false}
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git checkout -q --detach "$GITHUB_SHA"
       - run: tests/machine/prepare.sh
       # real root, and network and mount namespaces of its own: the machine keeps its network whatever a test does
       - run: sudo tests/machine/apart.sh .venv/bin/python -m pytest -p no:cacheprovider tests/backend tests/test_content.py -q -ra
@@ -57,8 +56,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {fetch-depth: 0, persist-credentials: false}
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git checkout -q --detach "$GITHUB_SHA"
       - run: tests/machine/prepare.sh
       - run: sudo env FAC_APART=1 tests/truth/score.sh score
       - run: sudo tests/machine/apart.sh .venv/bin/python tests/truth/attacks.py --rounds 5 --seed 11 --out score/attacks.json
@@ -76,8 +74,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {fetch-depth: 0, persist-credentials: false}
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git checkout -q --detach "$GITHUB_SHA"
       - run: tests/machine/prepare.sh
       - run: git worktree add --detach ../before "$BEFORE" && ln -s "$PWD/.venv" ../before/.venv
       - run: sudo tests/machine/apart.sh .venv/bin/python tests/bench/bench.py --rounds 9 --out bench.json before=../before after=.
@@ -90,7 +87,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {fetch-depth: 0, persist-credentials: false}
+      - run: git clone -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . && git checkout -q --detach "$GITHUB_SHA"
       - run: tests/machine/prepare.sh
       - run: .venv/bin/python -m pytest -p no:cacheprovider tests/e2e -q -ra
