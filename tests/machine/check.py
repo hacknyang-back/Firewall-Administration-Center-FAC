@@ -13,8 +13,10 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -299,8 +301,11 @@ def failed_upgrade(new: Path, old: Path):
     wait(answers, 60, "the version before does not start on the data of the new one")
     kept()
     was, pid = table(), sh("systemctl", "show", "-p", "MainPID", "--value", "fac")
-    bad = subprocess.run(["bash", str(new / "install.sh"), "--no-rules", "--skip-packages"], cwd="/", capture_output=True, text=True, timeout=600,
-                         env={**os.environ, "PIP_INDEX_URL": "http://127.0.0.1:9/", "PIP_RETRIES": "0", "PIP_CONFIG_FILE": "/dev/null"})
+    broken = Path(tempfile.mkdtemp()) / "fac"      # this version, but it needs a package that cannot be fetched
+    shutil.copytree(new, broken, symlinks=True, ignore=shutil.ignore_patterns(".git", ".venv"))
+    with open(broken / "requirements.txt", "a") as f:
+        f.write("\nfac-no-such-package==1\n")
+    bad = subprocess.run(["bash", str(broken / "install.sh"), "--no-rules", "--skip-packages"], cwd="/", capture_output=True, text=True, timeout=600)
     check(bad.returncode != 0, "the installer did not notice that the packages could not be fetched")
     check(answers() and sh("systemctl", "show", "-p", "MainPID", "--value", "fac") == pid and table() == was, "the running firewall was touched")
     between = installed_version()
