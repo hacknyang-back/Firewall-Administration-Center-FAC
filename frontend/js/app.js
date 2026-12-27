@@ -94,8 +94,10 @@ function renderVisor(st) {
   renderBanner(st);
   // "running = candidate" is only true when the kernel really has FAC's rules
   const off = st.live && st.live.state !== 'loaded';
-  const label = st.lost ? t('visor.lost') : st.pending ? t('visor.pending') : off && (st.live.expected || !st.dirty) ? t('visor.live.' + st.live.state) : st.dirty ? t('visor.dirty') : t('visor.synced');
-  const key = [label, !!st.pending, !!st.dirty, target.get(), getLang()].join('|');
+  // ... and that holds while a change waits for the confirm, too: then the kernel has to hold the waiting rules
+  const label = st.lost ? t('visor.lost') : off && (st.pending || st.live.expected || !st.dirty) ? t('visor.live.' + st.live.state) : st.pending ? t('visor.pending') : st.dirty ? t('visor.dirty') : t('visor.synced');
+  const again = off && st.live.expected && !st.lost && ['changed', 'absent'].includes(st.live.state);   // applying puts it right
+  const key = [label, !!st.pending, !!st.dirty, again, target.get(), getLang()].join('|');
   if (v.dataset.key === key) return;   // unchanged: keep the buttons (and the keyboard focus on them)
   v.dataset.key = key;
   v.className = 'visor';
@@ -103,10 +105,12 @@ function renderVisor(st) {
   const prompt = h('span.prompt', '>_');
   if (st.pending) {
     v.classList.add('pending');
+    v.classList.toggle('off', !!off && !st.lost);
     v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label),
       h('button.vbtn.primary', { type: 'button', onclick: countdownModal, 'aria-label': t('pending.confirm') }, h('span.full', t('pending.confirm')), h('span.short', t('common.confirm'))));
-  } else if (st.dirty) {
-    v.classList.add('dirty');
+  } else if (st.dirty || again) {
+    v.classList.toggle('dirty', !!st.dirty);
+    v.classList.toggle('off', again);
     const vb = h('button.vbtn', { type: 'button', onclick: () => validateNow().catch((e) => toast(String(e.message), 'error')) }, t('visor.validate'));
     const ab = h('button.vbtn.primary', { type: 'button', onclick: () => applyDialog().catch((e) => toast(String(e.message), 'error')), 'aria-label': `${t('visor.apply')} → ${t('target.' + target.get())}` },
       t('visor.apply'), h('span.vtgt', ' → ' + t('target.' + target.get())));

@@ -3,7 +3,7 @@
 | 항목 / Item | 값 / Value |
 | --- | --- |
 | 원본 / Source | `docs/brand/aegis-card.webp` (300×300): HackNyang 홈페이지의 Aegis 카드 그림. https://hacknyang-back.github.io/img/face/aegis.webp 에서 2026-12-26에 받았습니다 |
-| 만든 방법 / How the pictures were made | `python3 scripts/brand_crop.py`가 홈페이지와 같은 굵기와 색(`#f2545b`, `#3b2519`)의 둥근 테두리를 두르고 줄입니다. 그림은 다시 그리거나 색을 바꾸지 않았습니다. 탭 아이콘만 얼굴을 가까이 잡았습니다(`FACE`, 위의 8px은 테두리에 가려집니다) |
+| 만든 방법 / How the pictures were made | `python3 scripts/brand_crop.py`가 홈페이지와 같은 굵기와 색(`#f2545b`, `#3b2519`)의 둥근 테두리를 두르고 줄입니다. 그림은 다시 그리거나 색을 바꾸지 않았습니다. 탭 아이콘만 얼굴을 가까이 잡았습니다(`FACE`, 그림 안에서만 자릅니다) |
 | 권리 / Rights | HackNyang. Apache-2.0에 들어 있지 않습니다(`BRAND.md`) |
 
 ## SHA-256
@@ -14,8 +14,8 @@
 | `docs/brand/aegis.png` | `037e4d01ec6dcf37a9b9c02f819632f386b9c72d4bfb0edaab81768e8bb07bcc` |
 | `frontend/img/aegis-176.png` | `0b6cec2c547517b68b4e846c4640242aec12c10186227bc7664ef4a0b3339782` |
 | `frontend/img/aegis-352.png` | `037e4d01ec6dcf37a9b9c02f819632f386b9c72d4bfb0edaab81768e8bb07bcc` |
-| `frontend/img/aegis-32.png` | `f151c41a5261ddfc0a6e87b5f478833159e7f162662136b892ce3de1ee6ac4d0` |
-| `frontend/img/aegis-tab-64.png` | `b0caafbb7fca22b2861fcad15ad6d2d170b6d720251c9631e7bbeb04953db552` |
+| `frontend/img/aegis-32.png` | `af3659f46841759b2e4ca7ad98d76fa569a267c8d718eaef757a1d784ef004c9` |
+| `frontend/img/aegis-tab-64.png` | `44bac2165bb2a05d9c452d99b10e17c27f0d1e5982deb413aee08fc39a2d7e25` |
 
 PNG 파일의 바이트는 Pillow 버전에 따라 다를 수 있습니다. 위의 값은 Pillow 9.0.1(Ubuntu 22.04의 `python3-pil`)로 만든 것입니다.
 

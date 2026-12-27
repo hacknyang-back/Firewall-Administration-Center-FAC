@@ -216,6 +216,21 @@ def test_a_protective_block_stays_visible_with_a_way_out(pg, base):
     assert sent == [{"target": "host"}]
 
 
+def test_the_status_bar_says_when_the_kernel_holds_other_rules(pg, base):
+    """Also while a change waits for its confirm; and with nothing to apply there is still a way to put it right."""
+    now, bar = time.time(), pg.locator(".visor")
+    status(pg, live={"state": "changed", "expected": True}, dirty=False)
+    pg.wait_for_selector(".visor.off")
+    assert "Kernel rules differ" in bar.inner_text()
+    bar.locator(".vbtn.primary").click()
+    pg.get_by_role("dialog").wait_for()
+    pg.keyboard.press("Escape")
+    status(pg, live={"state": "changed", "expected": True}, now=now, pending={"id": "abc", "target": "host", "started": now, "deadline": now + 40, "remaining": 40,
+                                                                             "user": "admin", "message": "", "steps": []})
+    pg.wait_for_selector(".visor.off.pending")
+    assert "Kernel rules differ" in bar.inner_text() and bar.get_by_role("button", name="Confirm (commit)").count() == 1
+
+
 def test_confirm_names_its_apply_retries_on_a_new_connection_and_counts_down_alone(pg, base):
     now = time.time()
     pend = {"id": "abc", "target": "host", "started": now, "deadline": now + 40, "remaining": 40, "user": "admin", "message": "", "steps": []}

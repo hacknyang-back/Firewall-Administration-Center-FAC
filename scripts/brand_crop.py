@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 RING, INK = "#f2545b", "#3b2519"        # --c of .c-aegis and --ink of the home page
-FACE = (44, -8, 264, 212)               # the whole head with both ears, centred, inside a circle (the 8 px above the picture lie under the ring)
+FACE = (48, 0, 260, 212)                # the whole head with both ears, centred; inside the picture (above it there is only black)
 BIG = 1408                              # work size: every picture below is a downscale of it
 
 
