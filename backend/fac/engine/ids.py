@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import os
 import re
 import shlex
@@ -216,6 +217,9 @@ def _in(ip: str, nets: list[str]) -> bool:
     return False
 
 
+log = logging.getLogger("fac")
+
+
 def block_reason(alert: dict, cfg: FacConfig) -> str | None:
     """Why this alert should block, or None."""
     from . import appctl
@@ -367,6 +371,27 @@ def holds_connections(set_name: str) -> bool:
     return bool(re.search(r"^fac_cut|_c[46]$", set_name))
 
 
+try:
+    _BOOT = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+except OSError:  # pragma: no cover
+    _BOOT = ""
+
+
+def seconds_left(entry: dict) -> float | None:
+    """Until a block ends; None = it stays. The kernel counts its own seconds, so a clock that is set (NTP, by hand) must not
+    end a block in the list that is still in force, or keep one there that is over. After a reboot only the date is left."""
+    if not entry.get("expires"):
+        return None
+    if entry.get("boot") == _BOOT and entry.get("until"):
+        return entry["until"] - time.monotonic()
+    return entry["expires"] - time.time()
+
+
+def _over(entry: dict) -> bool:
+    left = seconds_left(entry)
+    return left is not None and left <= 0
+
+
 def element(entry: dict) -> str:
     """The nft set element of a block: an address, or for a cut connection the pair / pair with protocol and port."""
     if not entry.get("client"):
@@ -392,15 +417,45 @@ class BlockManager:
         return self.dir / f"blocks-{target}.json"
 
     def _load(self, target: str) -> dict:
+        p = self._path(target)
         try:
-            return json.loads(self._path(target).read_text())
-        except (OSError, ValueError):
+            st = json.loads(p.read_text())
+            if isinstance(st["active"], dict) and isinstance(st["history"], list):
+                return st
+            raise ValueError("not a list of blocks")
+        except FileNotFoundError:
             return {"active": {}, "history": []}
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            return self._adopt(target, e)
+
+    def _adopt(self, target: str, why: Exception) -> dict:
+        """The list cannot be read: "unreadable" is not "nothing is blocked". The kernel still knows the blocks, so they are
+        taken from there, and the damaged file is kept."""
+        log.error("the list of blocks of %s is damaged (%s); it is made again from the kernel", target, why)
+        now, active = time.time(), {}
+        for name, els in _kernel_timeouts(_ns(target)).items():
+            for el, left in els.items() if re.match(r"^fac_(block|cut)[46]$", name) else ():
+                client, _, ip = el.rpartition(" . ")
+                e = {"ip": ip, "set": name, "reason": "the list was damaged, this block was found in the kernel", "source": "auto" if client else "manual",
+                     "since": now, "expires": now + left if left else None, "until": time.monotonic() + left if left else None, "boot": _BOOT, "timeout": left or 0,
+                     "app": None, "user": "system", "sid": None, "signature": None, "applied": True, "error": None}
+                e |= {"client": client, "proto": None, "port": None} if client else {}
+                active[self._key(e)] = e
+        st = {"active": active, "history": [{**e, "event": "block", "time": now} for e in active.values()]}
+        try:
+            os.replace(self._path(target), self._path(target).with_suffix(".damaged"))
+            self._save(target, st)
+        except OSError as e:
+            log.error("the list of blocks was not written: %s", e)
+        return st
 
     def _save(self, target: str, st: dict) -> None:
         st["history"] = st["history"][-1000:]
         tmp = self._path(target).with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-        tmp.write_text(json.dumps(st))
+        with open(tmp, "w") as f:
+            f.write(json.dumps(st))
+            f.flush()
+            os.fsync(f.fileno())  # a power loss leaves the old or the new list, never an empty one
         tmp.replace(self._path(target))
 
     @staticmethod
@@ -447,7 +502,7 @@ class BlockManager:
                 raise ValueError("invalid set for this address family")
             t, al = i["timeout"], i.get("alert") or {}
             e = {"ip": str(a), "set": name, "reason": i["reason"], "source": source, "since": now,
-                 "expires": now + t if t else None, "timeout": t, "app": i.get("app"), "user": user,
+                 "expires": now + t if t else None, "until": time.monotonic() + t if t else None, "boot": _BOOT, "timeout": t, "app": i.get("app"), "user": user,
                  "sid": al.get("sid"), "signature": al.get("signature"), "applied": True, "error": None}
             if c:
                 e.update(client=str(ipaddress.ip_address(c["client"])), proto=c["proto"], port=int(c["port"]))
@@ -455,7 +510,7 @@ class BlockManager:
         with self.lock:
             st = self._load(target)
             if new_only:
-                old = {k: e for k, e in st["active"].items() if not e.get("expires") or e["expires"] > now}
+                old = {k: e for k, e in st["active"].items() if not _over(e)}
                 entries = {k: e for k, e in entries.items() if k not in old}
             if not entries:
                 return []
@@ -466,6 +521,10 @@ class BlockManager:
                                [("add", e, e["timeout"]) for _, e in put])
             for (_, e), err in zip(put, errors[len(errors) - len(put):]):
                 e.update(applied=err is None, error=err)
+            stuck = [e for e, err in zip([e for e in evicted if self._key(e) not in entries], errors) if err]
+            for e in stuck:  # still blocked in the kernel: it stays on the list, the next one makes room again
+                st["active"].setdefault(self._key(e), e)
+            evicted = [e for e in evicted if not any(e is x for x in stuck)]
             st["history"] += [{**e, "event": "block", "time": now} for e in entries.values()]
             st["history"] += [{**e, "event": "expired", "time": now} for e in evicted]
             self._save(target, st)
@@ -529,9 +588,9 @@ class BlockManager:
             st = self._load(target)
             changed = False
             for k, e in list(st["active"].items()):
-                if e.get("expires") and e["expires"] <= now:
+                if _over(e):
                     del st["active"][k]
-                    st["history"].append({**e, "event": "expired", "time": e["expires"]})
+                    st["history"].append({**e, "event": "expired", "time": min(now, e["expires"])})
                     changed = True
             if changed:
                 self._save(target, st)
@@ -544,7 +603,7 @@ class BlockManager:
         active = []
         for e in st["active"].values():
             active.append({**e, "in_kernel": element(e) in kernel.get(e["set"], set()),
-                           "remaining": max(0, int(e["expires"] - time.time())) if e.get("expires") else None})
+                           "remaining": None if (left := seconds_left(e)) is None else max(0, int(left))})
         known = {(e["set"], e["ip"]) for e in active}
         foreign = [{"set": s, "ip": ip} for s, ips in kernel.items() for ip in ips
                    if (s, ip) not in known and s.startswith("fac_block")]
@@ -555,9 +614,22 @@ class BlockManager:
     def is_blocked(self, target: str, ip: str, set_name: str | None = None) -> bool:
         with self.lock:
             st = self._load(target)
-        now = time.time()
-        return any(e["ip"] == ip and (set_name is None or e["set"] == set_name)
-                   and (not e.get("expires") or e["expires"] > now) for e in st["active"].values())
+        return any(e["ip"] == ip and (set_name is None or e["set"] == set_name) and not _over(e) for e in st["active"].values())
+
+    def script(self, target: str, never_block: list[str], table: str) -> str:
+        """nft lines that put the blocks of the list into the ruleset ``table``: as far as it has the sets, without automatic
+        blocks of addresses that must not be blocked (any more). :meth:`resync` does the bookkeeping afterwards."""
+        with self.lock:
+            st = self._load(target)
+        sets: dict[str, list[str]] = {}
+        for e in st["active"].values():
+            if _over(e) or not re.match(SET_RE, e["set"]) or f"set {e['set']} {{" not in table:
+                continue
+            if e["source"] == "auto" and (_in(e["ip"], never_block) or _in(e.get("client") or "", never_block)):
+                continue
+            left = seconds_left(e)
+            sets.setdefault(e["set"], []).append(element(e) + (f" timeout {max(1, round(left))}s" if left else ""))
+        return "".join(f"add element inet fac {s} {{ {', '.join(els)} }}\n" for s, els in sets.items())
 
     def resync(self, target: str, never_block: list[str] | None = None) -> dict:
         """Make the sets in the kernel match the list. The FAC table was replaced (its sets are empty) or an
@@ -588,11 +660,29 @@ class BlockManager:
             drop = len(changes)
             for e in st["active"].values():
                 if not kernel or e["set"] in kernel and element(e) not in kernel[e["set"]]:
-                    changes.append(("add", e, int(e["expires"] - now) if e.get("expires") else 0))
+                    changes.append(("add", e, max(1, round(left)) if (left := seconds_left(e)) else 0))
             errors = self._nft(ns, changes)
             self._save(target, st)
         failed = sum(1 for x in errors if x)
         return {"restored": len(changes) - drop - sum(1 for x in errors[drop:] if x), "failed": failed}
+
+
+def _kernel_timeouts(ns) -> dict[str, dict[str, int]]:
+    """Set -> element -> seconds until the kernel drops it (0 = never)."""
+    r = runner.run(["nft", "-j", "list", "table", "inet", "fac"], ns=ns, record=False)
+    out: dict[str, dict[str, int]] = {}
+    try:
+        items = json.loads(r.stdout)["nftables"] if r.ok else []
+    except (ValueError, KeyError):
+        items = []
+    for s in (i["set"] for i in items if "set" in i):
+        for el in s.get("elem", []) or []:
+            inner = el.get("elem", {}) if isinstance(el, dict) else {}
+            v = inner.get("val") if inner else el
+            v = " . ".join(map(str, v["concat"])) if isinstance(v, dict) and "concat" in v else v
+            if isinstance(v, str):
+                out.setdefault(s["name"], {})[v] = inner.get("expires") or 0
+    return out
 
 
 def kernel_set_elements(ns) -> dict[str, set[str]]:
@@ -711,6 +801,11 @@ class EveMonitor:
         """After the FAC table was replaced or restored (see :meth:`BlockManager.resync`)."""
         self._protected_cache = (0, [])
         return self.blocks.resync(self.target, [*cfg.ips.active_response.never_block, *self._protected(cfg)])
+
+    def block_script(self, cfg, table: str) -> str:
+        """The current blocks as part of the ruleset that is about to be loaded (see :meth:`BlockManager.script`)."""
+        self._protected_cache = (0, [])
+        return self.blocks.script(self.target, [*cfg.ips.active_response.never_block, *self._protected(cfg)], table)
 
     def _save_offset(self) -> None:
         try:

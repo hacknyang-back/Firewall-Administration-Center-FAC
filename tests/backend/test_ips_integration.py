@@ -150,7 +150,8 @@ def test_blocks_survive_reapply_and_suricata_reloads(env):
     assert res["ok"], res
     ips_step = [s for s in res["steps"] if s["engine"] == "ips"][0]
     assert any("reload-rules" in c for c in ips_step["commands"])
-    assert any("re-added" in c for c in ips_step["commands"])
+    nft_step = [s for s in res["steps"] if s["engine"] == "nftables"][0]
+    assert any("blocked addresses loaded with the ruleset" in c for c in nft_step["commands"])  # not only re-added afterwards
     assert blocked(d, "198.51.100.9")  # table was replaced, element restored
     assert suricata.status(d, "lab")["started"] == pid["started"]
     ids.BlockManager(d).remove("lab", "198.51.100.9")

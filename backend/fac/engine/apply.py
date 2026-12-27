@@ -40,7 +40,7 @@ from typing import Any
 from ..compiler.nft import CompileError, compile_config, compile_lockdown, for_target, mgmt_access, trusted_ifaces
 from ..models import FacConfig, Settings
 from ..store import DRAFT, Store
-from . import network, runner, system
+from . import live, network, runner, system
 
 log = logging.getLogger("fac")
 LOW_DISK_MB = 50  # below this, warn before an apply (snapshots, revisions and the marker need space)
@@ -121,12 +121,23 @@ class NftApplier(Applier):
 
     def _load(self, script: str, ns) -> runner.CmdResult:
         # from stdin: restoring the firewall must also work on a full disk
-        return runner.run(["nft", "-f", "-"], ns=ns, input=script)
+        r = runner.run(["nft", "-f", "-"], ns=ns, input=script)
+        live.forget()
+        return r
 
     def apply(self, cfg, target, ns, ctx):
+        from . import ids
         script = for_target(compile_config(cfg).script, target)
-        r = self._load(script, ns)
-        return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": [r.cmdline]}
+        try:
+            blocks = ids.get_monitor(ctx.data_dir, target).block_script(cfg, script)
+        except Exception as e:  # the list of blocks must never keep the firewall from being loaded
+            log.error("blocks are not part of this ruleset load: %s", e)
+            blocks = ""
+        r = self._load(script + blocks, ns)  # one transaction: a blocked address never gets a moment in between
+        kept = [f"# {blocks.count(chr(10))} set(s) of blocked addresses loaded with the ruleset"] if blocks and r.ok else []
+        if blocks and not r.ok:
+            r = self._load(script, ns)
+        return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": [r.cmdline, *kept]}
 
     def restore(self, snap, target, ns, ctx):
         script = "table inet fac\ndelete table inet fac\n" + (snap or "")
@@ -277,8 +288,26 @@ class ApplyManager:
             (dns(cfg) and not dns(prev), "the DNS redirect"),
             (any(n not in forwards(cfg) for n in forwards(prev)), "a removed or changed port forward"),
         ) if changed]
+        what += self._tightened(prev, cfg)
         return [f"connections that are already open keep their old treatment, so {' and '.join(what)} takes effect for new "
                 "connections only; end the open ones on the Sessions page"] if what else []
+
+    @staticmethod
+    def _tightened(prev: FacConfig, cfg: FacConfig) -> list[str]:
+        """Does the new configuration stop anything that the old one let through? Compared are the compiled rules, so a
+        smaller address group counts, too; new "accept" rules alone stop nothing."""
+        def rules(c: FacConfig) -> list[str]:
+            return [r.text for r in compile_config(c).rules if r.kind == "pol"]
+        try:
+            old, new = rules(prev), rules(cfg)
+        except CompileError:
+            return []
+        rest = iter(new)
+        kept = all(any(x == y for y in rest) for x in old)  # every old rule is still there, in the same order
+        added = [r for r in new if r not in old]
+        same = kept and all(" accept " in r for r in added) \
+            and (prev.settings.default_forward_policy, cfg.settings.default_forward_policy) != ("accept", "drop")
+        return [] if same else ["a stricter policy"]
 
     def _host_warnings(self, cfg: FacConfig) -> list[str]:
         """What could cost the operator the access to this machine (shown before the apply)."""
@@ -552,6 +581,8 @@ class ApplyManager:
                 except Exception:  # a broken probe must not keep the others from being restored
                     drift.append(a.name)
             if system.table_state(ns)["state"] == "loaded":
+                if self.live(target)["state"] == "changed":  # FAC's table, but not these rules (changed from outside, or
+                    drift.append("nftables")                 # written by an older version of FAC)
                 if not drift:
                     return {"ok": True, "target": target, "action": "none"}
                 active = [a for a in active if a.always or a.name in drift]
@@ -615,6 +646,11 @@ class ApplyManager:
             if isinstance(p, dict):
                 return p
             cfg = FacConfig.model_validate(p.config)
+            live.forget()
+            held = self.live(p.target)["state"] if p.timer else "loaded"  # without a window it was loaded a moment ago
+            if held not in ("loaded", "unknown"):  # still armed: the automatic rollback runs as announced
+                return {"ok": False, "error": f"the rules in the kernel are not the ones you are confirming ({held}): something "
+                                              "outside FAC changed them. Roll back and apply again"}
             try:  # still armed: if this fails, the automatic rollback runs as announced
                 self.store.set_running(cfg, p.target)
             except OSError as e:
@@ -675,16 +711,34 @@ class ApplyManager:
                 return
             self.rollback(user="system", reason="confirm timeout expired")
 
+    def live(self, target: str) -> dict:
+        """What the kernel holds, compared with the configuration that should be live (see ``engine/live.py``)."""
+        p = self.pending
+        path = self.store._running_path(target)
+
+        def script() -> str | None:
+            cfg = FacConfig.model_validate(p.config) if p and p.target == target else self.store.running_or_none(target)
+            return for_target(compile_config(cfg).script, target) if cfg else None
+        try:
+            stamp = path.stat().st_mtime_ns
+        except OSError:
+            stamp = None
+        try:
+            return live.state(target_ns(target), script, (str(path), stamp, p.id if p else None))
+        except CompileError as e:
+            return {"state": "unknown", "error": str(e)}
+
     def status(self, target: str = "host") -> dict:
         p = self.pending
         now = time.time()
+        left = max(0.0, p.expires - time.monotonic()) if p and p.deadline else None  # not the wall clock: it may be set
         return {
             "now": now,
             "target": target,
             "alerts": list(self.alerts.values()),
-            "live": system.table_state(target_ns(target)) | {"expected": self.store._running_path(target).exists()},
-            "pending": None if not p else {"id": p.id, "target": p.target, "started": p.started, "deadline": p.deadline,
-                                           "remaining": max(0, p.deadline - now) if p.deadline else None,
+            "live": self.live(target) | {"expected": self.store._running_path(target).exists()},
+            "pending": None if not p else {"id": p.id, "target": p.target, "started": p.started, "deadline": None if left is None else now + left,
+                                           "remaining": left,
                                            "user": p.user, "message": p.message, "steps": p.steps},
             "dirty": self.store.dirty(target),
             "last_event": self.last_event,
