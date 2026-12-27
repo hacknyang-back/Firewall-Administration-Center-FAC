@@ -481,6 +481,15 @@ class ApplyManager:
                                "failed": [{"engine": r["engine"], "error": r.get("error")} for r in failed]}
         log.error("FAC %s on %s: %s %s", kind, target, reason, self.alerts[target]["failed"])
 
+    def _as_it_is(self, alert: dict) -> dict | None:
+        """"Traffic is stopped" is said only while the kernel stops it: somebody may have removed the table, or an apply is being tried."""
+        if alert["kind"] != "lockdown":
+            return alert
+        state = self.live(alert["target"])["state"]
+        if state == "absent":
+            return alert | {"kind": "unprotected"}
+        return None if state == "loaded" else alert
+
     def lockdown(self, target: str, cfg: FacConfig | None = None) -> dict:
         """Last resort when the confirmed ruleset cannot be loaded."""
         scripts = []
@@ -491,7 +500,7 @@ class ApplyManager:
                 scripts.append((self.store.dir / "fallback.nft").read_text())
         except (OSError, CompileError):
             pass
-        for script in [*scripts, compile_lockdown(None)]:
+        for script in [*scripts, *scripts, compile_lockdown(None)]:  # twice: the last one has no way in for the administrator
             r = runner.run(["nft", "-f", "-"], ns=target_ns(target), input=script)
             if r.ok:
                 break
@@ -792,11 +801,12 @@ class ApplyManager:
         p = self.pending
         now = time.time()
         left = max(0.0, p.expires - time.monotonic()) if p and p.deadline else None  # not the wall clock: it may be set
+        live = self.live(target)
         return {
             "now": now,
             "target": target,
-            "alerts": list(self.alerts.values()),
-            "live": self.live(target) | {"expected": self.store._running_path(target).exists()},
+            "alerts": [a for a in map(self._as_it_is, list(self.alerts.values())) if a],
+            "live": live | {"expected": self.store._running_path(target).exists()},
             "pending": None if not p else {"id": p.id, "target": p.target, "started": p.started, "deadline": None if left is None else now + left,
                                            "remaining": left,
                                            "user": p.user, "message": p.message, "steps": p.steps},

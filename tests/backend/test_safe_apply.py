@@ -615,6 +615,30 @@ def test_a_damaged_list_after_a_reboot_is_said(host, before):
     assert am.restore_confirmed("admin", "host", "seen")["ok"] and am.status()["alerts"] == []
 
 
+def test_the_banner_says_stopped_only_while_it_is(host, monkeypatch):
+    am, _ = host
+    assert am.apply(confirm_timeout=0)["ok"]
+    with monkeypatch.context() as m:
+        m.setattr(NftApplier, "apply", lambda *a: {"ok": False, "error": "injected"})
+        assert not am.restore_confirmed("admin", "host", "test")["ok"]
+    kinds = lambda: [a["kind"] for a in am.status()["alerts"]]
+    assert state() == "lockdown" and kinds() == ["lockdown"]
+    assert am.apply(confirm_timeout=30)["ok"] and kinds() == []             # tried now, not stopped
+    assert am.rollback("admin")["ok"] and kinds() == ["lockdown"]
+    sh("nft", "delete", "table", "inet", "fac")
+    live.forget()
+    assert kinds() == ["unprotected"]
+
+
+def test_one_failed_command_does_not_cost_the_way_in(host, monkeypatch):
+    am, _ = host
+    real, left = runner.run, [1]
+    monkeypatch.setattr(runner, "run", lambda argv, **k: runner.CmdResult(argv, 124, "", "timeout", 1, 0)
+                        if argv[:2] == ["nft", "-f"] and left and left.pop() else real(argv, **k))
+    assert am.lockdown("host", am.store.candidate())["ok"]
+    assert "fac:sys:mgmt" in sh("nft", "list", "table", "inet", "fac").stdout
+
+
 def test_a_start_without_the_list_says_that_blocks_may_be_gone(host, monkeypatch):
     am, _ = host
     assert am.apply(confirm_timeout=0)["ok"] and ids.get_monitor(am.store.dir, "host").blocks.add("host", "198.51.100.9")["ok"]

@@ -1,0 +1,32 @@
+{
+ "broke in 0.6.0 before its release": "timeout: FAC says it stopped the traffic, the kernel holds absent",
+ "story": [
+  [
+   "edit",
+   3
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "retry",
+   [
+    [
+     1,
+     "fail"
+    ]
+   ]
+  ],
+  [
+   "world",
+   "cut"
+  ],
+  [
+   "apply",
+   true,
+   []
+  ]
+ ]
+}

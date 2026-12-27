@@ -1,0 +1,27 @@
+{
+ "broke in 0.6.0 before its release": "the administrator cannot reach the GUI any more (lockdown)",
+ "story": [
+  [
+   "edit",
+   0
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "retry",
+   [
+    [
+     1,
+     "late"
+    ],
+    [
+     5,
+     "late"
+    ]
+   ]
+  ]
+ ]
+}

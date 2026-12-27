@@ -484,7 +484,7 @@ class Play:
         elif what == "restart":
             self.boot()
         elif what == "block":
-            r = None
+            r, said = None, self.blocked.pop(HOSTS[a[0]], None)     # while it is being done (or FAC dies in it) either way is possible
             try:
                 r = ids.BlockManager(am.store.dir).add("host", HOSTS[a[0]], timeout=3000)
             except OSError:
@@ -493,10 +493,10 @@ class Play:
                 self.blocked[HOSTS[a[0]]] = True
                 if not self.touched and not self._in_kernel(HOSTS[a[0]]):
                     self._fail(f"{HOSTS[a[0]]} is said to be blocked, the kernel does not have it")
-            elif not r:
-                self.blocked.pop(HOSTS[a[0]], None)         # an error was shown: either way is possible, the list tells
+            elif r and said is not None:
+                self.blocked[HOSTS[a[0]]] = said        # refused; after an error (no r) the list tells
         elif what == "unblock":
-            r = None
+            r, said = None, self.blocked.pop(HOSTS[a[0]], None)
             try:
                 r = ids.BlockManager(am.store.dir).remove("host", HOSTS[a[0]])
             except OSError:
@@ -505,8 +505,8 @@ class Play:
                 self.blocked[HOSTS[a[0]]] = False
                 if self._in_kernel(HOSTS[a[0]]):
                     self._fail(f"{HOSTS[a[0]]} is said to be released, the kernel still blocks it")
-            elif not r:
-                self.blocked.pop(HOSTS[a[0]], None)
+            elif r and said is not None:
+                self.blocked[HOSTS[a[0]]] = said
         elif what == "alert":
             self._alert(*a)
         elif what == "world":
@@ -586,8 +586,6 @@ class Play:
             return
         if self.am.alerts:
             self._count("alert " + "/".join(a["kind"] for a in self.am.alerts.values()))
-            if any(a["kind"] == "lockdown" for a in self.am.alerts.values()) and t != "lockdown":
-                self._fail(f"{how}: FAC says it stopped the traffic, the kernel holds {t}")
         elif t != before:
             self._fail(f"{how}: the kernel held {before} before and holds {t} now, and nothing is said")
 
@@ -611,6 +609,8 @@ class Play:
                     self._fail(f"the kernel holds {should}, the screen says {state} {st['live']['error']}")
             if t in ("absent", "lockdown") and state != t:
                 self._fail(f"the kernel is {t}, the screen says {state}")
+            if any(a["kind"] == "lockdown" for a in st["alerts"]) and t != "lockdown":
+                self._fail(f"FAC says it stopped the traffic, the kernel holds {t}")
             if not self.am.pending and not self.touched and not st["alerts"] and t != (should if should is not None else "absent"):
                 self._fail(f"confirmed is {should}, the kernel holds {t}, and nothing is said")
             if st["pending"] and not self.am.pending.timer.is_alive():
