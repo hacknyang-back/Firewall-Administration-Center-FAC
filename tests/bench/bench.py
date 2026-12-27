@@ -30,16 +30,10 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
+sys.path.insert(0, str(HERE.parents[1]))
+from apart import isolated  # noqa: E402
+
 SIZES = (10, 100, 1000)
-
-
-def isolated() -> bool:
-    """Root of a network namespace that is not the one of the machine (run_rootless.sh, or "sudo unshare -nm" on a test machine)."""
-    if os.geteuid():
-        return False
-    if Path("/proc/self/uid_map").read_text().split() != ["0", "0", "4294967295"]:
-        return True
-    return os.readlink("/proc/self/ns/net") != os.readlink("/proc/1/ns/net")
 
 
 class TooBig(Exception):

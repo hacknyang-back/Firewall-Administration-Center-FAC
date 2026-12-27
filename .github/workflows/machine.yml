@@ -19,7 +19,7 @@ env:
 
 jobs:
   machine:
-    if: ${{ inputs.only == 'machine' || contains(github.event.head_commit.message, 'only: machine') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
+    if: "${{ inputs.only == 'machine' || contains(github.event.head_commit.message, 'only: machine') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}"
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -34,7 +34,7 @@ jobs:
         with: {name: "machine-${{ matrix.os }}", path: machine.json}
 
   tests:
-    if: ${{ inputs.only == 'tests' || contains(github.event.head_commit.message, 'only: tests') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
+    if: "${{ inputs.only == 'tests' || contains(github.event.head_commit.message, 'only: tests') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}"
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -47,7 +47,7 @@ jobs:
       - run: sudo tests/machine/apart.sh .venv/bin/python -m pytest -p no:cacheprovider tests/backend tests/test_content.py -q -ra
 
   score:
-    if: ${{ inputs.only == 'score' || contains(github.event.head_commit.message, 'only: score') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
+    if: "${{ inputs.only == 'score' || contains(github.event.head_commit.message, 'only: score') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}"
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -65,7 +65,7 @@ jobs:
         with: {name: "score-${{ matrix.os }}", path: score}
 
   bench:
-    if: ${{ inputs.only == 'bench' || contains(github.event.head_commit.message, 'only: bench') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
+    if: "${{ inputs.only == 'bench' || contains(github.event.head_commit.message, 'only: bench') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}"
     strategy:
       fail-fast: false
       matrix: {os: [ubuntu-22.04, ubuntu-24.04]}
@@ -81,7 +81,7 @@ jobs:
         with: {name: "bench-${{ matrix.os }}", path: bench.json}
 
   screen:
-    if: ${{ inputs.only == 'screen' || contains(github.event.head_commit.message, 'only: screen') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}
+    if: "${{ inputs.only == 'screen' || contains(github.event.head_commit.message, 'only: screen') || (!inputs.only && !contains(github.event.head_commit.message, 'only: ')) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

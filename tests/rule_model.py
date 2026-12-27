@@ -39,6 +39,7 @@ from fac.appliers.ips import IpsApplier  # noqa: E402
 from fac.compiler.nft import compile_config  # noqa: E402
 from fac.defaults import default_config  # noqa: E402
 from fac.engine import apply as applymod  # noqa: E402
+from apart import isolated  # noqa: E402
 from fac.engine import ids, network, runner  # noqa: E402
 from fac.engine.apply import Applier, ApplyManager, NftApplier  # noqa: E402
 from fac.models import FacConfig  # noqa: E402
@@ -68,10 +69,6 @@ class Broken(AssertionError):
 
 class Died(BaseException):
     """FAC was killed here (kill -9, power)."""
-
-
-def isolated() -> bool:
-    return os.geteuid() == 0 and Path("/proc/self/uid_map").read_text().split() != ["0", "0", "4294967295"]
 
 
 def sh(*argv, input=None, ok=True, ns=None):

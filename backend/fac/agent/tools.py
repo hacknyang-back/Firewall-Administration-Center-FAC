@@ -263,9 +263,9 @@ def execute(c: Ctx, name: str, args: dict, actor: str, message: str, timeout: in
     a = TOOLS[name].args.model_validate(args)
     stale = {"ok": False, "error": "the Lab configuration changed after the approval; nothing was applied", "response": None}
     if isinstance(a, BlockAddress):
+        _blockable(c, a.ip)  # again: the never-block list may have changed since the proposal
         if config_hash(lab_config(c)) != base:
             return stale
-        _blockable(c, a.ip)  # again: the never-block list may have changed since the proposal
         try:
             r = ids.BlockManager(c.data_dir).add(LAB, a.ip, reason=message, source=ACTOR, timeout=a.minutes * 60, user=actor)
         except OSError:  # full disk: no block that nobody can see or take back

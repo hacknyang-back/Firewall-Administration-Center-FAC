@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from apart import isolated
 from conftest import ROOT, needs_root
 from fastapi.testclient import TestClient
 
@@ -24,7 +25,7 @@ from fac.models import FacConfig
 from fac.store import Store
 
 H = {"X-FAC-Request": "1"}
-ISOLATED = os.geteuid() == 0 and Path("/proc/self/uid_map").read_text().split() != ["0", "0", "4294967295"]
+ISOLATED = isolated()
 
 
 class Fake(Applier):
