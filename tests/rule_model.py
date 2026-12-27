@@ -4,8 +4,8 @@ troubles at once.
 A story is a list of steps, plain data: ["apply", 1, true, [[7, "late"], [12, "die"]]] (see Play.step). tests/backend/test_rules.py
 lets Hypothesis make up stories; ``replay`` plays a written one again, ``shorten`` leaves out what is not needed to break the rule.
 
-    FAC_RUN="-m rule_model" tests/agent/run_rootless.sh --minutes 50 --workers 2 --out broken      # the long run before a release
-    FAC_RUN="-m rule_model" tests/agent/run_rootless.sh --replay tests/stories/x.json
+    FAC_RUN=tests/rule_model.py tests/agent/run_rootless.sh --minutes 50 --seed 1 --out broken      # the long run before a release
+    FAC_RUN=tests/rule_model.py tests/agent/run_rootless.sh --replay tests/stories/x.json
 
 The kernel is the real one, the code is that of the target "host", and the "host" is a throw-away namespace: without that the
 player refuses to start. The method (stories as data, dying at the n-th command, shortening, taking a safeguard out to see

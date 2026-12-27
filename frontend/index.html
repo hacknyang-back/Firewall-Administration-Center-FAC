@@ -19,6 +19,18 @@
   <link rel="stylesheet" href="css/engines.css">
   <link rel="stylesheet" href="css/edu.css">
   <link rel="stylesheet" href="css/fac-hsf.css">
+  <!-- app.js and everything it imports: without this the browser finds each file only after it has read the one before
+       (tests/backend/test_hsf_adoption.py keeps the list right) -->
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/core.js">
+  <link rel="modulepreload" href="js/strings.js">
+  <link rel="modulepreload" href="js/api.js">
+  <link rel="modulepreload" href="js/state.js">
+  <link rel="modulepreload" href="js/components/applyflow.js">
+  <link rel="modulepreload" href="js/components/form.js">
+  <link rel="modulepreload" href="js/components/icons.js">
+  <link rel="modulepreload" href="js/components/overlay.js">
+  <link rel="modulepreload" href="js/components/ui.js">
 </head>
 <body class="hn">
   <div id="app" aria-live="off"></div>

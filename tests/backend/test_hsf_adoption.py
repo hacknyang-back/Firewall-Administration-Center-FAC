@@ -88,3 +88,16 @@ def test_only_gui_files_are_compressed(tmp_path, monkeypatch):
         assert "content-encoding" not in r.headers, path
     r = c.post("/api/login", json={"username": "admin", "password": "x" * 12}, headers={**gz, "X-FAC-Request": "1"})
     assert "content-encoding" not in r.headers
+
+
+def test_the_first_screen_announces_every_module_it_needs():
+    """A module that is missing in the list costs one more round trip, one too many is fetched for nothing."""
+    front, found, todo = ROOT / "frontend", set(), ["js/app.js"]
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        found.add(name)
+        for m in re.finditer(r"""^\s*(?:import|export)\b[^'"();]*?['"](\.[^'"]+)['"]""", (front / name).read_text(), re.M):
+            todo.append(((front / name).parent / m[1]).resolve().relative_to(front).as_posix())
+    assert sorted(re.findall(r'rel="modulepreload" href="([^"]+)"', (front / "index.html").read_text())) == sorted(found)
