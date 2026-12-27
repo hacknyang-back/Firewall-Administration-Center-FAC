@@ -8,7 +8,7 @@
 """
 from __future__ import annotations
 
-from ...compiler.nft import _q, _set
+from ...compiler.nft import _q, _set, merged
 from ...compiler.services import dns_listen_interfaces
 from ...models import FacConfig
 
@@ -33,7 +33,7 @@ def fragment(cfg: FacConfig) -> dict:
     for fam, typ, name, ref in (("ip", "ipv4_addr", "fac_doh4", "doh"), ("ip6", "ipv6_addr", "fac_doh6", "doh6")):
         ips = [x for x in d.doh_block_ips if (":" in x) == (fam == "ip6")]
         if ips:
-            out["sets"].append(f"set {name} {{ type {typ}; flags interval; elements = {{ {', '.join(ips)} }}; }}")
+            out["sets"].append(f"set {name} {{ type {typ}; flags interval; elements = {{ {', '.join(merged(ips))} }}; }}")
             out["forward_pre"] += [
                 f'{iif} {fam} daddr @{name} tcp dport 443 counter reject with tcp reset comment "fac:dns:{ref}-block"',
                 f'{iif} {fam} daddr @{name} udp dport 443 counter reject comment "fac:dns:{ref}-quic-block"',

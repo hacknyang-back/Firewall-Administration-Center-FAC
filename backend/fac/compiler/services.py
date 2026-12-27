@@ -76,10 +76,10 @@ def _class_ports(cfg: FacConfig, c) -> list[tuple[str, str]]:
     out = []
     for sname in c.match_service:
         s = svcs.get(sname)
-        if not s or s.protocol not in ("tcp", "udp"):
+        if not s or s.protocol not in ("tcp", "udp", "any"):
             continue
         for p in s.ports or []:
-            out.append((s.protocol, p))
+            out += [(proto, p) for proto in (("tcp", "udp") if s.protocol == "any" else (s.protocol,))]
     return out
 
 

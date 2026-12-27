@@ -4,7 +4,10 @@
     set app_<id>_4  { type ipv4_addr; flags timeout; timeout 3600s; }      # dnsmasq nftset + active response
     set app_<id>_c4 { type ipv4_addr . ipv4_addr . inet_proto . inet_service; ... }  # single connections (active response)
     chain app_control { <scope> <match> counter <verdict> comment "fac:app:<id>" }
-    forward_pre: jump app_control
+    forward_pre: ct direction original jump app_control
+
+The rules name the server side of a connection, so only packets on their way to it are looked at. An answer is not:
+its destination is the client, whose address or port may be one that an application uses, too.
 
 Verdicts: block -> reject (icmpx admin-prohibited: the client fails fast),
 monitor -> counter only, allow -> return (exempts the scope from later app
@@ -15,18 +18,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ...compiler.nft import _q
+from ...compiler.nft import _set as _join
 from ...models import FacConfig
 
 BLOCK = "reject with icmpx admin-prohibited"
-
-
-def _q(s: str) -> str:
-    return '"' + s.replace('"', "") + '"'
-
-
-def _join(items: list[str]) -> str:
-    items = list(dict.fromkeys(items))
-    return items[0] if len(items) == 1 else "{ " + ", ".join(items) + " }"
 
 
 def _schedule(rule, offset_min: int | None = None) -> list[str]:
@@ -60,7 +56,7 @@ def _schedule(rule, offset_min: int | None = None) -> list[str]:
 
 def fragment(cfg: FacConfig) -> dict:
     from ...engine import appctl
-    from ..nft import AddressResolver, CompileError
+    from ..nft import AddressResolver, CompileError, merged
 
     ac = cfg.app_control
     if not ac.enabled:
@@ -74,9 +70,9 @@ def fragment(cfg: FacConfig) -> dict:
         v4 = [x for x in a["ips"] if ":" not in x]
         v6 = [x for x in a["ips"] if ":" in x]
         if v4:
-            sets.append(f"set {appctl.set_name(a['id'], 4, 's')} {{ type ipv4_addr; flags interval; elements = {{ {', '.join(v4)} }} }}")
+            sets.append(f"set {appctl.set_name(a['id'], 4, 's')} {{ type ipv4_addr; flags interval; elements = {{ {', '.join(merged(v4))} }} }}")
         if v6:
-            sets.append(f"set {appctl.set_name(a['id'], 6, 's')} {{ type ipv6_addr; flags interval; elements = {{ {', '.join(v6)} }} }}")
+            sets.append(f"set {appctl.set_name(a['id'], 6, 's')} {{ type ipv6_addr; flags interval; elements = {{ {', '.join(merged(v6))} }} }}")
         sets.append(f"set {appctl.set_name(a['id'], 4)} {{ type ipv4_addr; flags timeout; timeout {ac.learned_timeout_sec}s; }}")
         sets.append(f"set {appctl.set_name(a['id'], 6)} {{ type ipv6_addr; flags timeout; timeout {ac.learned_timeout_sec}s; }}")
         for fam in (4, 6):
@@ -140,5 +136,5 @@ def fragment(cfg: FacConfig) -> dict:
     if not body:
         return {"sets": sets, "warnings": warnings}
     chain = "chain app_control {\n" + "\n".join(f"\t\t{b}" for b in body) + "\n\t}"
-    return {"sets": sets, "chains": [chain], "forward_pre": ['jump app_control comment "fac:app:jump"'],
+    return {"sets": sets, "chains": [chain], "forward_pre": ['ct direction original jump app_control comment "fac:app:jump"'],
             "warnings": warnings}

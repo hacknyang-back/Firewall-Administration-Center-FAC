@@ -18,9 +18,9 @@ def _matches(cfg: FacConfig, c) -> list[str]:
     tcp, udp = [], []
     for n in c.match_service:
         s = svcs.get(n)
-        if s and s.protocol == "tcp":
+        if s and (s.protocol == "tcp" or s.protocol == "any" and s.ports):
             tcp += s.ports or ["1-65535"]
-        elif s and s.protocol == "udp":
+        if s and (s.protocol == "udp" or s.protocol == "any" and s.ports):
             udp += s.ports or ["1-65535"]
     svc = []
     if tcp:

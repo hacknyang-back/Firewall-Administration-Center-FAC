@@ -573,7 +573,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         cfg = (store.running(body.target) if body.use_running else None) or store.candidate()
         ns = target_ns(body.target)
         links = system.get_links(ns)
-        addr_of = {l["name"]: (l["addresses"][0].split("/")[0] if l["addresses"] else None) for l in links}
+        addrs_of = {l["name"]: [a.split("/")[0] for a in l["addresses"]] for l in links}
+        addr_of = {n: next((a for a in v if ":" not in a), None) for n, v in addrs_of.items()}
         cfg_if = {i.name: i.addresses for i in cfg.interfaces}
         if body.target == "lab" and not links:
             # lab not running: predict on the fixed topology lab.create builds, not on an empty routing table
@@ -590,8 +591,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             if r and r.get("dev") and r.get("dev") != "lo":
                 return r["dev"]
             if r and r.get("dev") == "lo":
-                for n, a in addr_of.items():
-                    if a == dst:
+                for n, v in addrs_of.items():
+                    if dst in v:
                         return n
             import ipaddress as ipa
             for name, addrs in cfg_if.items():
@@ -600,8 +601,17 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                         return name
             return None
 
+        sets = ids.kernel_set_elements(ns) if links else {}
+
+        def blocked(src, dst):
+            v = 6 if ":" in src else 4
+            q, cut = sets.get(f"fac_block{v}", ()), sets.get(f"fac_cut{v}", ())
+            return "fac:ips:block-src" if src in q else "fac:ips:block-dst" if dst in q else \
+                "fac:ips:cut" if f"{src} . {dst}" in cut or f"{dst} . {src}" in cut else None
+
+        own = {a for v in addrs_of.values() for a in v} | {a.split("/")[0] for v in cfg_if.values() for a in v}
         pkt = Packet(body.src, body.dst, body.proto, body.sport, body.dport if body.proto != "icmp" else None, body.in_if)
-        return simulate(cfg, pkt, route_lookup, iface_addr) | {"not_evaluated": not_evaluated(cfg)}
+        return simulate(cfg, pkt, route_lookup, iface_addr, own, blocked) | {"not_evaluated": not_evaluated(cfg)}
 
 
     @app.post("/api/capture")

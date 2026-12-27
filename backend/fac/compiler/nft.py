@@ -47,8 +47,15 @@ def _q(name: str) -> str:
 
 
 def _set(items: list[str]) -> str:
-    items = list(dict.fromkeys(items))
+    # nft refuses a range from x to x, although it means just x (interface names are quoted, so none looks like one)
+    items = list(dict.fromkeys(a if b and a == b else x for x in items for a, _, b in (x.partition("-"),)))
     return items[0] if len(items) == 1 else "{ " + ", ".join(items) + " }"
+
+
+def merged(nets: list[str]) -> list[str]:
+    """Networks of one family for a named set: nft refuses elements that contain each other."""
+    return [str(n[0]) if n.num_addresses == 1 else str(n)
+            for n in ipaddress.collapse_addresses(ipaddress.ip_network(n, strict=False) for n in nets)]
 
 
 class AddressResolver:
@@ -83,7 +90,8 @@ class AddressResolver:
                 if o.type == "range":
                     a, _, b = val.partition("-")
                     ver = ipaddress.ip_address(a.strip()).version
-                    (v4 if ver == 4 else v6).append(f"{a.strip()}-{b.strip()}")
+                    a, b = (str(ipaddress.ip_address(x.strip())) for x in (a, b))
+                    (v4 if ver == 4 else v6).append(f"{a}-{b}")
                 else:
                     net = ipaddress.ip_network(val, strict=False)
                     s = str(net.network_address) if net.num_addresses == 1 else str(net)
@@ -111,8 +119,11 @@ def _service_matches(cfg: FacConfig, names: list[str]) -> list[str]:
     for n in names:
         s = by[n]
         if s.protocol == "any":
-            return [""]
-        if s.protocol == "icmp":
+            if not s.ports:
+                return [""]
+            tcp += s.ports  # "any" with ports: TCP or UDP to these ports, not everything
+            udp += s.ports
+        elif s.protocol == "icmp":
             frags.append("meta l4proto icmp")
         elif s.protocol == "icmpv6":
             frags.append("meta l4proto ipv6-icmp")
@@ -215,10 +226,16 @@ def compile_nat(n: NatRule, res: AddressResolver) -> tuple[str, str] | None:
         m.append(f"ip saddr {s}")
     if d:
         m.append(f"ip daddr {d}")
+    if n.dport:
+        lo, _, hi = n.dport.partition("-")
+        if not 1 <= int(lo) <= int(hi or lo) <= 65535:
+            raise CompileError(f"NAT rule {n.id}: {n.dport} is not a port or a range from low to high")
     if n.protocol != "any":
         m.append(f"meta l4proto {n.protocol}")
-        if n.dport:
-            m.append(f"th dport {n.dport}")
+    elif n.dport:  # any protocol that has ports
+        m.append("meta l4proto { tcp, udp }")
+    if n.dport:
+        m.append(f"th dport {_set([n.dport])}")
     if n.type == "masquerade":
         act = "masquerade"
         chain = "postrouting"
@@ -326,10 +343,13 @@ def compile_config(cfg: FacConfig) -> CompileResult:
 
     fwd: list[str] = []
     for p in cfg.policies:
-        for r in compile_policy(p, cfg, res):
+        rules = compile_policy(p, cfg, res)
+        for r in rules:
             fwd.append(r)
             out.rules.append(CompiledRule("log" if '"fac:log:' in r else "pol", p.id, "forward", r))
-        if p.enabled and not compile_policy(p, cfg, res):
+        if p.enabled and p.schedule:
+            out.warnings.append(f"policy {p.id} ({p.name}): a schedule is not supported for policies, the policy is always active")
+        if p.enabled and not rules:
             out.warnings.append(f"policy {p.id} ({p.name}) compiles to no rule (empty zone or family mismatch)")
 
     pre: list[str] = []
@@ -338,6 +358,9 @@ def compile_config(cfg: FacConfig) -> CompileResult:
         r = compile_nat(n, res)
         if r is None:
             continue
+        unused = [k for k in (("out_interface",) if n.type == "dnat" else ("in_interface", "to_port")) if getattr(n, k)]
+        if unused:
+            out.warnings.append(f"NAT rule {n.id} ({n.name}): {' and '.join(unused)} has no meaning for {n.type} and is not used")
         (pre if r[0] == "prerouting" else post).append(r[1])
         out.rules.append(CompiledRule("nat", n.id, r[0], r[1]))
 
