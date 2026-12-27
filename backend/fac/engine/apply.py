@@ -125,23 +125,27 @@ class NftApplier(Applier):
         live.forget()
         return r
 
-    def apply(self, cfg, target, ns, ctx):
+    def _load_with_blocks(self, script: str, cfg, target, ns, ctx) -> tuple[runner.CmdResult, list[str]]:
+        """The ruleset and the blocks in one transaction: a blocked address never gets a moment in between, and a released
+        one does not come back with an older ruleset."""
         from . import ids
-        script = for_target(compile_config(cfg).script, target)
         try:
             blocks = ids.get_monitor(ctx.data_dir, target).block_script(cfg, script)
         except Exception as e:  # the list of blocks must never keep the firewall from being loaded
             log.error("blocks are not part of this ruleset load: %s", e)
             blocks = ""
-        r = self._load(script + blocks, ns)  # one transaction: a blocked address never gets a moment in between
-        kept = [f"# {blocks.count(chr(10))} set(s) of blocked addresses loaded with the ruleset"] if blocks and r.ok else []
-        if blocks and not r.ok:
-            r = self._load(script, ns)
+        r = self._load(script + blocks, ns)
+        if r.ok or not blocks:
+            return r, [f"# {blocks.count('add element')} set(s) of blocked addresses loaded with the ruleset"] if "add element" in blocks else []
+        return self._load(script, ns), []
+
+    def apply(self, cfg, target, ns, ctx):
+        r, kept = self._load_with_blocks(for_target(compile_config(cfg).script, target), cfg, target, ns, ctx)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip(), "commands": [r.cmdline, *kept]}
 
     def restore(self, snap, target, ns, ctx):
         script = "table inet fac\ndelete table inet fac\n" + (snap or "")
-        r = self._load(script, ns)
+        r = self._load_with_blocks(script, ctx.prev or FacConfig(), target, ns, ctx)[0] if snap else self._load(script, ns)
         return {"ok": r.ok, "error": None if r.ok else r.stderr.strip()}
 
 

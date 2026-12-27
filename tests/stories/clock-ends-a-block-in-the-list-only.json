@@ -1,0 +1,24 @@
+{
+ "broke in 0.5.1": "the block of 2001:db8:a::9 got lost",
+ "story": [
+  [
+   "edit",
+   2
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "block",
+   3,
+   [
+    [
+     2,
+     "clock+"
+    ]
+   ]
+  ]
+ ]
+}

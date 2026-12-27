@@ -1,0 +1,19 @@
+{
+ "broke in 0.5.1": "the screen says that 1 is live, the kernel holds other",
+ "story": [
+  [
+   "edit",
+   1
+  ],
+  [
+   "apply",
+   true,
+   [
+    [
+     17,
+     "rule"
+    ]
+   ]
+  ]
+ ]
+}

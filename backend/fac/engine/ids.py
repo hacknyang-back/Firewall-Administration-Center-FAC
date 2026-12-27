@@ -629,7 +629,10 @@ class BlockManager:
                 continue
             left = seconds_left(e)
             sets.setdefault(e["set"], []).append(element(e) + (f" timeout {max(1, round(left))}s" if left else ""))
-        return "".join(f"add element inet fac {s} {{ {', '.join(els)} }}\n" for s, els in sets.items())
+        # an older ruleset brings the blocks of its time along: these sets hold the list and nothing else
+        empty = [m for m in re.findall(r"^\s*set (\S+) \{", table, re.M) if re.match(r"^(fac_(block|cut)[46]|app_\w+_c[46])$", m)]
+        return "".join(f"flush set inet fac {s}\n" for s in empty) + \
+            "".join(f"add element inet fac {s} {{ {', '.join(els)} }}\n" for s, els in sets.items())
 
     def resync(self, target: str, never_block: list[str] | None = None) -> dict:
         """Make the sets in the kernel match the list. The FAC table was replaced (its sets are empty) or an

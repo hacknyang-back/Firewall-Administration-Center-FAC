@@ -1,0 +1,24 @@
+{
+ "broke in 0.5.1": "right after a ruleset was loaded 192.168.10.50 is not blocked",
+ "story": [
+  [
+   "edit",
+   0
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "block",
+   0,
+   []
+  ],
+  [
+   "apply",
+   false,
+   []
+  ]
+ ]
+}

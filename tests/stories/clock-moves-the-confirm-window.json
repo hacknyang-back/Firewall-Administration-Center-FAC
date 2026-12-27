@@ -1,0 +1,18 @@
+{
+ "broke in 0.5.1": "the confirm window shows 0 s, -7140 s",
+ "story": [
+  [
+   "edit",
+   1
+  ],
+  [
+   "apply",
+   true,
+   []
+  ],
+  [
+   "world",
+   "clock+"
+  ]
+ ]
+}
