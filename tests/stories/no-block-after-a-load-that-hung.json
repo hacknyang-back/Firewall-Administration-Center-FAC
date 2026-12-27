@@ -1,0 +1,28 @@
+{
+ "broke in 0.6.0 before its release": "right after a ruleset was loaded 192.168.10.51 is not blocked",
+ "story": [
+  [
+   "edit",
+   0
+  ],
+  [
+   "apply",
+   false,
+   []
+  ],
+  [
+   "block",
+   1,
+   []
+  ],
+  [
+   "retry",
+   [
+    [
+     9,
+     "hang"
+    ]
+   ]
+  ]
+ ]
+}

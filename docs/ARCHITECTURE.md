@@ -24,6 +24,7 @@ HackNyang FAC · v0.1 코어 구조와 v0.2 엔진 확장
  │   apply.py    validate → apply → confirm / auto-rollback              │
  │   system.py   ip -j, /proc/net/dev, conntrack, nft -j, 커널 로그, 엔진     │
  │   simulator.py 순수 Python 패킷 경로 평가                                │
+ │   live.py     커널의 규칙이 구성과 같은가                                │
  │   lab.py + lab_agent.py  네임스페이스 실습망 + 프로브/서버               │
  │   network.py  iproute2 (VLAN·주소·정적 라우트 proto 250)                 │
  │   capture.py  tcpdump (제한·검증·pcap)    ids.py  Suricata EVE           │
@@ -81,6 +82,8 @@ Lab 토폴로지 (`engine/lab.py`): `fac-fw` 안의 인터페이스 이름을 VM
 ```
 
 - 원자적 교체 관용구: `table inet fac` → `delete table inet fac` → `table inet fac { ... }` 를 한 파일로 로드하면 하나의 netlink 트랜잭션으로 처리되어 중간 상태가 없습니다.
+- 규칙과 지금의 차단 목록은 한 트랜잭션으로 싣습니다. 되돌릴 때도 같아서 차단이 비는 순간이 없습니다(v0.6.0).
+- 확인하기 전에 커널의 규칙이 기다리는 구성과 같은지 견줍니다(`engine/live.py`: 빈 네임스페이스에 실은 것과 nft가 읽어 준 글을 비교). 다르면 거절하고 타이머는 남깁니다. 상태 막대도 이 답을 씁니다.
 - 이 도식은 nftables 코어 적용 경로를 보여줍니다. v0.2 적용 관리자는 네트워크(iproute2), QoS(tc) 등 참여 엔진의 스냅샷도 복구합니다. 엔진별 흐름은 [§10](#10-v02-엔진-플러그인-구조)을 참고하세요.
 
 ## 5. 생성되는 nftables 구조
@@ -109,7 +112,9 @@ table inet fac
 
 `engine/simulator.py`는 netfilter 순서(prerouting DNAT → 라우팅 → forward 필터 → postrouting SNAT)를 Python으로 재현합니다. 라우팅/주소는 대상 네임스페이스의 `ip route get`과 실제 인터페이스 주소를 사용합니다. `tests/backend/test_lab_integration.py::test_simulator_agrees_with_kernel`이 6개 흐름에서 예측과 커널 실측이 같은지 매번 검증합니다.
 
-한계: 새 연결(NEW)만 평가, IPv4 중심, 정책 라우팅·ct helper·raw/mangle 체인·다른 테이블의 영향은 모델링하지 않음.
+v0.6.0부터는 둘 다를 따로 만든 정답지와 견줍니다([RULES.md](RULES.md), `tests/truth/`).
+
+한계: 새 연결(NEW)만 평가하고, 앱 제어·DNS 필터·인라인 IPS는 보지 않으며(화면에 나옵니다), 정책 라우팅·ct helper·raw/mangle 체인·다른 테이블의 영향은 모델링하지 않음.
 
 ## 7. 프론트엔드
 

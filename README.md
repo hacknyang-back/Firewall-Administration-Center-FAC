@@ -4,7 +4,7 @@
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.5.1-D7263D" alt="v0.5.1">
+    <img src="https://img.shields.io/badge/version-v0.6.0-D7263D" alt="v0.6.0">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
@@ -19,10 +19,10 @@
 FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으로 컴파일해 Linux 커널에 적용합니다. 운영자는 콘솔에서 **어떤 규칙에 적중했는지**, **NAT가 주소와 포트를 어떻게 바꿨는지**, **적용 결과를 언제 확정해야 하는지** 확인합니다. 학습자는 같은 콘솔에서 적용 대상을 **Practice Lab**으로 바꿔, 네트워크 네임스페이스 안의 실제 트래픽으로 결과를 비교합니다.
 
 > [!WARNING]
-> **v0.4.4 이하를 쓰고 있다면 올리세요.** 2026-12-23에 v0.4.4 전체를 보안 점검해 찾은 약점 51개를 고쳤습니다. IDS와 자동 차단, 앱 제어를 쓰고 있다면 특히 그렇습니다. 올릴 때 달라지는 동작: [업데이트 안내](SECURITY.md) · 무엇을 어떻게 고쳤나: [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)
+> **이전 버전을 쓰고 있다면 v0.6.0으로 올리세요.** 적은 정책과 커널이 다르게 움직이던 곳을 고쳤습니다([점검 기록](docs/security/2026-12-27-same-as-kernel.md)). 포트를 적은 any 서비스는 올리면 그 포트로 좁아집니다. v0.4.4 이하는 특히 급합니다. 2026-12-23에 v0.4.4 전체를 보안 점검해 찾은 약점 51개를 고쳤습니다. IDS와 자동 차단, 앱 제어를 쓰고 있다면 특히 그렇습니다. 올릴 때 달라지는 동작: [업데이트 안내](SECURITY.md) · 무엇을 어떻게 고쳤나: [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)
 
 > [!IMPORTANT]
-> **실제 호스트 검증은 아직 남아 있습니다.** v0.5.0까지 격리된 네트워크 네임스페이스의 실제 엔진과 자동 테스트로 확인했습니다. 실제 장비의 방화벽 적용, 자동 롤백, 재부팅, 실제 NIC는 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [나중에 확인할 것](docs/TO_VERIFY.md)
+> **재부팅과 실제 LAN은 아직 확인하지 않았습니다.** v0.6.0의 설치, 호스트 방화벽 적용, 자동 복구, 업그레이드, 제거는 일회용 우분투 22.04와 24.04에서 확인했습니다. 재부팅, 실제 네트워크 카드, 사람들이 만드는 통신은 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [나중에 확인할 것](docs/TO_VERIFY.md)
 
 ![실습 랩을 대상으로 처리량, 세션, 차단 패킷, 보안 엔진 상태, 실시간 토폴로지, 위협 스트림을 보여 주는 대시보드](docs/screenshots/readme/dashboard.webp)
 
@@ -202,9 +202,10 @@ flowchart LR
 | **v0.4.4 릴리스** | 2026-12-23 · v0.4.4 | 백엔드·통합 **557 통과**, 브라우저·실습 **151 통과**, 실패 0 · 화면 720개(클래식·엠버) 문제 0, 320px 너비 넘침 0 · 새 설치, v0.4.3에서 업그레이드, 복구 패키지를 격리 환경에서 확인 |
 | **v0.4.5 릴리스** | 2026-12-23 · v0.4.5 | 전체 보안 점검에서 찾은 약점 **51개 수정** · 백엔드·통합 **649 통과**, 브라우저·실습 **159 통과**, 실패 0 · 화면 720개 문제 0 · 새 설치와 v0.4.4에서 업그레이드를 격리 환경에서 확인 |
 | **v0.5.0 릴리스** | 2026-12-25 · v0.5.0 | 화면만 변경 · 전체 시험 **821 통과**(실제 엔진과 실습 30개 포함), 실패 0 · 디자인 네 가지 화면 점검 문제 0 · 새 설치, v0.4.5에서 업그레이드, 되돌리기를 격리 환경에서 확인 · [자세히](VERIFICATION.md#v050-릴리스-검증-2026-12-25) |
-| **v0.5.1 릴리스** | 2026-12-26 · v0.5.1 | 마스코트 그림만 변경 · 결과와 돌리지 못한 것은 [VERIFICATION.md](VERIFICATION.md#v051-릴리스-검증-2026-12-26) |
+| **v0.5.1 릴리스** | 2026-12-26 · v0.5.1 | 마스코트 그림만 변경 · [VERIFICATION.md](VERIFICATION.md#v051-릴리스-검증-2026-12-26) |
+| **v0.6.0 릴리스** | 2026-12-27 · v0.6.0 | 정답지 채점 28,000개: 샌 것 50 → **0**, 잘못 막은 것 21 → **0**, 커널이 거절한 구성 369 → **0** · 일회용 우분투 22.04와 24.04에서 설치, 호스트 적용과 자동 복구, 업그레이드, 제거 통과 · 전체 시험 @@FULL@@ · [결과](VERIFICATION.md#v060-릴리스-검증-2026-12-27) |
 
-**검증하지 않은 것**: 실제 호스트 적용·자동 롤백, 재부팅 뒤 복원, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 할 일과 합격 기준은 [나중에 확인할 것](docs/TO_VERIFY.md)에 순서대로 적었습니다.
+**검증하지 않은 것**: 재부팅 뒤 복원, 실제 LAN, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 할 일과 합격 기준은 [나중에 확인할 것](docs/TO_VERIFY.md)에 순서대로 적었습니다.
 
 ## Security & Trust
 
@@ -257,7 +258,8 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 10-C | Aegis Hardening · **v0.4.1 ~ v0.4.4 정식 릴리스** (v0.4.3: HackNyang 공통셋 화면 틀, v0.4.4: HSF 1.2.0과 휴대폰 화면) | Completed. 실제 호스트 검증 대기 |
 | 10-E | 전체 보안 점검과 **v0.4.5** (약점 51개 수정, [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)) | Completed. 실제 호스트 검증 대기 |
 | 10-F | 디자인 네 가지 · **v0.5.0** (HSF 1.3.0) | Completed. 실제 호스트 검증 대기 |
-| 10-H | 새 마스코트 · **v0.5.1** | Completed. 실제 호스트 검증 대기 |
+| 10-H | 새 마스코트 · **v0.5.1** | Completed |
+| 10-I | 적은 정책과 커널이 같은지 채점하고 깨 보기 · **v0.6.0** ([규칙](docs/RULES.md), [숫자](docs/verification/v0.6.0/README.md)) | Completed. 재부팅과 실제 LAN 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -266,13 +268,13 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 
 | ID | 항목 | 상태 |
 | --- | --- | --- |
-| N1 | 실제 VMware 환경에서 방화벽 적용과 복구 검증 | 대기 |
+| N1 | 실제 기계에서 방화벽 적용과 복구 검증 | 일회용 우분투 22.04와 24.04에서 통과 (v0.6.0). 실제 LAN은 대기 |
 | N2 | 재부팅과 장애 상황 검증 | 대기 |
 | N3 | 실제 패킷 캡처 검증 | 대기 |
 | N4 | 탭별 로그인의 사용성 개선 검토 (현재 방식 유지) | 사용 기록 수집 |
 | N5 | 공개판 v0.3.0 후속 보안 대응 | [업데이트 안내](SECURITY.md) 게시 |
 | N6 | 실사용에서 발견되는 추가 개선 사항 | 상시 |
-| N7 | 화면 성능의 남은 한계: 첫 화면이 v0.4.2보다 약 60~76 ms 늦음 | 기록. 다른 장비와 실제 브라우저에서 측정 필요 |
+| N7 | 첫 화면 속도 | v0.6.0에서 느린 회선의 첫 그림이 약 78 ms 빨라짐. 이 컴퓨터 안에서는 차이 없음 |
 | N8 | v0.4.5의 새 차단 방식을 실제 트래픽에서 확인 | 대기 |
 | N9 | HSF 1.3.0(디자인 4가지) 적용 | v0.5.0에 포함 |
 | N10 | 보안 점검에서 남겨 둔 것 정리 | 예정 |
@@ -297,7 +299,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 ### 1. 설치와 환경 진단
 
 ```bash
-git clone --branch v0.5.1 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.6.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all
 sudo /opt/fac/run.sh --doctor
@@ -305,10 +307,10 @@ sudo /opt/fac/run.sh --doctor
 
 `--with-all`은 Suricata, dnsmasq, WireGuard 등 선택 엔진을 함께 설치합니다. 기본 설치 경로는 `/opt/fac`, 서비스는 `fac.service`입니다. 이미 설치한 VM에서 다시 실행하면 데이터, 구성, TLS 키, 관리자 비밀번호를 그대로 둔 채 프로그램만 바꿉니다. [설치 옵션과 백업·복원](docs/RESTORE.md)
 
-받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.5.1)의 `SHA256SUMS-v0.5.0.txt`로 설치본을 대조합니다.
+받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.6.0)의 `SHA256SUMS-v0.6.0.txt`로 설치본을 대조합니다.
 
 ```bash
-tests/security/integrity.sh check SHA256SUMS-v0.5.1.txt /opt/fac
+tests/security/integrity.sh check SHA256SUMS-v0.6.0.txt /opt/fac
 ```
 
 ### 2. 최초 로그인

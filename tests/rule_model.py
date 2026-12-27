@@ -234,20 +234,23 @@ class Play:
         self.touched = False            # somebody else changed FAC's table since FAC last loaded it
         self.conns: set[str] = set()    # clients with a connection that the firewall itself has seen
         self.blocked: dict[str, bool] = {}   # address -> FAC said "blocked" (True) or "released" (False)
+        self.refused = 0
         self.main = threading.get_ident()
         real_run, real_text, real_time = runner.run, Store.write_text, time.time
         play = self
 
         def run(argv, ns=None, input=None, timeout=15, record=True):
             def failed(rc, err):
+                play.refused += argv[:3] == ["nft", "-f", "-"] and "add element" in (input or "")
                 return runner.CmdResult(list(argv), rc, "", err, 1, real_time())
             def real():
                 r = real_run(argv, ns=ns, input=input, timeout=timeout, record=record)
                 if r.ok and argv[:3] == ["nft", "-f", "-"] and "delete table inet fac" in (input or "") or argv[:3] == ["nft", "delete", "table"]:
                     play.under = play.under or play.touched
                     play.touched = False        # from here on it is FAC's own table again
-                    if argv[1] == "-f" and "fac:sys:lockdown" not in input:
+                    if argv[1] == "-f" and "fac:sys:lockdown" not in input and play.refused < 2:
                         play._no_gap()
+                    play.refused = 0    # refused twice together with the blocks: then the rules come first
                 return r
             return play.tick(" ".join(argv[:4]), real,
                              lambda: failed(1, "netlink: Error: cache initialization failed: Resource temporarily unavailable"), lambda: failed(124, "timeout"))

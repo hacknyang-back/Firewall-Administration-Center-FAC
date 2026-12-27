@@ -1,16 +1,18 @@
-# PROJECT STATUS — HackNyang FAC Aegis v0.5.1
+# PROJECT STATUS — HackNyang FAC Aegis v0.6.0
 
-최종 갱신: 2026-12-26. 현재 릴리스는 [**v0.5.1**](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.5.1)(2026-12-26, 마스코트 그림만 변경)입니다. 돌리지 못한 검사는 `VERIFICATION.md` v0.5.1 절에 있습니다. 아래 표는 v0.5.0까지의 상태이며 v0.5.1에서 방화벽 동작은 바뀌지 않았습니다.
+최종 갱신: 2026-12-27. 현재 릴리스는 [**v0.6.0**](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.6.0)(2026-12-27)입니다. 새 기능 없이 적은 정책과 커널이 같은지를 채점하고, 깨 보고, 고쳤습니다. 규칙은 `docs/RULES.md`, 숫자는 `docs/verification/v0.6.0/README.md`, 돌리지 못한 검사는 `VERIFICATION.md` v0.6.0 절에 있습니다.
 
 | 구분 | 상태 |
 |---|---|
-| 자동 테스트, 격리 네임스페이스의 실제 엔진, 화면 감사 | 통과 (`VERIFICATION.md` v0.5.0 절) |
-| 새 설치, v0.4.5에서 업그레이드, v0.4.5로 되돌리기 | 격리 환경에서 통과 (apt와 systemd 단계는 제외) |
-| **호스트 적용·자동 복구·재부팅·실제 NIC** | **미검증** (폐기용 VM에서 `tests/vmware/verify_host_rollback.py`) |
-| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.5와 0.5.0에서 미검증 |
+| 정답지 채점(정책, NAT, 앱, 차단, 열린 연결), 공격 채점, 깨 보기 | 모두 0 (`docs/verification/v0.6.0/README.md`) |
+| 자동 테스트, 격리 네임스페이스의 실제 엔진 | 통과 (`VERIFICATION.md` v0.6.0 절) |
+| 새 설치, 호스트 적용과 자동 복구, 강제 종료, v0.5.1에서 올리기, 실패한 올리기, 제거 | 일회용 우분투 22.04와 24.04에서 통과 (apt와 systemd 포함) |
+| **재부팅, 실제 NIC, 실제 LAN** | **미검증** (폐기용 VM에서 `tests/vmware/verify_host_rollback.py`) |
+| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.5부터 0.6.0까지 미검증 |
 | Safari·Firefox·실제 휴대폰, 다른 장비의 성능 | 미검증 (헤드리스 Chromium만) |
 | 이전 버전 사용자 | 업데이트 안내 게시 (`SECURITY.md`) |
 | 전체 보안 점검 (2026-12-23) | 약점 51개 모두 수정 (높음 1, 중간 9, 낮음 41). 위험이 거의 없는 14개와 확인하지 못한 3개가 남음 |
+| 전체 보안 점검 (2026-12-27) | 저장소 전체와 바꾼 곳. 나온 것을 고침 (`docs/security/2026-12-27-same-as-kernel.md`) |
 | HackNyang 공통셋(HSF 1.3.0) | v0.5.0부터 포함 (디자인 네 가지). 남은 한계는 `NEXT.md` N7 |
 | 라이선스 | Apache-2.0 (2026-12-25). HackNyang 이름과 고양이 그림은 제외 (`BRAND.md`) |
 | 향후 검토 | AI 제공자 정책, v0.3.0 별도 패치 (`docs/ROADMAP.md`) |
@@ -37,6 +39,7 @@
 | 10-E | 전체 보안 점검과 v0.4.5 (자동 차단의 증거 확인, 적용·설치 순서, 기록의 상한) | Completed (2026-12-23). 호스트·재부팅 검증 대기 |
 | 10-F | 디자인 네 가지와 v0.5.0 (HSF 1.3.0, 화면만) | Completed (2026-12-25) |
 | 10-H | 새 마스코트와 v0.5.1 | Completed (2026-12-26) |
+| 10-I | 적은 정책과 커널이 같은지 채점하고 깨 보기, v0.6.0 | Completed (2026-12-27). 재부팅과 실제 LAN 대기 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |

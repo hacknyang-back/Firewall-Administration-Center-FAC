@@ -20,6 +20,7 @@
 | 10-F | 디자인 네 가지 (HSF 1.3.0) · v0.5.0 | 2026-12-24 | `b496a62`부터 | Completed (실제 호스트 검증 대기) |
 | 10-G | 라이선스(Apache-2.0)와 발행 문 | 2026-12-25 | `LICENSE`, `NOTICE`, `BRAND.md`, `memory/` | Completed (v0.5.1에 포함) |
 | 10-H | 새 마스코트 · v0.5.1 | 2026-12-26 | `claude/mascot-v0.5.1` 브랜치 | Completed (실제 호스트 검증 대기) |
+| 10-I | 적은 정책과 커널이 같은지 채점하고 깨 보기 · v0.6.0 | 2026-12-27 | `feat/v0.6.0-same-as-kernel` 브랜치, [규칙](docs/RULES.md), [점검 기록](docs/security/2026-12-27-same-as-kernel.md), [숫자](docs/verification/v0.6.0/README.md) | Completed (재부팅과 실제 LAN 대기) |
 | 08 | Red Team / Blue Team Integration Validation | – | – | Planned (두 제품을 약 한 달 따로 사용한 뒤) |
 | 09 | Final Security & Regression | – | – | Planned |
 | 10 | AI-Integrated Product Release | – | – | Planned |

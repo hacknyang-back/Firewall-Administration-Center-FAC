@@ -425,7 +425,7 @@ def test_big_numbers_do_not_push_the_traffic_page_sideways(browser, server):
         route.fulfill(json=d)
     pg.route("**/api/throughput*", busy)
     pg.goto(server + "/#/traffic")
-    pg.wait_for_function("document.querySelector('.panel-head .tools')?.textContent.includes('988 Mbps')")
+    pg.wait_for_function("() => document.querySelector('.panel-head .tools')?.textContent.includes('988 Mbps')")
     assert pg.evaluate("(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; })()") <= 1
     ctx.close()
 

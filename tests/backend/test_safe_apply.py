@@ -598,6 +598,21 @@ def test_a_rollback_does_not_need_the_list(host, monkeypatch):
     r = am.rollback()
     undo()
     assert r["ok"] and state() == "loaded" and "198.51.100.9" in ids.kernel_set_elements(None)["fac_block4"]
+    assert am.status()["alerts"][0]["failed"][0]["engine"] == "blocks"      # blocks of the last minute may be missing
+    assert am.apply(confirm_timeout=0)["ok"] and am.status()["alerts"] == []
+
+
+@pytest.mark.parametrize("before", ["nothing", "lockdown"])
+def test_a_damaged_list_after_a_reboot_is_said(host, before):
+    am, _ = host
+    assert am.apply(confirm_timeout=0)["ok"] and ids.get_monitor(am.store.dir, "host").blocks.add("host", "198.51.100.9", timeout=0)["ok"]
+    boot(am)
+    if before == "lockdown":
+        am.lockdown("host", am.store.candidate())
+    (am.store.dir / "security" / "blocks-host.json").write_text('{"active": {"fac_bl')
+    r = am.ensure_running()
+    assert not r["ok"] and state() == "loaded" and am.status()["alerts"][0]["failed"][0]["engine"] == "blocks"
+    assert am.restore_confirmed("admin", "host", "seen")["ok"] and am.status()["alerts"] == []
 
 
 def test_a_start_without_the_list_says_that_blocks_may_be_gone(host, monkeypatch):

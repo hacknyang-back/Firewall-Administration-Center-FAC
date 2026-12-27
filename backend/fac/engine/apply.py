@@ -62,7 +62,6 @@ class ApplyContext:
     user: str = "admin"
     prev: FacConfig | None = None  # running config of the target before this apply
     restoring: bool = False  # the confirmed configuration is loaded again: nothing new may start to count
-    lost_blocks: str = ""  # the ruleset had to be loaded without the blocks, and why
 
 
 class Applier:
@@ -137,12 +136,15 @@ class NftApplier(Applier):
             except ids.ListDamaged as e:
                 if not going_back:  # a new configuration can wait; loading it now would release every block
                     return runner.CmdResult(["nft", "-f", "-"], 1, "", str(e), 0, time.time()), []
-                log.error("the confirmed ruleset is loaded without the blocks: %s", e)
-                ctx.lost_blocks, blocks = str(e), ""
+                log.error("the ruleset from before is loaded without the list of blocks: %s", e)
+                mon.blocks.lost[str(mon.blocks._path(target))], blocks = str(e), ""
             except Exception as e:  # the list of blocks must never keep the firewall from being loaded
                 log.error("blocks are not part of this ruleset load: %s", e)
                 blocks = ""
-            r = self._load(script + blocks, ns)
+            for _ in range(2):  # once more before the blocks have to follow a moment later (the ips applier adds them again)
+                r = self._load(script + blocks, ns)
+                if r.ok or not blocks:
+                    break
             if r.ok or not blocks:
                 return r, [f"# {blocks.count('add element')} set(s) of blocked addresses loaded with the ruleset"] if "add element" in blocks else []
             return self._load(script, ns), []
@@ -459,12 +461,19 @@ class ApplyManager:
         if not bad:
             if target not in self.alerts:  # an older failure is still unresolved: its marker stays
                 self._marker(target).unlink(missing_ok=True)
+            if lost := self._lost_blocks(target):
+                self._alert(target, "engines", reason, [{"engine": "blocks", "error": lost}])
             return True
         kind = "engines"
         if any(r["engine"] == "nftables" for r in bad):
             kind = "lockdown" if self.lockdown(target, prev)["ok"] else "unprotected"
         self._alert(target, kind, reason, bad)
         return False
+
+    def _lost_blocks(self, target: str) -> str | None:
+        from . import ids
+        why = ids.BlockManager.lost.pop(str(ids.BlockManager(self.store.dir)._path(target)), None)
+        return why and f"blocked addresses may be free again, look at the block list: {why}"
 
     def _alert(self, target: str, kind: str, reason: str, failed: list[dict]) -> None:
         """kind: engines (firewall ok, others not) | lockdown | unprotected (not even the lockdown loaded)"""
@@ -633,8 +642,8 @@ class ApplyManager:
                 else:
                     res["lockdown"] = self.lockdown(target, cfg)["ok"]
             steps.append({"engine": a.name, **res, "ms": int((time.time() - t0) * 1000)})
-        if ctx.lost_blocks:  # the firewall comes first, but nobody may think that the addresses are still blocked
-            steps.append({"engine": "blocks", "ok": False, "error": f"blocked addresses may be free again, look at the block list: {ctx.lost_blocks}"})
+        if lost := self._lost_blocks(target):  # the firewall comes first, but nobody may think that the addresses are still blocked
+            steps.append({"engine": "blocks", "ok": False, "error": lost})
         failed = [s for s in steps if not s["ok"]]
         fw = next((s for s in failed if s["engine"] == "nftables"), None)
         if failed:

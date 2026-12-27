@@ -19,6 +19,10 @@ FAC_EDU_LAB=1 python3 -m pytest tests/e2e/test_edu_labs.py tests/e2e/test_edu_se
 FAC_LAB_PREFIX=t1 sudo python3 -m pytest ...     # own Lab namespaces (fac-fw -> t1-fw) when several test runs share a machine
 tests/agent/run_rootless.sh tests/backend/test_agent.py tests/backend/test_agent_security.py -q   # real Lab without sudo (unprivileged namespace)
 .venv/bin/python tests/agent/live_check.py <out.json>            # real Claude Code + Codex: attack, failure, recovery (uses the logged-in accounts)
+FAC_RUN=tests/rule_model.py tests/agent/run_rootless.sh --minutes 50 --seed 1 --out broken   # try to break the rules of docs/RULES.md (before a release)
+FAC_RUN=tests/truth/grade.py tests/agent/run_rootless.sh --cases 250 --packets 40 --seed 1 --out score.json   # answer sheet vs simulator vs kernel; attacks: tests/truth/attacks.py
+FAC_RUN=tests/bench/bench.py tests/agent/run_rootless.sh --rounds 7 --out bench.json before=../old after=.   # two versions in turns
+gh workflow run machine.yml            # throw-away Ubuntu 22.04 and 24.04: install, HOST apply, rollback, kill, upgrade, uninstall, tests, score, bench
 sudo ./run.sh --doctor [--json] [--lang en]     # environment/engine capability check
 ```
 Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])` in the e2e tests; on the VM install `chromium` or run `python -m playwright install chromium` and adjust if needed.
@@ -31,7 +35,11 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - Tests always use their own Lab prefix (`fact` unless `FAC_LAB_PREFIX` is set; `tests/conftest.py`).
 - Lab namespaces are machine-global: only one FAC server should manage the Lab at a time. Tests create and destroy their own Lab.
 
+- Never run `tests/machine/check.py` on a machine that is kept: it installs FAC and replaces the firewall of that machine.
+
 ## Code map
+- `docs/RULES.md` – what the words of a policy mean and what FAC promises. `tests/truth/oracle.py` is the answer sheet written from it: it must never import FAC. Changing a meaning = the document, the oracle and the tests together. A story that broke a rule goes shortened into `tests/stories/`.
+- `backend/fac/engine/live.py` – does the kernel hold the configuration (loaded into an empty namespace, both listings compared). Every place that changes the table calls `live.forget()`.
 - `backend/fac/models.py` – `FacConfig` (pydantic). Cross-reference validation in `FacConfig._refs`. Add new config fields here first.
 - `backend/fac/compiler/nft.py` – config → nft script. Rule comments `fac:pol:<id>`, `fac:nat:<id>`, `fac:sys:<name>`, `fac:log:<id>` are an API: counters, the GUI and edu labs key on them. Changing them requires updating `frontend/js/edu/content/labs.js`, `frontend/js/edu/kit.js` and tests.
 - `backend/fac/compiler/fragments/*.py` – nft fragment providers (`fragment(cfg)` → sets/chains/hooks) for ips, appctl, dns, qos. Comment kinds also `fac:ips|app|dns:<id>`.
@@ -61,7 +69,7 @@ Playwright uses system Chrome: `p.chromium.launch(executable_path="/usr/bin/goog
 - Keep architecture flat: no DB/daemon/queue unless clearly needed.
 
 ## Next priorities (from PROJECT_STATUS)
-1. v0.5.0 (2026-12-25; HSF 1.3.0, four looks; only screen files changed since v0.4.5) follows v0.4.5 (2026-12-23, 51 weaknesses of a full security audit fixed). Feature development is closed, read `NEXT.md` and `docs/TO_VERIFY.md` first. Every audit is recorded in `docs/security/` for the students who read this repository: when, with which tool, what was wrong, why, how it was fixed, in the version that fixes it. Never write down a weakness that is still open, or steps that repeat an attack (`SECURITY.md`). v0.3.0 (tag) is the baseline before AI Agent Boarding and builds on v0.2.1, verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply (`tests/vmware/verify_host_rollback.py`, disposable VM only), V5–V8, V18, V19, V20 real client, V23.
+1. v0.6.0 (2026-12-27; no new feature: policy = kernel, graded, broken on purpose, checked on throw-away Ubuntu machines) follows v0.5.1 (mascot), v0.5.0 (2026-12-25; HSF 1.3.0, four looks; only screen files changed since v0.4.5) and v0.4.5 (2026-12-23, 51 weaknesses of a full security audit fixed). Feature development is closed, read `NEXT.md` and `docs/TO_VERIFY.md` first. Every audit is recorded in `docs/security/` for the students who read this repository: when, with which tool, what was wrong, why, how it was fixed, in the version that fixes it. Never write down a weakness that is still open, or steps that repeat an attack (`SECURITY.md`). v0.3.0 (tag) is the baseline before AI Agent Boarding and builds on v0.2.1, verified on a VMware Ubuntu 22.04 VM (PROJECT_STATUS §0/§8): kernel features, inline IPS + ET Open, QoS, VLAN, 10k sessions in the Lab. Still open (need extra vNICs, a client VM or a reboot, so the owner runs them): V3/V4 host apply on VMware and after a reboot (`tests/vmware/verify_host_rollback.py`, disposable VM only; without a reboot it passes on GitHub's machines), V5–V8, V18, V19, V20 real client, V23.
 2. The VM has only `ens32` (management): never apply to target host from automation.
 3. Role separation (SYS-05 admin/learner), HA/config sync remain out of scope so far.
 4. Packaging: .deb / OVA for classroom distribution.

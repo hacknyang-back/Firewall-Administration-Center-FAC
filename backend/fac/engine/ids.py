@@ -411,6 +411,7 @@ class ListDamaged(OSError):
 
 class BlockManager:
     """Manual and automatic address blocks in nft sets, with history."""
+    lost: dict[str, str] = {}  # list file -> why blocks may be gone; ApplyManager takes it from here and tells the administrator
 
     def __init__(self, data_dir):
         self.dir = Path(data_dir) / "security"
@@ -440,6 +441,8 @@ class BlockManager:
         now, active, kernel = time.time(), {}, _kernel_timeouts(_ns(target))
         if kernel is None:   # neither is readable: nothing may be written or released on a guess
             raise ListDamaged(f"the list of blocks is damaged ({why}) and the kernel could not be read; nothing was changed")
+        if not any(name.startswith("fac_block") for name in kernel):  # no table of FAC, or only the lockdown: nothing to take them from
+            BlockManager.lost[str(self._path(target))] = f"the list was damaged and the kernel had no blocks to take over ({why})"
         for name, els in kernel.items():
             for el, left in els.items() if name.startswith("fac_block") or holds_connections(name) else ():
                 client, ip, proto, port = [*el.split(" . "), None, None][:4] if " . " in el else ("", el, None, None)
@@ -698,12 +701,13 @@ def _kernel_timeouts(ns) -> dict[str, dict[str, int]] | None:
     except (ValueError, KeyError):
         return None
     for s in (i["set"] for i in items if "set" in i):
+        out.setdefault(s["name"], {})
         for el in s.get("elem", []) or []:
             inner = el.get("elem", {}) if isinstance(el, dict) else {}
             v = inner.get("val") if inner else el
             v = " . ".join(map(str, v["concat"])) if isinstance(v, dict) and "concat" in v else v
             if isinstance(v, str):
-                out.setdefault(s["name"], {})[v] = inner.get("expires") or 0
+                out[s["name"]][v] = inner.get("expires") or 0
     return out
 
 
