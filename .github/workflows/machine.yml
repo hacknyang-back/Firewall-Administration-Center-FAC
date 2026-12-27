@@ -11,7 +11,7 @@ on:
         default: ""
   push:
     branches: ["feat/**"]
-    paths: [".github/workflows/machine.yml", "tests/machine/**", "install.sh", "deploy/**"]
+    paths: [".github/workflows/machine.yml", "backend/**", "frontend/**", "tests/**", "deploy/**", "install.sh", "requirements*.txt"]
 permissions:
   contents: read
 env:
