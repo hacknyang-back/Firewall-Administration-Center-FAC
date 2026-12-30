@@ -166,6 +166,8 @@ def create(data_dir: Path) -> dict:
 
 
 def destroy(data_dir: Path) -> dict:
+    from . import other_table
+    other_table.forget_timer()                  # the table goes with the namespace; its timer must not meet the next Lab
     for pid in _read_pids(data_dir).values():
         try:
             os.killpg(pid, signal.SIGTERM)

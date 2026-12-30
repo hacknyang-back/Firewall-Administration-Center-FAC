@@ -154,6 +154,7 @@ export function makeKit(ctx, opts = {}) {
     /** drop the practice draft, put the real config back into the lab + engine cleanup (pending edu apply, road client, quarantine, Suricata state) */
     async restore() {
       await k.eng.preRestore();
+      await api.del('/lab/other-table');                      // "another program's" table of the lab two-tables
       await api.del('/config/draft');
       const r = await k.apply('edu restore ' + labId);
       await k.eng.postRestore();
@@ -167,6 +168,7 @@ export function makeKit(ctx, opts = {}) {
       const st = await k.labStatus();
       if (!st.up || Object.values(st.servers || {}).some((x) => !x)) { await k.createLab(); notes.push(t({ ko: '실습 네트워크를 새로 만들었습니다.', en: 'Built the practice network.' })); }
       else notes.push(t({ ko: '실습 네트워크가 이미 실행 중입니다.', en: 'Practice network is already running.' }));
+      await api.del('/lab/other-table');                      // a lab that was closed half way may have left it
       await k.snapshot();
       const cfg = await k.config();
       let next = cfg;
