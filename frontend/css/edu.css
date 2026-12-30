@@ -951,6 +951,11 @@ select.edu-input { font-family: var(--font-ui); font-weight: 500; min-width: 0; 
 .ac-ev { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; font-size: 12.5px; } .ac-ev dt { color: var(--text-2); } .ac-ev dd { margin: 0; } .ac-ev dd code { display: block; font-size: 12px; }
 .ac-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .ac-after { display: grid; gap: 8px; }
 
+/* unit 06: ask the simulator */
+.ac-swap, .ac-ask, .ac-asked { display: grid; gap: 10px; min-width: 0; }
+.ac-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.ac-field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; min-width: 0; } .ac-field select { max-width: 100%; } .ac-field input { width: 110px; }
+
 /* large view: takes the place of the page inside <main>; the pinned banners above it stay visible */
 .ac.is-present { max-width: none; padding-bottom: 16px; }
 .ac.is-present > :not(.ac-present) { display: none !important; }

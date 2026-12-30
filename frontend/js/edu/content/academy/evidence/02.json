@@ -1,0 +1,130 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "02",
+ "examples": {
+  "02-01": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip saddr 192.168.10.0/24 'tcp dport { 80, 8080 }' counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip daddr 192.168.10.0/24 'tcp sport { 80, 8080 }' counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 --local-port 8080 http://192.168.10.10:22/",
+     "out": "{\"server\": \"pc\", \"port\": 22, \"seen_src\": \"203.0.113.50\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\ttype filter hook forward priority filter; policy drop;\n\t\tip saddr 192.168.10.0/24 tcp dport { 80, 8080 } counter packets 10 bytes 727 accept\n\t\tip daddr 192.168.10.0/24 tcp sport { 80, 8080 } counter packets 10 bytes 733 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "web": "pass",
+    "from_outside": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "02-02": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip saddr 192.168.10.0/24 'tcp dport { 80, 8080 }' counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established,related counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 --local-port 8080 http://192.168.10.10:22/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\ttype filter hook forward priority filter; policy drop;\n\t\tip saddr 192.168.10.0/24 tcp dport { 80, 8080 } counter packets 5 bytes 344 accept\n\t\tct state established,related counter packets 5 bytes 385 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "web": "pass",
+    "from_outside": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

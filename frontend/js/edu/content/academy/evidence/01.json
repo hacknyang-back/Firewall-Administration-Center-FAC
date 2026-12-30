@@ -1,0 +1,224 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "01",
+ "examples": {
+  "01-01": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 23 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:22/",
+     "out": "{\"server\": \"web\", \"port\": 22, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "web": "pass",
+    "ssh": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "01-02": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established,related accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:22/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    }
+   ],
+   "facts": {
+    "web": "pass",
+    "ssh": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "01-03": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "nft 'add chain ip a inp { type filter hook input priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "nft add rule ip a inp tcp dport 22 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:22/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    }
+   ],
+   "facts": {
+    "through": "pass",
+    "itself": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "01-04": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established,related accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 'http://203.0.113.50/login?id=guess-every-password'",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\ttype filter hook forward priority filter; policy drop;\n\t\ttcp dport 80 counter packets 1 bytes 60 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "asked": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

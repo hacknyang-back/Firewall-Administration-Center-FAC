@@ -2,12 +2,14 @@
  *   readers   which rule each reading command shows (unit 03)
  *   compare   my prediction | simulator | real packet | evidence (unit 15). It judges nothing itself: the columns are the answers
  *             of FAC's simulator and of the kernel, stored by tests/academy/evidence.py or read now from the Practice Lab.
- *   score     the grading of docs/verification/v0.6.0/score.json */
+ *   score     the grading of docs/verification/v0.6.0/score.json
+ *   swap, ask  the order of policies (unit 06), in academy-policy.js */
 import { h, rich } from './dom.js';
 import { makeKit, baselineOk } from './kit.js';
 import { BASELINE } from './content/baseline.js';
 import { CASES } from './content/academy/cases.js';
 import { SCORE } from './content/academy/score.js';
+import { swap, ask } from './academy-policy.js';
 
 const W = {
   yes: { ko: '보임', en: 'shown' }, no: { ko: '안 보임', en: 'not shown' },
@@ -25,6 +27,7 @@ const W = {
   noLine: { ko: '이 접속의 로그 줄 없음', en: 'no log line for this connection' }, noNat: { ko: '바뀐 기록 없음', en: 'no change recorded' }, noSes: { ko: '없음', en: 'none' }, noSrv: { ko: '없음', en: 'none' },
   skip: { ko: '시뮬레이터가 보지 않은 것: ', en: 'Not checked by the simulator: ' }, tab: { ko: '경우', en: 'Case' }, ex: { ko: '명령과 전체 결과', en: 'Commands and full output' },
   ok0: { ko: '접속 성공 (종료 코드 0)', en: 'connected (exit code 0)' },
+  by: { ko: '정한 정책: ', en: 'Decided by policy: ' },
   differ: { ko: '시뮬레이터와 실제가 다릅니다.', en: 'The simulator and reality differ.' },
 };
 
@@ -85,7 +88,7 @@ function compare(c, b) {
     const nat = r.ct && (r.ct.orig.dst !== r.ct.reply.src || r.ct.orig.dport !== r.ct.reply.sport ? `${r.ct.orig.dst}:${r.ct.orig.dport} → ${r.ct.reply.src}:${r.ct.reply.sport}`
       : r.ct.orig.src !== r.ct.reply.dst ? `${r.ct.orig.src} → ${r.ct.reply.dst}` : null);
     return [
-      h('div.ac-col', h('h3', t(W.sim)), verdict(r.sim.verdict === 'accept'), h('p.ac-small', r.sim.reason),
+      h('div.ac-col', h('h3', t(W.sim)), verdict(r.sim.verdict === 'accept'), h('p.ac-small', r.sim.policy ? [h('b', t(W.by)), r.sim.policy] : r.sim.reason),
         (r.sim.not_evaluated || []).length ? h('p.ac-small.is-warn', h('b', t(W.skip)), r.sim.not_evaluated.join(', ')) : null, src.cloneNode(true)),
       h('div.ac-col', h('h3', t(W.real)), verdict(r.pass), h('p.ac-small', h('code', r.pass ? t(W.ok0) : r.said)), src.cloneNode(true)),
       h('div.ac-col.is-evid', h('h3', t(W.evid)), h('dl.ac-ev',
@@ -126,6 +129,8 @@ function compare(c, b) {
         const sim = await kit.simulate({ src: k.live.ip, dst: k.live.dst, proto: 'tcp', dport: k.live.port, in_if: k.live.in_if });
         const pr = await kit.probe(k.live.src, 'tcp', k.live.dst, k.live.port);
         const log = (await kit.fwlog(20).catch(() => [])).find((e) => String(e.dst) === k.live.dst && String(e.dpt) === String(k.live.port));
+        const hit = sim.steps.flatMap((s) => s.evaluated || []).find((e) => e.match);
+        if (hit) sim.policy = `${hit.policy} ${hit.name}`;
         return { sim, pass: pr.reached, said: pr.reached ? JSON.stringify(pr.reply || {}) : String(pr.error || ''), hits: pr.hits, ct: pr.reached ? pr.ct : null, log: log ? `${log.rule} ${log.action}` : null };
       });
       if (mark === live && root.isConnected) show(n, r);
@@ -147,4 +152,4 @@ function score({ t }) {
     h('tbody', rows.map(([l, k]) => h('tr', h('th', { scope: 'row' }, t(l)), h('td', { 'data-h': 'v0.5.1' }, String(SCORE.old[k])), h('td', { 'data-h': 'v0.6.0' }, String(SCORE.now[k])))))));
 }
 
-export const WIDGETS = { readers, compare, score };
+export const WIDGETS = { readers, compare, score, swap, ask };

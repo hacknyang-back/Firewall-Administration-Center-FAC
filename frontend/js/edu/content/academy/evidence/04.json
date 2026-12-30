@@ -1,0 +1,291 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "04",
+ "examples": {
+  "04-01": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "ip -4 -br addr",
+     "out": "lo               UNKNOWN        127.0.0.1/8 \nens34@if2        UP             192.168.10.1/24 \nens33@if2        UP             203.0.113.1/24 ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route",
+     "out": "192.168.10.0/24 dev ens34 proto kernel scope link src 192.168.10.1 \n203.0.113.0/24 dev ens33 proto kernel scope link src 203.0.113.1 ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route get 192.168.10.10",
+     "out": "192.168.10.10 dev ens34 src 192.168.10.1 uid 0 \n    cache ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route get 203.0.113.50",
+     "out": "203.0.113.50 dev ens33 src 203.0.113.1 uid 0 \n    cache ",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "local": "ens34",
+    "server": "ens33"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "04-02": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "ip route add default via 203.0.113.50",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route add 203.0.113.64/26 dev ens34",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route",
+     "out": "default via 203.0.113.50 dev ens33 \n192.168.10.0/24 dev ens34 proto kernel scope link src 192.168.10.1 \n203.0.113.0/24 dev ens33 proto kernel scope link src 203.0.113.1 \n203.0.113.64/26 dev ens34 scope link ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route get 203.0.113.50",
+     "out": "203.0.113.50 dev ens33 src 203.0.113.1 uid 0 \n    cache ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route get 203.0.113.70",
+     "out": "203.0.113.70 dev ens34 src 192.168.10.1 uid 0 \n    cache ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip route get 198.51.100.7",
+     "out": "198.51.100.7 via 203.0.113.50 dev ens33 src 203.0.113.1 uid 0 \n    cache ",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "wide": "ens33",
+    "narrow": "ens34",
+    "other": "ens33"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "04-03": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 192.168.10.77",
+     "out": "1 packets transmitted, 0 received, 100% packet loss, time 0ms",
+     "rc": 1,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ip neigh",
+     "out": "192.168.10.77 dev eth0  INCOMPLETE\n192.168.10.1 dev eth0 lladdr 9e:69:b4:21:f1:4c REACHABLE",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "gateway": "found",
+    "nobody": "not found",
+    "via_gateway": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "04-04": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -v -t -c 3 -i ens34 'tcp port 80'",
+     "out": "IP (ttl 64, flags [DF], proto TCP (6)) 192.168.10.10.46470 > 203.0.113.50.80: Flags [S], seq 2250143689, win 64240, length 0\nIP (ttl 63, flags [DF], proto TCP (6)) 203.0.113.50.80 > 192.168.10.10.46470: Flags [S.], seq 213095160, ack 2250143690, win 65160, length 0\nIP (ttl 64, flags [DF], proto TCP (6)) 192.168.10.10.46470 > 203.0.113.50.80: Flags [.], ack 1, win 502, length 0",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -v -t -c 1 -i ens33 'tcp port 80'",
+     "out": "IP (ttl 63, flags [DF], proto TCP (6)) 192.168.10.10.46470 > 203.0.113.50.80: Flags [S], seq 2250143689, win 64240, length 0",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "flags": [
+     "S",
+     "S.",
+     "."
+    ],
+    "ttl": [
+     64,
+     63
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "04-05": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 -t 1 203.0.113.50",
+     "out": "From 192.168.10.1 icmp_seq=1 Time to live exceeded\n1 packets transmitted, 0 received, +1 errors, 100% packet loss, time 0ms",
+     "rc": 1,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 -t 2 203.0.113.50",
+     "out": "64 bytes from 203.0.113.50: icmp_seq=1 ttl=63 time=0.051 ms\n1 packets transmitted, 1 received, 0% packet loss, time 0ms",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "first": "firewall answers",
+    "second": "server answers"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "04-06": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "sysctl -w net.ipv4.ip_forward=0",
+     "out": "net.ipv4.ip_forward = 0",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "sysctl -w net.ipv4.ip_forward=1",
+     "out": "net.ipv4.ip_forward = 1",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "off": "blocked",
+    "on": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "04-07": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "ss -tln",
+     "out": "State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess\nLISTEN 0      64                 *:443             *:*          \nLISTEN 0      64                 *:80              *:*          \nLISTEN 0      64                 *:22              *:*          ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ss -tn",
+     "out": "State Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess\nESTAB 0      0      192.168.10.10:54576 203.0.113.50:9000       ",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "listens": true,
+    "established": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

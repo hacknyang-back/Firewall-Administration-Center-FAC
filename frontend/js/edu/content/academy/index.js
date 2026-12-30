@@ -18,14 +18,18 @@ export const PARTS = [
 ];
 
 export const UNITS = [
-  U('01', '01', '방화벽이란 무엇인가', 'What is a firewall?', 20, { ko: '방화벽을 어디에 두고 무엇을 지키는지, 무엇은 못 지키는지 말할 수 있다.', en: 'You can say where a firewall goes, what it protects and what it cannot.' }),
-  U('02', '01', '방화벽 기술의 발전', 'How firewall technology developed', 20, { ko: '방화벽 종류마다 무엇을 보고 판단하는지 비교할 수 있다.', en: 'You can compare what each kind of firewall looks at.' }),
+  U('01', '01', '방화벽이란 무엇인가', 'What is a firewall?', 20, { ko: '방화벽을 어디에 두고 무엇을 지키는지, 무엇은 못 지키는지 말할 수 있다.', en: 'You can say where a firewall goes, what it protects and what it cannot.' },
+    { ready: true, tries: 3, lessons: ['segmentation', 'policy'], labs: ['default-deny'], terms: ['default-deny', 'zone', 'least-privilege'] }),
+  U('02', '01', '방화벽 기술의 발전', 'How firewall technology developed', 20, { ko: '방화벽 종류마다 무엇을 보고 판단하는지 비교할 수 있다.', en: 'You can compare what each kind of firewall looks at.' },
+    { ready: true, tries: 3, lessons: ['conntrack', 'ids-ips'], labs: ['stateful'], terms: ['stateful', 'zero-trust', 'dpi'] }),
   U('03', '01', 'Linux 방화벽의 역사와 구조', 'Linux firewalls: history and structure', 25, { ko: 'ufw, iptables, nft, FAC가 같은 커널에 어떻게 닿는지 설명하고, 규칙이 어디에 있는지 찾을 수 있다.', en: 'You can explain how ufw, iptables, nft and FAC reach the same kernel, and find where a rule is.' },
     { ready: true, tries: 4, lessons: ['netfilter'], labs: ['first-policy'], terms: ['nftables', 'hook', 'chain'] }),
-  U('04', '02', '네트워크 패킷과 라우팅', 'Packets and routing', 25, { ko: '패킷의 주소와 포트를 읽고, 어느 길로 나가는지 말할 수 있다.', en: 'You can read the addresses and ports of a packet and say which way it leaves.' }),
+  U('04', '02', '네트워크 패킷과 라우팅', 'Packets and routing', 25, { ko: '패킷의 주소와 포트를 읽고, 어느 길로 나가는지 말할 수 있다.', en: 'You can read the addresses and ports of a packet and say which way it leaves.' },
+    { ready: true, tries: 3, lessons: ['osi', 'tcp', 'routing'], labs: ['first-ping', 'tls-sni'], terms: ['five-tuple', 'ttl', 'route', 'lpm', 'handshake'] }),
   U('05', '02', 'Netfilter와 nftables의 패킷 처리', 'How Netfilter and nftables process a packet', 30, { ko: '패킷이 커널의 어느 자리에서 어떤 규칙을 만나는지 말하고, 허용했는데도 막히는 까닭을 찾을 수 있다.', en: 'You can say where in the kernel a packet meets which rule, and find out why an accepted packet is still blocked.' },
     { ready: true, tries: 4, lessons: ['netfilter', 'conntrack'], labs: ['two-tables', 'port-forward', 'sim-vs-real'], terms: ['hook', 'chain', 'nftables', 'drop', 'dnat'] }),
-  U('06', '02', '방화벽 정책과 보안 객체', 'Policies and objects', 30, { ko: '요구사항을 정책으로 쓰고, 어느 정책에 맞을지 미리 말할 수 있다.', en: 'You can turn a requirement into a policy and say in advance which policy matches.' }),
+  U('06', '02', '방화벽 정책과 보안 객체', 'Policies and objects', 30, { ko: '요구사항을 정책으로 쓰고, 어느 정책에 맞을지 미리 말할 수 있다.', en: 'You can turn a requirement into a policy and say in advance which policy matches.' },
+    { ready: true, tries: 3, lessons: ['policy', 'objects'], labs: ['first-policy', 'policy-order', 'shadow-hunt', 'zone-isolation', 'dmz-least-priv', 'drop-vs-reject', 'default-deny'], terms: ['first-match', 'shadowing', 'default-deny', 'address-object', 'service-object', 'reject'] }),
   U('07', '02', '상태 기반 방화벽과 conntrack', 'Stateful firewall and conntrack', 25, { ko: '응답이 왜 들어오는지, 정책을 바꾸면 열린 연결이 어떻게 되는지 설명할 수 있다.', en: 'You can explain why replies come in and what happens to open connections after a policy change.' }),
   U('08', '02', 'NAT의 원리와 실무', 'NAT', 25, { ko: 'NAT 앞뒤의 주소를 적고, 포트포워딩이 안 되는 까닭을 찾을 수 있다.', en: 'You can write down the addresses before and after NAT and find out why a port forward fails.' }),
   U('09', '02', 'IPv6와 방화벽', 'IPv6 and the firewall', 20, { ko: 'IPv4만 막았을 때 IPv6로 무엇이 지나가는지 확인할 수 있다.', en: 'You can check what still passes over IPv6 when only IPv4 is blocked.' }),

@@ -10,13 +10,13 @@
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
-     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 33966, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 38140, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
      "rc": 0
     },
     {
      "at": "fw",
      "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 80",
-     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=33966 dport=80 packets=5 bytes=344 src=203.0.113.50 dst=203.0.113.1 sport=80 dport=33966 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=38140 dport=80 packets=5 bytes=344 src=203.0.113.50 dst=203.0.113.1 sport=80 dport=38140 packets=5 bytes=571 [ASSURED] mark=0 use=1",
      "rc": 0,
      "cut": true
     },
@@ -42,12 +42,13 @@
       "to": "192.168.10.10 -> 203.0.113.50:80",
       "sim": {
        "verdict": "accept",
-       "reason": "allowed"
+       "reason": "allowed",
+       "policy": "10 LAN-to-Internet-Web"
       },
       "real": {
        "pass": true,
        "rc": 0,
-       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 33966, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}"
+       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 38140, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}"
       },
       "hits": {
        "fac:sys:est": 9,
@@ -75,7 +76,7 @@
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.50:22/",
-     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "out": "curl: (28) Connection timed out after 2002 milliseconds",
      "rc": 28
     },
     {
@@ -111,7 +112,7 @@
       "real": {
        "pass": false,
        "rc": 28,
-       "said": "curl: (28) Connection timed out after 2001 milliseconds"
+       "said": "curl: (28) Connection timed out after 2002 milliseconds"
       },
       "hits": {
        "fac:sys:fwd-default": 2
@@ -150,13 +151,13 @@
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
-     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 59670, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 50018, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
      "rc": 0
     },
     {
      "at": "fw",
      "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 80",
-     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=59670 dport=80 packets=5 bytes=344 src=203.0.113.50 dst=203.0.113.1 sport=80 dport=59670 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=50018 dport=80 packets=5 bytes=344 src=203.0.113.50 dst=203.0.113.1 sport=80 dport=50018 packets=5 bytes=571 [ASSURED] mark=0 use=1",
      "rc": 0,
      "cut": true
     }
@@ -180,7 +181,8 @@
       "to": "192.168.10.10 -> 203.0.113.50:80",
       "sim": {
        "verdict": "drop",
-       "reason": "policy 5 'deny-web' matched -> DROP"
+       "reason": "policy 5 'deny-web' matched -> DROP",
+       "policy": "5 deny-web"
       },
       "real": {
        "pass": false,
@@ -196,12 +198,13 @@
       "to": "192.168.10.10 -> 203.0.113.50:80",
       "sim": {
        "verdict": "accept",
-       "reason": "allowed"
+       "reason": "allowed",
+       "policy": "10 LAN-to-Internet-Web"
       },
       "real": {
        "pass": true,
        "rc": 0,
-       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 59670, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}"
+       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 50018, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}"
       },
       "hits": {
        "fac:sys:est": 9,
@@ -229,7 +232,7 @@
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.63:80/",
-     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
      "rc": 28
     },
     {
@@ -242,13 +245,13 @@
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.64:80/",
-     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 51252, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.64\", \"user_agent\": \"curl/7.81.0\"}",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 43956, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.64\", \"user_agent\": \"curl/7.81.0\"}",
      "rc": 0
     },
     {
      "at": "fw",
      "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.64 --dport 80",
-     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.64 sport=51252 dport=80 packets=5 bytes=344 src=203.0.113.64 dst=203.0.113.1 sport=80 dport=51252 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.64 sport=43956 dport=80 packets=5 bytes=344 src=203.0.113.64 dst=203.0.113.1 sport=80 dport=43956 packets=5 bytes=571 [ASSURED] mark=0 use=1",
      "rc": 0,
      "cut": true
     },
@@ -279,12 +282,13 @@
       "to": "192.168.10.10 -> 203.0.113.63:80",
       "sim": {
        "verdict": "drop",
-       "reason": "policy 5 'deny-web' matched -> DROP"
+       "reason": "policy 5 'deny-web' matched -> DROP",
+       "policy": "5 deny-web"
       },
       "real": {
        "pass": false,
        "rc": 28,
-       "said": "curl: (28) Connection timed out after 2000 milliseconds"
+       "said": "curl: (28) Connection timed out after 2001 milliseconds"
       },
       "hits": {
        "fac:pol:5": 2
@@ -295,12 +299,13 @@
       "to": "192.168.10.10 -> 203.0.113.64:80",
       "sim": {
        "verdict": "accept",
-       "reason": "allowed"
+       "reason": "allowed",
+       "policy": "10 LAN-to-Internet-Web"
       },
       "real": {
        "pass": true,
        "rc": 0,
-       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 51252, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.64\", \"user_agent\": \"curl/7.81.0\"}"
+       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 43956, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.64\", \"user_agent\": \"curl/7.81.0\"}"
       },
       "hits": {
        "fac:sys:est": 9,
@@ -328,13 +333,13 @@
     {
      "at": "web",
      "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
-     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 47738, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 44386, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
      "rc": 0
     },
     {
      "at": "fw",
      "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.1 --dport 80",
-     "out": "tcp      6 119 TIME_WAIT src=203.0.113.50 dst=203.0.113.1 sport=47738 dport=80 packets=5 bytes=343 src=172.16.10.10 dst=203.0.113.50 sport=8080 dport=47738 packets=5 bytes=573 [ASSURED] mark=0 use=1",
+     "out": "tcp      6 119 TIME_WAIT src=203.0.113.50 dst=203.0.113.1 sport=44386 dport=80 packets=5 bytes=343 src=172.16.10.10 dst=203.0.113.50 sport=8080 dport=44386 packets=5 bytes=573 [ASSURED] mark=0 use=1",
      "rc": 0,
      "cut": true
     },
@@ -360,12 +365,13 @@
       "to": "203.0.113.50 -> 203.0.113.1:80",
       "sim": {
        "verdict": "accept",
-       "reason": "allowed"
+       "reason": "allowed",
+       "policy": "30 Internet-to-Web"
       },
       "real": {
        "pass": true,
        "rc": 0,
-       "said": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 47738, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}"
+       "said": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 44386, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}"
       },
       "hits": {
        "fac:sys:est": 9,
@@ -393,20 +399,20 @@
     {
      "at": "fw",
      "cmd": "conntrack -L -p tcp --dport 9000",
-     "out": "tcp      6 431999 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=54236 dport=9000 packets=4 bytes=223 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=54236 packets=3 bytes=171 [ASSURED] mark=0 use=1",
+     "out": "tcp      6 431999 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=56764 dport=9000 packets=4 bytes=223 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=56764 packets=3 bytes=171 [ASSURED] mark=0 use=1",
      "rc": 0,
      "cut": true
     },
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.50:9000/",
-     "out": "curl: (28) Connection timed out after 2002 milliseconds",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
      "rc": 28
     },
     {
      "at": "fw",
      "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 9000",
-     "out": "tcp      6 431997 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=54236 dport=9000 packets=6 bytes=333 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=54236 packets=4 bytes=229 [ASSURED] mark=0 use=1",
+     "out": "tcp      6 431997 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=56764 dport=9000 packets=6 bytes=333 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=56764 packets=4 bytes=229 [ASSURED] mark=0 use=1",
      "rc": 0,
      "cut": true
     }
@@ -436,7 +442,7 @@
       "real": {
        "pass": false,
        "rc": 28,
-       "said": "curl: (28) Connection timed out after 2002 milliseconds"
+       "said": "curl: (28) Connection timed out after 2001 milliseconds"
       },
       "hits": {
        "fac:sys:fwd-default": 2
@@ -499,7 +505,8 @@
        "reason": "allowed",
        "not_evaluated": [
         "app_control"
-       ]
+       ],
+       "policy": "10 LAN-to-Internet-Web"
       },
       "real": {
        "pass": false,
@@ -568,7 +575,7 @@
     {
      "at": "pc",
      "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
-     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 59678, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 40316, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
      "rc": 0
     }
    ],
@@ -585,7 +592,8 @@
       "to": "192.168.10.10 -> 203.0.113.50:80",
       "sim": {
        "verdict": "accept",
-       "reason": "allowed"
+       "reason": "allowed",
+       "policy": "10 LAN-to-Internet-Web"
       },
       "real": {
        "pass": false,

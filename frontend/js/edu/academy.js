@@ -21,7 +21,7 @@ const S = {
   can: { ko: '이 단원을 마치면', en: 'After this unit' }, why: { ko: '무엇이고 왜 필요한가', en: 'What it is and why you need it' },
   big: { ko: '크게 보기', en: 'Large view' }, small: { ko: '끝내기 (Esc)', en: 'Close (Esc)' }, step: { ko: '← → 로 단계 이동', en: '← → to step' },
   does: { ko: '이 명령이 하는 일', en: 'What this command does' }, says: { ko: '이 결과가 말해 주는 것', en: 'What this result tells you' },
-  prep: { ko: '준비 명령 보기', en: 'Setup commands' }, opts: { ko: '옵션 풀이', en: 'Options explained' }, full: { ko: '결과 전체 보기', en: 'Full output' },
+  prep: { ko: '준비하고 확인한 다른 명령', en: 'Other commands of this example' }, opts: { ko: '옵션 풀이', en: 'Options explained' }, full: { ko: '결과 전체 보기', en: 'Full output' },
   noOut: { ko: '(출력 없음)', en: '(no output)' }, exit: { ko: '종료 코드', en: 'exit code' },
   copy: { ko: '복사', en: 'Copy' }, copied: { ko: '복사했습니다. 실행은 되지 않았습니다.', en: 'Copied. Nothing was run.' }, noCopy: { ko: '복사하지 못했습니다. 글자를 끌어서 복사하세요.', en: 'Copy failed. Select the text instead.' },
   stored: { ko: '저장한 실제 결과', en: 'Stored real result' }, vary: { ko: '카운터·포트·시각은 실행할 때마다 달라질 수 있음', en: 'counters, ports and times differ on every run' },
@@ -206,7 +206,8 @@ function termStep(s, b, c) {
   const lines = s.out ? s.out.split('\n') : [];
   const re = b.show && new RegExp(b.show), hl = b.hl && new RegExp(b.hl);
   const draw = (ls) => ls.map((x) => h('span', { class: hl && hl.test(x) ? 'is-hl' : '' }, x.replace(/\t/g, '  ') + '\n'));
-  const some = re ? lines.filter((x) => re.test(x)) : lines;
+  const hit = re ? lines.filter((x) => re.test(x)) : lines;
+  const some = hit.length ? hit : lines;                         // a filter meant for another step must not turn a result into "no output"
   const cut = some.length < lines.length;
   return h('div.ac-step',
     h('p.ac-does', h('b', t(S.does)), ' ', ...rich(t(doesOf(s.cmd)))),

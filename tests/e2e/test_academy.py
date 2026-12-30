@@ -162,3 +162,28 @@ def test_reading_is_not_completing(visit):
     p.goto(p.url.split("#")[0] + "#/academy")
     p.wait_for_selector(".edu-lesson-list")
     assert "0/4" in p.locator(".edu-lesson-list li", has_text="Netfilter").first.inner_text()
+
+
+def test_unit_06_order_and_simulator(visit):
+    """The order table shows stored results; the picker asks FAC's simulator and changes no configuration."""
+    p = visit("#/academy/06")
+    row = p.locator(".ac-swap tbody tr").first
+    assert "지나감" in row.inner_text() and "allow-all" in row.inner_text()
+    p.locator(".ac-swap .edu-seg-btn").nth(1).click()
+    assert "막힘" in row.inner_text() and "block-https" in row.inner_text()
+    sent = []
+    p.on("request", lambda r: sent.append((r.method, r.url.split("/api")[-1])) if "/api/" in r.url else None)
+    p.locator(".ac-ask .edu-btn").click()                                # office PC -> Internet server, tcp 22
+    p.wait_for_selector(".ac-asked tbody tr")
+    assert "tcp 22" in p.locator(".ac-asked tbody tr").first.inner_text()
+    assert "여기서 정해집니다" in p.locator(".ac-asked tbody tr").last.inner_text()
+    p.locator(".ac-ask select").nth(2).select_option("icmp")
+    p.locator(".ac-ask .edu-btn").click()
+    p.locator(".ac-asked .ac-verdict", has_text="지나감").wait_for()
+    assert {u for m, u in sent if m != "GET"} == {"/simulate"}
+
+
+def test_a_filter_never_hides_a_whole_result(visit):
+    """`show` picks lines of a long listing. A step it does not match keeps its output: "no output" would be a false result."""
+    p = visit("#/academy/06")
+    assert "timed out" in p.locator("#ex-06-04 .ac-out").first.inner_text()
