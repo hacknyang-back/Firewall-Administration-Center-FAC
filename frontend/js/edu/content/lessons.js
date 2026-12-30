@@ -8,8 +8,8 @@ import { NEW_LESSONS, TRACKS_V2, upgrade } from './lessons-v2.js';
 import { NEW_LESSONS_V3, upgradeV3 } from './lessons-v3.js';
 
 export const TRACKS = [
-  { id: 'basics', title: { ko: '네트워크 기초', en: 'Network basics' }, lead: { ko: '패킷이 무엇이고 어떻게 길을 찾는지', en: 'What a packet is and how it finds its way' } },
-  { id: 'firewall', title: { ko: '방화벽의 핵심', en: 'Firewall core' }, lead: { ko: '리눅스 커널이 패킷을 판정하는 방법', en: 'How the Linux kernel judges packets' } },
+  { id: 'basics', title: { ko: '네트워크 기초', en: 'Network basics' }, lead: { ko: '패킷이 무엇이고 어떤 경로로 가는지', en: 'What a packet is and which route it takes' } },
+  { id: 'firewall', title: { ko: '방화벽의 핵심', en: 'Firewall core' }, lead: { ko: '리눅스 커널이 패킷을 판정하는 방법', en: 'How the Linux kernel decides on packets' } },
   { id: 'services', title: { ko: '보안 서비스', en: 'Security services' }, lead: { ko: 'IPS, DNS 필터, VPN, QoS', en: 'IPS, DNS filtering, VPN, QoS' } },
   { id: 'ops', title: { ko: '운영과 분석', en: 'Operations' }, lead: { ko: '패킷을 잡고 로그를 읽는 법', en: 'Capturing packets and reading logs' } },
 ];
@@ -24,15 +24,28 @@ const tri = (left, mid, right, extra = []) => [
 ];
 const triLines = [[170, 117, 245, 117], [395, 117, 470, 117]];
 
+/* The order of FAC’s forward chain (compiler/nft.py). The conntrack lesson prints it; tests/test_content.py compares it with
+ * the compiled chain. rules = pattern of the rule comments of that step; optional = the rules exist only when it is switched on. */
+export const FORWARD_ORDER = [
+  { id: 'app', rules: '^fac:app:', optional: true, label: { ko: '앱 제어(켰을 때)', en: 'app control (when on)' } },
+  { id: 'dns', rules: '^fac:dns:', optional: true, label: { ko: 'DNS 규칙(켰을 때)', en: 'DNS rules (when on)' } },
+  { id: 'block', rules: '^fac:ips:', label: { ko: '격리 목록', en: 'block list' } },
+  { id: 'established', rules: '^fac:sys:est$', label: { ko: 'established·related 허용', en: 'established/related accepted' } },
+  { id: 'odd', rules: '^fac:sys:(invalid|no-syn)$', label: { ko: '이상한 패킷 버림(invalid, SYN으로 시작하지 않은 TCP)', en: 'odd packets dropped (invalid, TCP that starts without SYN)' } },
+  { id: 'policies', rules: '^fac:(log|pol):[0-9]+$', label: { ko: '정책', en: 'policies' } },
+  { id: 'default', rules: '^fac:(log|sys):fwd-default$', label: { ko: '기본 동작', en: 'default action' } },
+];
+const forwardOrder = (lang) => FORWARD_ORDER.map((x) => x.label[lang]).join(' → ');
+
 export const LESSONS = [
   /* ================================================================ basics */
   {
     id: 'osi', track: 'basics', minutes: 8,
-    title: { ko: 'OSI/TCP-IP 계층과 패킷 해부', en: 'OSI / TCP-IP layers and packet anatomy' },
-    summary: { ko: '데이터는 계층마다 머리(헤더)를 하나씩 쓰고 내려가서 선 위를 달리고, 받는 쪽에서 하나씩 벗습니다.', en: 'Data puts on one header per layer on the way down, travels as bits, and takes them off one by one on the way up.' },
+    title: { ko: 'OSI/TCP-IP 계층과 패킷 구조', en: 'OSI / TCP-IP layers and packet structure' },
+    summary: { ko: '보낼 때 계층마다 헤더를 하나씩 붙이고, 받는 쪽에서 하나씩 뗍니다.', en: 'Each layer adds a header when sending. The receiver removes them one by one.' },
     sections: [
-      { h: { ko: '왜 계층인가', en: 'Why layers' }, p: { ko: '각 계층은 바로 아래 계층의 서비스만 이용합니다. 웹 브라우저는 케이블 종류를 몰라도 되고, 이더넷 카드는 HTTP를 몰라도 됩니다. 인터넷이 실제로 쓰는 모델은 4계층 TCP/IP(링크·인터넷·전송·응용)이고, 7계층 OSI는 대화할 때 쓰는 공용어입니다. 그래서 "L3 방화벽", "L7 필터" 같은 말이 나옵니다.', en: 'Each layer only uses the service of the one below. A browser does not care about the cable; an Ethernet card does not care about HTTP. The Internet actually runs on the 4-layer TCP/IP model (link, internet, transport, application); the 7-layer OSI model is the shared vocabulary — hence "L3 firewall" or "L7 filter".' } },
-      { h: { ko: '방화벽이 보는 것', en: 'What a firewall reads' }, p: { ko: 'FAC 같은 상태 기반 방화벽은 주로 **L3(IP 주소)**와 **L4(프로토콜, 포트)**를 봅니다. 이 다섯 값(출발지 IP, 목적지 IP, 프로토콜, 출발지 포트, 목적지 포트)을 **5-튜플**이라 부르고, 연결 하나를 구별하는 열쇠입니다.', en: 'A stateful firewall like FAC mostly reads **L3 (IP addresses)** and **L4 (protocol, ports)**. Those five values — source IP, destination IP, protocol, source port, destination port — are the **5-tuple** that identifies a connection.' } },
+      { h: { ko: '왜 계층인가', en: 'Why layers' }, p: { ko: '각 계층은 바로 아래 계층의 서비스만 이용합니다. 웹 브라우저는 케이블 종류를 몰라도 되고, 이더넷 카드는 HTTP를 몰라도 됩니다. 인터넷이 실제로 쓰는 모델은 4계층 TCP/IP(링크·인터넷·전송·응용)이고, 7계층 OSI는 함께 쓰는 용어입니다. 그래서 "L3 방화벽", "L7 필터" 같은 말이 나옵니다.', en: 'Each layer only uses the service of the one below. A browser does not care about the cable; an Ethernet card does not care about HTTP. The Internet actually runs on the 4-layer TCP/IP model (link, internet, transport, application); the 7-layer OSI model gives the common terms — hence "L3 firewall" or "L7 filter".' } },
+      { h: { ko: '방화벽이 보는 것', en: 'What a firewall reads' }, p: { ko: 'FAC 같은 상태 기반 방화벽은 주로 **L3(IP 주소)**와 **L4(프로토콜, 포트)**를 봅니다. 이 다섯 값(출발지 IP, 목적지 IP, 프로토콜, 출발지 포트, 목적지 포트)을 **5-튜플**이라 부릅니다. 이 값으로 연결 하나를 구별합니다.', en: 'A stateful firewall like FAC mostly reads **L3 (IP addresses)** and **L4 (protocol, ports)**. Those five values — source IP, destination IP, protocol, source port, destination port — are the **5-tuple** that identifies a connection.' } },
       { h: { ko: '헤더 크기 감각', en: 'Header sizes' }, p: { ko: 'IPv4 헤더는 옵션 없이 20바이트, TCP 헤더도 옵션 없이 20바이트, UDP 헤더는 8바이트입니다. IP 헤더의 TTL은 라우터를 지날 때마다 1씩 줄어 루프를 막고, Protocol 필드(6=TCP, 17=UDP, 1=ICMP)는 다음 헤더가 무엇인지 알려 줍니다.', en: 'An IPv4 header is 20 bytes without options, TCP is also 20 bytes without options, UDP is 8 bytes. The IP TTL drops by one per router to kill loops, and the Protocol field (6=TCP, 17=UDP, 1=ICMP) says what comes next.' } },
     ],
     diagram: {
@@ -51,8 +64,8 @@ export const LESSONS = [
         { pkt: { x: 320, y: 92, text: 'TCP 43248→80 | GET /' }, hl: ['sL4'], cap: { ko: 'TCP가 출발지/목적지 **포트**를 붙입니다. 80은 웹 서버, 43248은 운영체제가 고른 임시 포트입니다.', en: 'TCP adds source/destination **ports**: 80 is the web server, 43248 an ephemeral port picked by the OS.' } },
         { pkt: { x: 320, y: 144, text: 'IP 192.168.10.10→203.0.113.50 | TCP | …' }, hl: ['sL3'], cap: { ko: 'IP가 출발지/목적지 **주소**와 TTL을 붙입니다. 이제 5-튜플이 완성됐습니다.', en: 'IP adds source/destination **addresses** and a TTL. The 5-tuple is complete.' } },
         { pkt: { x: 320, y: 196, text: 'ETH | IP | TCP | GET / | FCS' }, hl: ['sL2'], cap: { ko: '이더넷이 MAC 주소와 오류검사(FCS)를 붙여 **프레임**을 만듭니다. MAC은 다음 홉까지만 유효합니다.', en: 'Ethernet adds MAC addresses and a checksum (FCS), making a **frame**. MACs only matter to the next hop.' } },
-        { pkt: { x: 320, y: 224, text: '0110 1001 0011 …' }, hl: ['wire'], cap: { ko: '비트가 선 위를 달립니다. 방화벽은 이 지점에서 프레임을 받아 IP와 TCP 헤더를 읽고 판정합니다.', en: 'Bits on the wire. A firewall receives the frame here, reads the IP and TCP headers and decides.' } },
-        { pkt: { x: 320, y: 144, text: 'IP | TCP | GET /' }, hl: ['rL2', 'rL3'], cap: { ko: '받는 쪽은 거꾸로 하나씩 벗깁니다. 목적지 IP가 자기 것인지 확인하고...', en: 'The receiver peels headers off in reverse, checking the destination IP is its own...' } },
+        { pkt: { x: 320, y: 224, text: '0110 1001 0011 …' }, hl: ['wire'], cap: { ko: '비트가 케이블로 전송됩니다. 방화벽은 이 지점에서 프레임을 받아 IP와 TCP 헤더를 읽고 판정합니다.', en: 'Bits on the wire. A firewall receives the frame here, reads the IP and TCP headers and decides.' } },
+        { pkt: { x: 320, y: 144, text: 'IP | TCP | GET /' }, hl: ['rL2', 'rL3'], cap: { ko: '받는 쪽은 반대 순서로 헤더를 뗍니다. 목적지 IP가 자기 것인지 확인하고...', en: 'The receiver removes the headers in reverse order, checking the destination IP is its own...' } },
         { pkt: { x: 320, y: 40, text: 'GET /' }, hl: ['rL4', 'rL7'], ok: ['rL7'], cap: { ko: '목적지 포트 80을 듣는 프로그램(웹서버)에게 `GET /`이 전달됩니다.', en: 'and hands `GET /` to the program listening on port 80.' } },
       ],
     },
@@ -115,10 +128,10 @@ export const LESSONS = [
   {
     id: 'tcp', track: 'basics', minutes: 9,
     title: { ko: 'TCP 3-way 핸드셰이크와 상태', en: 'TCP handshake and states' },
-    summary: { ko: 'TCP는 SYN, SYN-ACK, ACK 세 번의 인사로 연결을 열고, FIN으로 닫으며, 각 단계마다 상태 이름이 있습니다.', en: 'TCP opens with SYN, SYN-ACK, ACK, closes with FINs, and names every stage with a state.' },
+    summary: { ko: 'TCP는 SYN, SYN-ACK, ACK 패킷 세 개로 연결을 열고, FIN으로 닫으며, 각 단계마다 상태 이름이 있습니다.', en: 'TCP opens with SYN, SYN-ACK, ACK, closes with FINs, and names every stage with a state.' },
     sections: [
-      { h: { ko: '연결 열기', en: 'Opening' }, p: { ko: '클라이언트가 SYN을 보내면 SYN-SENT, 서버는 LISTEN에서 SYN을 받아 SYN-ACK를 보내고 SYN-RECEIVED, 클라이언트가 ACK를 보내면 양쪽 모두 ESTABLISHED가 됩니다. 각자 시작 순서번호(ISN)를 정하고 상대 번호를 확인하는 과정입니다.', en: 'The client sends SYN (SYN-SENT); the listening server answers SYN-ACK (SYN-RECEIVED); the client ACKs and both are ESTABLISHED. Each side picks an initial sequence number and acknowledges the other’s.' } },
-      { h: { ko: '연결 닫기와 TIME-WAIT', en: 'Closing and TIME-WAIT' }, p: { ko: '먼저 닫는 쪽이 FIN을 보내고, 마지막 ACK를 보낸 뒤 **TIME-WAIT**에서 2×MSL 동안 기다립니다. 늦게 도착한 옛 패킷이 새 연결에 섞이지 않게 하려는 것입니다. 실습 1에서 conntrack에 TIME_WAIT가 보인 이유입니다.', en: 'The side that closes first sends FIN and, after the last ACK, waits in **TIME-WAIT** for 2×MSL so stray old segments cannot pollute a new connection. That is the TIME_WAIT you saw in conntrack in lab 1.' } },
+      { h: { ko: '연결 열기', en: 'Opening' }, p: { ko: '클라이언트가 SYN을 보내면 SYN-SENT, 서버는 LISTEN에서 SYN을 받아 SYN-ACK를 보내고 SYN-RECEIVED가 됩니다. 클라이언트는 SYN-ACK를 받으면, 서버는 ACK를 받으면 ESTABLISHED가 됩니다. 각자 시작 순서번호(ISN)를 정하고 상대 번호를 확인하는 과정입니다.', en: 'The client sends SYN (SYN-SENT); the listening server answers SYN-ACK (SYN-RECEIVED). The client is ESTABLISHED when it gets the SYN-ACK, the server when it gets the ACK. Each side picks an initial sequence number and acknowledges the other’s.' } },
+      { h: { ko: '연결 닫기와 TIME-WAIT', en: 'Closing and TIME-WAIT' }, p: { ko: '먼저 닫는 쪽이 FIN을 보내고, 마지막 ACK를 보낸 뒤 **TIME-WAIT**에서 2×MSL 동안 기다립니다. 늦게 도착한 옛 패킷이 새 연결에 섞이지 않게 하려는 것입니다. conntrack의 TIME_WAIT는 방화벽이 따로 적어 두는 기록입니다. 기본 120초 뒤에 지워집니다.', en: 'The side that closes first sends FIN and, after the last ACK, waits in **TIME-WAIT** for 2×MSL so stray old segments cannot pollute a new connection. TIME_WAIT in conntrack is the firewall’s own record. By default it is deleted after 120 s.' } },
       { h: { ko: '방화벽 관점', en: 'Firewall view' }, p: { ko: 'drop된 SYN에는 아무 응답이 없어 클라이언트가 재전송하다 타임아웃됩니다. 포트가 닫힌 서버는 RST로 즉시 거절합니다. 이 차이로 "막혔는지, 서버가 없는지"를 구별합니다.', en: 'A dropped SYN gets no answer, so the client retransmits and times out. A closed port answers RST immediately. That difference tells "blocked" from "nobody listening".' } },
     ],
     diagram: {
@@ -132,7 +145,7 @@ export const LESSONS = [
         { hl: ['s'], cap: { ko: '서버는 80번 포트에서 LISTEN 중입니다.', en: 'The server is LISTENing on port 80.' } },
         { pkt: { x: 320, y: 85, text: 'SYN seq=100' }, hl: ['c'], subs: { c: 'SYN-SENT' }, cap: { ko: '클라이언트가 SYN(시작 번호 100)을 보냅니다 → SYN-SENT', en: 'Client sends SYN (seq 100) → SYN-SENT' } },
         { pkt: { x: 320, y: 135, text: 'SYN-ACK seq=300 ack=101', tone: 'info' }, hl: ['s'], subs: { c: 'SYN-SENT', s: 'SYN-RECEIVED' }, cap: { ko: '서버가 SYN-ACK(자기 번호 300, 101을 기다림) → SYN-RECEIVED', en: 'Server answers SYN-ACK (its seq 300, expects 101) → SYN-RECEIVED' } },
-        { pkt: { x: 320, y: 185, text: 'ACK ack=301' }, ok: ['c', 's'], subs: { c: 'ESTABLISHED', s: 'ESTABLISHED' }, cap: { ko: 'ACK로 확인 → 양쪽 ESTABLISHED. 방화벽 conntrack도 이때 연결을 "확인됨"으로 봅니다.', en: 'ACK → both ESTABLISHED. conntrack now sees a confirmed connection too.' } },
+        { pkt: { x: 320, y: 185, text: 'ACK ack=301' }, ok: ['c', 's'], subs: { c: 'ESTABLISHED', s: 'ESTABLISHED' }, cap: { ko: 'ACK로 확인 → 양쪽 ESTABLISHED. conntrack은 SYN-ACK를 본 때부터 established로 분류하고, 이 ACK에서 TCP 상태를 ESTABLISHED로 바꾸고 ASSURED를 붙입니다.', en: 'ACK → both ESTABLISHED. conntrack calls it established from the SYN-ACK on. This ACK sets the TCP state ESTABLISHED and the ASSURED flag.' } },
         { pkt: { x: 320, y: 225, text: 'FIN' }, subs: { c: 'FIN-WAIT-1', s: 'ESTABLISHED' }, cap: { ko: '데이터를 주고받은 뒤 클라이언트가 FIN으로 닫기 시작합니다.', en: 'After the data, the client starts closing with FIN.' } },
         { pkt: { x: 320, y: 262, text: 'FIN / ACK', tone: 'info' }, hl: ['c'], subs: { c: 'TIME-WAIT', s: 'CLOSED' }, cap: { ko: '서로 FIN/ACK를 교환하고, 먼저 닫은 클라이언트는 TIME-WAIT에서 2×MSL 동안 기다립니다.', en: 'FIN/ACKs are exchanged; the client that closed first waits 2×MSL in TIME-WAIT.' } },
       ],
@@ -159,7 +172,7 @@ export const LESSONS = [
     title: { ko: '라우팅과 경로 조회', en: 'Routing and route lookup' },
     summary: { ko: '라우터는 목적지 주소와 가장 길게 일치하는(가장 구체적인) 경로를 골라 다음 출구를 정합니다.', en: 'A router picks the longest (most specific) matching route for the destination and sends the packet out that way.' },
     sections: [
-      { h: { ko: '가장 긴 프리픽스 일치', en: 'Longest prefix match' }, p: { ko: '목적지 203.0.113.50에 대해 `0.0.0.0/0`(기본 경로)과 `203.0.113.0/24`가 둘 다 맞으면 더 구체적인 /24가 이깁니다. 기본 경로는 "아무것도 안 맞을 때"의 출구입니다.', en: 'If both `0.0.0.0/0` (default) and `203.0.113.0/24` match 203.0.113.50, the more specific /24 wins. The default route is the way out when nothing else matches.' } },
+      { h: { ko: '가장 긴 프리픽스 일치', en: 'Longest prefix match' }, p: { ko: '목적지 203.0.113.50에 대해 `0.0.0.0/0`(기본 경로)과 `203.0.113.0/24`가 둘 다 맞으면 더 구체적인 /24가 선택됩니다. 기본 경로는 다른 경로가 맞지 않을 때 씁니다.', en: 'If both `0.0.0.0/0` (default) and `203.0.113.0/24` match 203.0.113.50, the more specific /24 is chosen. The default route is used when nothing else matches.' } },
       { h: { ko: '방화벽에서 라우팅의 위치', en: 'Where routing sits in a firewall' }, p: { ko: '리눅스에서 경로 조회는 prerouting(DNAT) **다음**에 일어납니다. 그래서 DNAT로 바꾼 목적지를 기준으로 출구 인터페이스가 정해지고, 그 결과(oifname)가 forward 정책의 목적지 존이 됩니다. 확인 명령은 `ip route get <주소>`입니다.', en: 'On Linux the route lookup happens **after** prerouting (DNAT). The egress interface is chosen for the translated destination, and that oifname becomes the destination zone for forward policies. Check it with `ip route get <addr>`.' } },
       { h: { ko: '포워딩 스위치', en: 'The forwarding switch' }, p: { ko: '리눅스는 기본적으로 남의 패킷을 중계하지 않습니다. `net.ipv4.ip_forward=1`이어야 라우터가 됩니다. FAC는 적용 시 이 값을 켭니다.', en: 'Linux does not forward others’ packets by default; `net.ipv4.ip_forward=1` turns it into a router. FAC sets it on apply.' } },
     ],
@@ -174,11 +187,11 @@ export const LESSONS = [
         { id: 'out', x: 20, y: 190, w: 190, h: 50, label: { ko: '출구', en: 'Egress' }, sub: '?' },
       ],
       frames: [
-        { pkt: { x: 115, y: 92, text: '→ 203.0.113.50' }, hl: ['pkt'], cap: { ko: '목적지 203.0.113.50인 패킷이 도착했습니다. 라우팅 표를 위에서부터 봅니다.', en: 'A packet for 203.0.113.50 arrives. Consult the routing table.' } },
+        { pkt: { x: 115, y: 92, text: '→ 203.0.113.50' }, hl: ['pkt'], cap: { ko: '목적지 203.0.113.50인 패킷이 도착했습니다. 라우팅 표에서 맞는 경로를 모두 찾고, 그중 프리픽스가 가장 긴 것을 고릅니다.', en: 'A packet for 203.0.113.50 arrives. Find all matching routes in the routing table and pick the longest prefix.' } },
         { pkt: { x: 580, y: 33, text: '✗' }, deny: ['r1'], cap: { ko: 'LAN 대역이 아님', en: 'Not in the LAN range' } },
         { pkt: { x: 580, y: 77, text: '✗' }, deny: ['r1', 'r2'], cap: { ko: 'DMZ 대역도 아님', en: 'Not the DMZ either' } },
         { pkt: { x: 570, y: 121, text: '✓ /24', tone: 'ok' }, deny: ['r1', 'r2'], ok: ['r3'], cap: { ko: '/24로 일치!', en: 'Matches with /24!' } },
-        { pkt: { x: 570, y: 165, text: '✓ /0', tone: 'warn' }, deny: ['r1', 'r2'], ok: ['r3'], hl: ['r4'], cap: { ko: '기본 경로(/0)도 일치하지만 더 짧으므로 탈락. **가장 긴 프리픽스**가 이깁니다.', en: 'The default (/0) also matches but is shorter, so it loses. **Longest prefix** wins.' } },
+        { pkt: { x: 570, y: 165, text: '✓ /0', tone: 'warn' }, deny: ['r1', 'r2'], ok: ['r3'], hl: ['r4'], cap: { ko: '기본 경로(/0)도 일치하지만 더 짧으므로 쓰지 않습니다. **가장 긴 프리픽스**가 선택됩니다. 기본 경로는 예시입니다. 실습 방화벽에는 기본 경로가 없습니다.', en: 'The default (/0) also matches but is shorter, so it is not used. The **longest prefix** is chosen. The default route is an example only: the lab firewall has none.' } },
         { pkt: { x: 115, y: 172, text: 'ens33 (WAN)', tone: 'ok' }, ok: ['r3', 'out'], subs: { out: 'ens33 → zone WAN' }, cap: { ko: '출구는 ens33, 즉 WAN 존. 이제 forward 정책은 "→ WAN" 정책들만 의미가 있습니다.', en: 'Egress ens33, zone WAN. Now only "→ WAN" policies are relevant in forward.' } },
       ],
     },
@@ -187,7 +200,7 @@ export const LESSONS = [
       { kind: 'simulate', label: { ko: '시뮬레이터의 routing 단계 보기', en: 'See the simulator routing stage' }, body: { src: '192.168.10.10', dst: '203.0.113.50', proto: 'tcp', dport: 443, in_if: 'ens34' } },
     ],
     quiz: [
-      { q: { ko: '10.1.2.3에 대해 10.0.0.0/8과 10.1.0.0/16이 있다. 선택은?', en: '10.1.2.3 with routes 10.0.0.0/8 and 10.1.0.0/16 — which wins?' }, options: [{ ko: '10.0.0.0/8', en: '10.0.0.0/8' }, { ko: '10.1.0.0/16', en: '10.1.0.0/16' }, { ko: '둘 다 사용', en: 'Both' }], answer: 1, why: { ko: '더 긴 프리픽스(/16)가 더 구체적입니다.', en: 'The longer prefix (/16) is more specific.' } },
+      { q: { ko: '10.1.2.3에 대해 10.0.0.0/8과 10.1.0.0/16이 있다. 선택은?', en: '10.1.2.3 with routes 10.0.0.0/8 and 10.1.0.0/16 — which is chosen?' }, options: [{ ko: '10.0.0.0/8', en: '10.0.0.0/8' }, { ko: '10.1.0.0/16', en: '10.1.0.0/16' }, { ko: '둘 다 사용', en: 'Both' }], answer: 1, why: { ko: '더 긴 프리픽스(/16)가 더 구체적입니다.', en: 'The longer prefix (/16) is more specific.' } },
       { q: { ko: '리눅스에서 DNAT와 경로 조회의 순서는?', en: 'On Linux, DNAT vs route lookup order?' }, options: [{ ko: 'DNAT 후 경로 조회', en: 'DNAT, then route lookup' }, { ko: '경로 조회 후 DNAT', en: 'Route lookup, then DNAT' }], answer: 0, why: { ko: 'prerouting 훅(DNAT)이 라우팅 결정보다 먼저입니다.', en: 'The prerouting hook (DNAT) comes before the routing decision.' } },
       { q: { ko: '리눅스가 패킷을 중계하려면 켜야 하는 sysctl은?', en: 'Which sysctl makes Linux forward packets?' }, options: [{ ko: 'net.ipv4.ip_forward', en: 'net.ipv4.ip_forward' }, { ko: 'net.ipv4.tcp_syncookies', en: 'net.ipv4.tcp_syncookies' }, { ko: 'net.core.somaxconn', en: 'net.core.somaxconn' }], answer: 0, why: { ko: 'ip_forward=1일 때만 인터페이스 사이에서 포워딩합니다.', en: 'Only with ip_forward=1 does it forward between interfaces.' } },
     ],
@@ -202,10 +215,10 @@ export const LESSONS = [
   {
     id: 'dns', track: 'services', minutes: 8,
     title: { ko: 'DNS와 DNS 필터링', en: 'DNS and DNS filtering' },
-    summary: { ko: 'DNS는 이름을 주소로 바꾸는 분산 전화번호부입니다. 방화벽은 이 질문을 가로채 위험한 이름에는 "없음"이라고 답할 수 있습니다.', en: 'DNS is the distributed phone book that turns names into addresses. A firewall can answer "no such name" for dangerous ones.' },
+    summary: { ko: 'DNS는 이름을 주소로 바꾸는 시스템입니다. 여러 서버가 나누어 맡습니다. 방화벽은 위험한 이름에 "없음"이라고 답할 수 있습니다.', en: 'DNS is a system that turns names into addresses, run by many servers. A firewall can answer "no such name" for dangerous ones.' },
     sections: [
-      { h: { ko: '질의와 응답', en: 'Query and answer' }, p: { ko: '클라이언트는 보통 UDP 53으로 "example.com의 A 레코드?"를 묻고, 리졸버는 캐시에 없으면 루트 → TLD → 권한 서버 순으로 물어 답을 받아 옵니다(RFC 1034/1035). 응답이 크면 TCP 53을 씁니다. 그래서 FAC 기본 정책 10은 DNS(udp)와 DNS_TCP를 둘 다 허용합니다.', en: 'A client asks "A record for example.com?" usually over UDP 53; the resolver walks root → TLD → authoritative servers if not cached (RFC 1034/1035). Large answers use TCP 53, which is why default policy 10 allows both DNS (udp) and DNS_TCP.' } },
-      { h: { ko: 'DNS 필터링', en: 'DNS filtering' }, p: { ko: 'FAC는 dnsmasq 설정을 생성합니다. 차단 도메인은 `address=/도메인/` 줄이 되어 그 도메인과 모든 하위 도메인에 NXDOMAIN을 돌려줍니다. 접속 자체를 막는 것이 아니라 "주소를 모르게" 하는 방식이라 가볍지만, 클라이언트가 다른 DNS(DoH 등)를 쓰면 우회됩니다. 그래서 정책으로 외부 53번을 막아 함께 씁니다.', en: 'FAC generates a dnsmasq config. Each blocked domain becomes `address=/domain/`, answering NXDOMAIN for it and all subdomains. It hides the address rather than blocking the connection: cheap, but bypassable if clients use another resolver (DoH etc.), so pair it with a policy that blocks outbound 53.' } },
+      { h: { ko: '질의와 응답', en: 'Query and answer' }, p: { ko: '클라이언트는 보통 UDP 53으로 "example.com의 A 레코드?"를 묻고, 리졸버는 캐시에 없으면 루트 → TLD → 권한 서버 순으로 물어 답을 받아 옵니다(RFC 1034/1035). 응답이 크면 TCP 53을 씁니다. 그래서 FAC 기본 정책 10은 DNS(udp)와 DNS_TCP를 둘 다 허용합니다.', en: 'A client asks "A record for example.com?" usually over UDP 53; the resolver asks root, then TLD, then authoritative servers if not cached (RFC 1034/1035). Large answers use TCP 53, which is why default policy 10 allows both DNS (udp) and DNS_TCP.' } },
+      { h: { ko: 'DNS 필터링', en: 'DNS filtering' }, p: { ko: 'FAC는 dnsmasq 설정을 생성합니다. 차단 도메인은 `address=/도메인/` 줄이 되어 그 도메인과 모든 하위 도메인에 NXDOMAIN을 돌려줍니다. 접속 자체를 막는 것이 아니라 "주소를 모르게" 하는 방식입니다. FAC의 DNS 필터를 켜면 LAN에서 외부로 가는 53번은 방화벽 리졸버로 돌리고 853번은 거부합니다. DoH(443)는 관리자가 적은 서버 주소만 막습니다. 기본 목록은 비어 있습니다.', en: 'FAC generates a dnsmasq config. Each blocked domain becomes `address=/domain/`, answering NXDOMAIN for it and all subdomains. It hides the address rather than blocking the connection. With FAC’s DNS filter on, port 53 from the LAN to outside goes to the firewall’s resolver and port 853 is rejected. DoH (443) is blocked only for server addresses the administrator lists; the list is empty by default.' } },
     ],
     diagram: {
       w: 640, h: 230,
@@ -228,7 +241,7 @@ export const LESSONS = [
     quiz: [
       { q: { ko: 'DNS가 기본으로 쓰는 전송 프로토콜/포트는?', en: 'DNS default transport/port?' }, options: [{ ko: 'UDP 53 (큰 응답은 TCP 53)', en: 'UDP 53 (TCP 53 for large answers)' }, { ko: 'TCP 80', en: 'TCP 80' }, { ko: 'UDP 123', en: 'UDP 123' }], answer: 0, why: { ko: 'RFC 1035: UDP 53, TCP 53 모두 정의.', en: 'RFC 1035 defines both UDP and TCP on 53.' } },
       { q: { ko: 'dnsmasq `address=/bad.example/`의 효과는?', en: 'Effect of dnsmasq `address=/bad.example/`?' }, options: [{ ko: 'bad.example과 하위 도메인에 NXDOMAIN', en: 'NXDOMAIN for bad.example and subdomains' }, { ko: 'TCP 연결 차단', en: 'Blocks TCP connections' }, { ko: '응답을 암호화', en: 'Encrypts answers' }], answer: 0, why: { ko: '도메인 이하 전체에 적용되고 주소를 비워 두면 NXDOMAIN입니다.', en: 'It covers the whole subtree; with no address it answers NXDOMAIN.' } },
-      { q: { ko: 'DNS 필터를 우회하기 쉬운 경우는?', en: 'When is DNS filtering easy to bypass?' }, options: [{ ko: '클라이언트가 다른 리졸버를 직접 사용할 때', en: 'When clients use another resolver directly' }, { ko: 'TTL이 짧을 때', en: 'When TTLs are short' }], answer: 0, why: { ko: '외부 53/DoH를 정책으로 막아야 완성됩니다.', en: 'Block outbound 53/DoH with policy to close the gap.' } },
+      { q: { ko: 'DNS 필터를 우회하기 쉬운 경우는?', en: 'When is DNS filtering easy to bypass?' }, options: [{ ko: '클라이언트가 목록에 없는 DoH 서버를 쓸 때', en: 'When the client uses a DoH server that is not on the list' }, { ko: 'TTL이 짧을 때', en: 'When TTLs are short' }], answer: 0, why: { ko: '53번은 FAC가 자기 리졸버로 돌리지만, DoH는 443 안에 암호화되어 있습니다.', en: 'FAC redirects port 53 to its own resolver, but DoH is encrypted inside 443.' } },
     ],
     refs: [
       { title: 'RFC 1034 — Domain Names: Concepts and Facilities', url: 'https://www.rfc-editor.org/rfc/rfc1034' },
@@ -245,7 +258,7 @@ export const LESSONS = [
     summary: { ko: '리눅스 커널은 패킷 경로 곳곳에 "훅"을 두고, nftables 체인이 그 훅에 걸려 패킷을 검사합니다.', en: 'The Linux kernel places hooks along the packet path; nftables chains attach to those hooks to inspect packets.' },
     sections: [
       { h: { ko: '다섯 개의 IP 훅', en: 'Five IP hooks' }, p: { ko: '**prerouting**(들어오자마자), **input**(방화벽 자신에게 오는 패킷), **forward**(통과하는 패킷), **output**(방화벽이 만든 패킷), **postrouting**(나가기 직전). 이 밖에 인터페이스 단위의 ingress/egress 훅도 있습니다.', en: '**prerouting** (just arrived), **input** (for the firewall itself), **forward** (passing through), **output** (generated locally), **postrouting** (about to leave). There are also per-interface ingress/egress hooks.' } },
-      { h: { ko: 'FAC가 쓰는 체인', en: 'Chains FAC uses' }, p: { ko: 'FAC는 `table inet fac` 하나에 체인 다섯 개를 만듭니다: `prerouting`(type nat, priority dstnat = DNAT), `forward`(type filter = 정책), `input`(관리 접속 보호), `output`, `postrouting`(type nat, priority srcnat = SNAT/마스커레이드). 통과 트래픽 순서는 prerouting → 라우팅 → forward → postrouting입니다.', en: 'FAC creates one `table inet fac` with five chains: `prerouting` (type nat, priority dstnat = DNAT), `forward` (type filter = policies), `input` (protects management), `output`, and `postrouting` (type nat, priority srcnat = SNAT/masquerade). Transit order: prerouting → routing → forward → postrouting.' } },
+      { h: { ko: 'FAC가 쓰는 체인', en: 'Chains FAC uses' }, p: { ko: 'FAC는 `table inet fac` 하나를 만듭니다. 기본 체인은 다섯 개입니다: `prerouting`(type nat, priority dstnat = DNAT), `forward`(type filter = 정책), `input`(관리 접속 보호), `output`, `postrouting`(type nat, priority srcnat = SNAT/마스커레이드). 앱 제어를 켜면 `app_control`, 인라인 IPS를 켜면 `ips`(forward, filter+10), QoS를 켜면 `qos`(postrouting, mangle)가 더 생깁니다. forward에는 정책 말고 격리 목록과 연결 상태 규칙도 있습니다. 통과 트래픽 순서는 prerouting → 라우팅 → forward → postrouting입니다.', en: 'FAC creates one `table inet fac` with five basic chains: `prerouting` (type nat, priority dstnat = DNAT), `forward` (type filter = policies), `input` (protects management), `output`, and `postrouting` (type nat, priority srcnat = SNAT/masquerade). App control adds `app_control`, inline IPS adds `ips` (forward, filter+10), QoS adds `qos` (postrouting, mangle). forward also holds the block list and connection-state rules, not only policies. Transit order: prerouting → routing → forward → postrouting.' } },
       { h: { ko: '원자적 교체', en: 'Atomic replace' }, p: { ko: 'FAC 스크립트는 `table inet fac` / `delete table inet fac` / 새 테이블 정의를 한 파일로 `nft -f`에 넘깁니다. 커널은 한 파일 안의 명령을 하나의 트랜잭션으로 처리하므로 규칙이 반쯤 적용된 순간이 없습니다(nftables 위키는 같은 원리를 `flush table` 예로 설명합니다).', en: 'FAC’s script declares `table inet fac`, deletes it, and redefines it in one file passed to `nft -f`. The kernel handles all commands in one file as a single transaction, so there is never a half-loaded ruleset (the nftables wiki shows the same idea with `flush table`).' } },
     ],
     diagram: {
@@ -276,7 +289,7 @@ export const LESSONS = [
     quiz: [
       { q: { ko: '방화벽을 통과(transit)하는 패킷이 거치는 필터 훅은?', en: 'Which filter hook sees transit packets?' }, options: [{ ko: 'input', en: 'input' }, { ko: 'forward', en: 'forward' }, { ko: 'output', en: 'output' }], answer: 1, why: { ko: '통과 트래픽은 forward, 방화벽 자신 대상은 input.', en: 'Transit goes through forward; traffic for the box itself hits input.' } },
       { q: { ko: 'DNAT는 어느 훅에서?', en: 'Where does DNAT happen?' }, options: [{ ko: 'prerouting', en: 'prerouting' }, { ko: 'postrouting', en: 'postrouting' }, { ko: 'forward', en: 'forward' }], answer: 0, why: { ko: '라우팅 결정 전에 목적지를 바꿔야 올바른 출구가 선택됩니다.', en: 'The destination must change before routing to pick the right egress.' } },
-      { q: { ko: 'nft -f로 테이블을 지우고 다시 만드는 스크립트의 장점은?', en: 'Why delete-and-recreate the table in one nft -f file?' }, options: [{ ko: '한 트랜잭션으로 원자적으로 교체', en: 'Atomic replacement in one transaction' }, { ko: '규칙이 더 빨라짐', en: 'Faster rules' }], answer: 0, why: { ko: '중간 상태가 없어 적용 중 구멍이 생기지 않습니다.', en: 'No intermediate state, no window of exposure.' } },
+      { q: { ko: 'nft -f로 테이블을 지우고 다시 만드는 스크립트의 장점은?', en: 'Why delete-and-recreate the table in one nft -f file?' }, options: [{ ko: '한 트랜잭션으로 원자적으로 교체', en: 'Atomic replacement in one transaction' }, { ko: '규칙이 더 빨라짐', en: 'Faster rules' }], answer: 0, why: { ko: '중간 상태가 없습니다. 적용하는 동안 규칙이 없는 순간이 없습니다.', en: 'No intermediate state: there is no moment without rules.' } },
     ],
     refs: [
       { title: 'nftables wiki — Netfilter hooks', url: 'https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks' },
@@ -291,11 +304,12 @@ export const LESSONS = [
   {
     id: 'conntrack', track: 'firewall', minutes: 9,
     title: { ko: '상태 기반 검사와 conntrack', en: 'Stateful inspection and conntrack' },
-    summary: { ko: '방화벽은 연결마다 "누가 누구와 대화 중인지"를 기억하고, 이미 허용된 대화의 패킷은 정책 검사 없이 통과시킵니다.', en: 'The firewall remembers who is talking to whom, and lets packets of an already-approved conversation through without re-checking policies.' },
+    summary: { ko: '방화벽은 어떤 주소와 포트가 연결 중인지 기록합니다. 이미 허용된 연결의 패킷은 정책을 다시 보지 않고 통과합니다. 격리 목록과 앱 규칙은 그 전에 검사합니다.', en: 'The firewall records which addresses and ports are connected. Packets of an allowed connection pass without checking the policies again. The block list and app rules are checked first.' },
     sections: [
-      { h: { ko: '연결 상태', en: 'Connection states' }, p: { ko: 'conntrack은 패킷을 **new**(새 연결의 첫 패킷), **established**(양방향을 본 연결), **related**(관련된 연결, 예: ICMP 오류), **invalid**(어디에도 속하지 않는 이상한 패킷)로 분류합니다. nftables에서는 `ct state`로 매치합니다.', en: 'conntrack classifies packets as **new** (first packet), **established** (seen both ways), **related** (e.g. ICMP errors about a connection) or **invalid** (fits nothing). nftables matches them with `ct state`.' } },
-      { h: { ko: 'FAC의 첫 줄', en: 'FAC’s first rule' }, p: { ko: 'forward 체인 첫 규칙은 `ct state established,related accept`입니다. 덕분에 "LAN→WAN 허용" 정책 하나로 응답(WAN→LAN)도 들어옵니다. 정책은 새 연결의 **첫 패킷**만 판정합니다.', en: 'FAC’s first forward rule is `ct state established,related accept`. That is why one "LAN→WAN allow" policy also lets replies (WAN→LAN) in. Policies judge only the **first packet** of a new connection.' } },
-      { h: { ko: '튜플 두 개', en: 'Two tuples' }, p: { ko: '각 항목은 원래 방향(orig)과 응답 방향(reply) 튜플을 가집니다. NAT가 있으면 두 튜플이 대칭이 아니게 되고, 그 차이가 곧 NAT 변환 내용입니다. 항목은 타임아웃(TCP ESTABLISHED 기본 5일, TIME_WAIT 120초)이 지나면 사라집니다.', en: 'Each entry holds an original and a reply tuple. With NAT they stop being mirror images — the difference is the translation. Entries expire after a timeout (TCP ESTABLISHED defaults to 5 days, TIME_WAIT 120 s).' } },
+      { h: { ko: '연결 상태', en: 'Connection states' }, p: { ko: 'conntrack은 패킷을 **new**(아직 응답을 보지 못한 연결. FAC는 SYN으로 시작하지 않은 TCP를 버립니다), **established**(양방향을 본 연결), **related**(관련된 연결, 예: ICMP 오류), **invalid**(어디에도 속하지 않는 이상한 패킷)로 분류합니다. nftables에서는 `ct state`로 매치합니다.', en: 'conntrack classifies packets as **new** (no reply seen yet; FAC drops TCP that does not start with a SYN), **established** (seen both ways), **related** (e.g. ICMP errors about a connection) or **invalid** (fits nothing). nftables matches them with `ct state`.' } },
+      { h: { ko: 'established 규칙', en: 'The established rule' }, p: { ko: 'forward 체인에서 `ct state established,related accept`(fac:sys:est)는 정책보다 앞에 있습니다. 그래서 "LAN→WAN 허용" 정책 하나로 응답(WAN→LAN)도 들어옵니다. 정책은 새 연결만 판정합니다. 정책을 바꿔도 이미 열린 연결은 그대로 통과합니다.', en: 'In forward, `ct state established,related accept` (fac:sys:est) comes before the policies. That is why one "LAN→WAN allow" policy also lets replies (WAN→LAN) in. Policies judge only new connections. After a policy change, open connections still pass.' } },
+      { h: { ko: 'forward 체인의 순서', en: 'The order of the forward chain' }, p: { ko: `FAC는 forward 체인에서 이 순서로 검사합니다: ${forwardOrder('ko')}. 격리 목록은 established 규칙보다 앞에 있습니다. 그래서 격리 목록에 들어간 주소는 이미 열린 연결도 끊깁니다.`, en: `FAC checks a packet in forward in this order: ${forwardOrder('en')}. The block list comes before the established rule, so an address on the block list also loses connections that are already open.` } },
+      { h: { ko: '튜플 두 개', en: 'Two tuples' }, p: { ko: '각 항목은 원래 방향(orig)과 응답 방향(reply) 튜플을 가집니다. NAT가 있으면 두 튜플이 대칭이 아니게 되고, 그 차이가 곧 NAT 변환 내용입니다. 남은 시간이 0이 되면 항목은 지워집니다. 리눅스 커널 기본값은 TCP ESTABLISHED 432000초(5일), TIME_WAIT 120초이고, 장비 설정에 따라 다릅니다(`nf_conntrack_tcp_timeout_established`). 우리 시험 환경(Ubuntu 22.04, 커널 6.8)에서는 새로 열린 TCP 연결이 `conntrack -L`에 431999로 보였습니다.', en: 'Each entry holds an original and a reply tuple. With NAT they stop being mirror images — the difference is the translation. Entries are deleted when their time reaches 0. Linux kernel defaults are 432000 s (5 days) for TCP ESTABLISHED and 120 s for TIME_WAIT. A machine may use other values (`nf_conntrack_tcp_timeout_established`). In our test environment (Ubuntu 22.04, kernel 6.8) a new established TCP connection showed 431999 in `conntrack -L`.' } },
     ],
     diagram: {
       w: 640, h: 240,
@@ -307,7 +321,8 @@ export const LESSONS = [
         { pkt: { x: 320, y: 160, text: 'new → policy 10 ✓', tone: 'ok' }, hl: ['F', 'pol'], cap: { ko: 'new 패킷만 정책 평가로 갑니다. 정책 10이 허용.', en: 'Only new packets go through policies. Policy 10 accepts.' } },
         { pkt: { x: 545, y: 70, text: 'SYN' }, subs: { F: '1 entry (SYN_SENT)' }, cap: { ko: '상태표에 항목이 생깁니다.', en: 'An entry is created.' } },
         { pkt: { x: 320, y: 70, text: 'SYN-ACK (reply)', tone: 'info' }, hl: ['F'], subs: { F: 'established ✓' }, cap: { ko: '응답이 돌아옵니다. WAN→LAN 정책은 없지만 상태표와 일치 → **established** → 통과.', en: 'The reply arrives. No WAN→LAN policy, but it matches the table → **established** → accepted.' } },
-        { pkt: { x: 95, y: 70, text: 'SYN-ACK', tone: 'ok' }, ok: ['L'], subs: { F: '1 entry (ESTABLISHED)' }, cap: { ko: '이후 패킷들은 모두 상태표 한 번 조회로 빠르게 통과합니다.', en: 'Every later packet passes with one table lookup.' } },
+        { pkt: { x: 95, y: 70, text: 'SYN-ACK', tone: 'ok' }, ok: ['L'], subs: { F: '1 entry (SYN_RECV)' }, cap: { ko: 'SYN-ACK가 LAN PC에 도착합니다. `ct state`는 established이지만 TCP 상태는 아직 SYN_RECV입니다.', en: 'The SYN-ACK reaches the LAN PC. `ct state` is established, but the TCP state is still SYN_RECV.' } },
+        { pkt: { x: 320, y: 70, text: 'ACK', tone: 'ok' }, ok: ['F'], subs: { F: '1 entry (ESTABLISHED)' }, cap: { ko: 'PC의 ACK가 지나가면 TCP 상태가 ESTABLISHED가 되고 ASSURED가 붙습니다. 허용된 연결의 패킷은 정책을 다시 보지 않고 통과합니다. 격리 목록과 앱 규칙은 그 전에 검사합니다.', en: 'After the PC’s ACK the TCP state is ESTABLISHED and the ASSURED flag is set. Packets of an allowed connection pass without checking the policies again. The block list and app rules are checked first.' } },
         { pkt: { x: 320, y: 70, text: 'SYN 203.0.113.50→LAN', tone: 'deny' }, deny: ['F'], subs: { F: 'no entry → new' }, cap: { ko: '인터넷이 먼저 LAN에 새 연결을 시도하면? 상태표에 없음 → new → 허용 정책 없음 → **차단**.', en: 'If the Internet starts a new connection to the LAN: not in the table → new → no policy → **dropped**.' } },
       ],
     },
@@ -317,7 +332,7 @@ export const LESSONS = [
       { kind: 'counters', label: { ko: 'fac:sys:est 카운터 보기', en: 'Show fac:sys:est counter' }, match: 'fac:sys:est|fac:pol:10' },
     ],
     quiz: [
-      { q: { ko: '정책 평가를 거치는 패킷은?', en: 'Which packets go through policy evaluation?' }, options: [{ ko: '모든 패킷', en: 'Every packet' }, { ko: '새 연결의 첫 패킷(new)', en: 'The first packet of a new connection' }, { ko: '응답 패킷만', en: 'Replies only' }], answer: 1, why: { ko: 'established/related는 첫 줄에서 바로 허용됩니다.', en: 'established/related are accepted by the first rule.' } },
+      { q: { ko: '정책 평가를 거치는 패킷은?', en: 'Which packets go through policy evaluation?' }, options: [{ ko: '모든 패킷', en: 'Every packet' }, { ko: '새 연결의 패킷(new)', en: 'Packets of a new connection (new)' }, { ko: '응답 패킷만', en: 'Replies only' }], answer: 1, why: { ko: 'established/related는 정책보다 앞에 있는 fac:sys:est 규칙이 허용합니다.', en: 'established/related are accepted by fac:sys:est, which comes before the policies.' } },
       { q: { ko: 'ICMP "목적지 도달 불가" 오류가 기존 연결에 대한 것이라면 state는?', en: 'An ICMP unreachable about an existing connection is…' }, options: [{ ko: 'new', en: 'new' }, { ko: 'related', en: 'related' }, { ko: 'invalid', en: 'invalid' }], answer: 1, why: { ko: '기존 연결과 관련된 패킷은 related입니다.', en: 'Packets tied to an existing connection are related.' } },
       { q: { ko: 'conntrack에서 orig와 reply 튜플이 대칭이 아니라면?', en: 'If orig and reply tuples are not mirror images…' }, options: [{ ko: 'NAT가 적용됐다', en: 'NAT was applied' }, { ko: '연결이 깨졌다', en: 'The connection is broken' }], answer: 0, why: { ko: '그 차이가 SNAT/DNAT 변환 내용입니다.', en: 'The difference is the SNAT/DNAT translation.' } },
     ],
@@ -335,15 +350,15 @@ export const LESSONS = [
     summary: { ko: '정책은 "어느 존에서 어느 존으로, 누가 누구에게, 어떤 서비스를"을 묻고 위에서부터 처음 맞는 하나가 결정합니다.', en: 'A policy asks "from which zone to which, who to whom, which service", and the first match from the top decides.' },
     sections: [
       { h: { ko: '존', en: 'Zones' }, p: { ko: '존은 인터페이스 묶음에 이름을 붙인 것입니다(WAN=ens33, LAN=ens34, DMZ=ens35). 정책의 존 조건은 nft에서 `iifname`/`oifname`이 됩니다. 신뢰 수준이 다른 영역을 나누고, 방향마다 따로 허용하는 것이 **최소 권한** 설계입니다.', en: 'A zone names a group of interfaces (WAN=ens33, LAN=ens34, DMZ=ens35). Zone conditions compile to `iifname`/`oifname`. Separating trust levels and allowing each direction explicitly is **least privilege**.' } },
-      { h: { ko: '첫 일치와 기본 차단', en: 'First match and default deny' }, p: { ko: '정책은 위에서 아래로 평가되고 처음 맞는 정책의 동작(accept/drop/reject)이 최종입니다. 아무것도 맞지 않으면 마지막 `fac:sys:fwd-default`가 drop합니다. 그래서 넓은 허용 아래에 둔 좁은 차단은 영원히 실행되지 않는 **섀도잉** 규칙이 됩니다.', en: 'Policies are evaluated top-down; the first match’s action (accept/drop/reject) is final. If none matches, the trailing `fac:sys:fwd-default` drops. A narrow deny placed below a broad allow is **shadowed** and never fires.' } },
-      { h: { ko: 'drop vs reject', en: 'drop vs reject' }, p: { ko: 'drop은 조용히 버리고, reject는 ICMP 오류(FAC: `reject with icmpx admin-prohibited`)로 즉시 알려 줍니다. 외부에는 정보를 덜 주는 drop, 내부에는 장애 분석이 쉬운 reject가 흔한 선택입니다.', en: 'drop discards silently; reject answers immediately with an ICMP error (FAC: `reject with icmpx admin-prohibited`). drop toward the outside reveals less; reject inside makes troubleshooting faster.' } },
+      { h: { ko: '첫 일치와 기본 차단', en: 'First match and default deny' }, p: { ko: '정책은 위에서 아래로 평가되고, 정책 중에서는 처음 맞는 것이 결정합니다. 앱 규칙, DNS 차단, 격리 목록은 정책보다 먼저, 인라인 IPS는 허용된 뒤에 검사합니다. 맞는 정책이 없으면 기본 동작(`fac:sys:fwd-default`, 기본값 drop)을 합니다. 그래서 넓은 허용 아래에 둔 좁은 차단은 실행되지 않는 **섀도잉** 규칙이 됩니다.', en: 'Policies are evaluated top-down. Among policies, the first match decides. App rules, DNS blocking and the block list are checked before them; inline IPS after an accept. If no policy matches, the default action applies (`fac:sys:fwd-default`, drop by default). A narrow deny placed below a broad allow is **shadowed** and never fires.' } },
+      { h: { ko: 'drop vs reject', en: 'drop vs reject' }, p: { ko: 'drop은 응답 없이 버리고, reject는 ICMP 오류(FAC: `reject with icmpx admin-prohibited`)로 즉시 알려 줍니다. 외부에는 정보를 덜 주는 drop, 내부에는 장애 분석이 쉬운 reject가 흔한 선택입니다.', en: 'drop discards without an answer; reject answers immediately with an ICMP error (FAC: `reject with icmpx admin-prohibited`). drop toward the outside reveals less; reject inside makes troubleshooting faster.' } },
     ],
     diagram: {
       w: 640, h: 314,
       boxes: [
         { id: 'p', x: 20, y: 250, w: 210, h: 54, label: { ko: '새 연결', en: 'New connection' }, sub: 'LAN→WAN tcp/22' },
-        { id: 'r10', x: 260, y: 12, w: 360, h: 40, label: '10  LAN→WAN  HTTP,HTTPS,DNS,PING  accept', kind: 'row' },
-        { id: 'r20', x: 260, y: 58, w: 360, h: 40, label: '20  LAN→DMZ  SSH,HTTP,WEB_ALT  accept', kind: 'row' },
+        { id: 'r10', x: 260, y: 12, w: 360, h: 40, label: '10  LAN→WAN  HTTP,HTTPS,DNS,DNS_TCP,PING accept', kind: 'row' },
+        { id: 'r20', x: 260, y: 58, w: 360, h: 40, label: '20  LAN→DMZ  SSH,HTTP,WEB_ALT,PING  accept', kind: 'row' },
         { id: 'r30', x: 260, y: 104, w: 360, h: 40, label: '30  WAN→DMZ  WEB_ALT  accept', kind: 'row' },
         { id: 'r90', x: 260, y: 150, w: 360, h: 40, label: '90  DMZ→LAN  any  drop', kind: 'row' },
         { id: 'def', x: 260, y: 200, w: 360, h: 40, label: 'fac:sys:fwd-default  drop', kind: 'row', tone: 'deny' },
@@ -363,7 +378,7 @@ export const LESSONS = [
       { kind: 'probe', label: { ko: '실제로 보내 보기 (tcp/22)', en: 'Send it for real (tcp/22)' }, src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 22 },
     ],
     quiz: [
-      { q: { ko: '정책 10(any 허용) 아래의 정책 11(특정 차단)은?', en: 'Policy 11 (specific deny) below policy 10 (allow any)…' }, options: [{ ko: '항상 먼저 실행', en: 'Always runs first' }, { ko: '섀도잉되어 실행되지 않음', en: 'Is shadowed and never fires' }, { ko: '둘이 합쳐짐', en: 'Merges with 10' }], answer: 1, why: { ko: '첫 일치가 이기므로 10에서 끝납니다.', en: 'First match wins, so evaluation stops at 10.' } },
+      { q: { ko: '정책 10(any 허용) 아래의 정책 11(특정 차단)은?', en: 'Policy 11 (specific deny) below policy 10 (allow any)…' }, options: [{ ko: '항상 먼저 실행', en: 'Always runs first' }, { ko: '섀도잉되어 실행되지 않음', en: 'Is shadowed and never fires' }, { ko: '둘이 합쳐짐', en: 'Merges with 10' }], answer: 1, why: { ko: '처음 맞는 정책이 결정하므로 10에서 끝납니다.', en: 'The first match decides, so evaluation stops at 10.' } },
       { q: { ko: '정책이 하나도 맞지 않으면 FAC는?', en: 'If no policy matches, FAC…' }, options: [{ ko: '허용', en: 'accepts' }, { ko: '기본 정책(drop)', en: 'applies the default (drop)' }], answer: 1, why: { ko: 'default_forward_policy가 drop이면 fac:sys:fwd-default가 버립니다.', en: 'With default_forward_policy=drop, fac:sys:fwd-default discards it.' } },
       { q: { ko: '존 조건은 nft에서 무엇으로 컴파일될까?', en: 'Zone conditions compile to…' }, options: [{ ko: 'iifname / oifname', en: 'iifname / oifname' }, { ko: 'ip saddr', en: 'ip saddr' }, { ko: 'ct state', en: 'ct state' }], answer: 0, why: { ko: '존 = 인터페이스 묶음.', en: 'A zone is a set of interfaces.' } },
     ],
@@ -380,13 +395,13 @@ export const LESSONS = [
     title: { ko: '주소 객체와 서비스 객체', en: 'Address and service objects' },
     summary: { ko: '숫자 대신 이름을 쓰면 정책이 읽히고, 한 곳만 고쳐도 모든 정책에 반영됩니다. FAC는 이름을 nft 집합으로 펼칩니다.', en: 'Names instead of numbers make policies readable and changeable in one place. FAC expands names into nft sets.' },
     sections: [
-      { h: { ko: '주소 객체', en: 'Address objects' }, p: { ko: '종류는 host(한 주소), network(CIDR), range(시작-끝), group(다른 객체 묶음)입니다. 예: `RFC1918` 그룹 = 사설 대역 세 개. 컴파일하면 `ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }` 같은 익명 집합이 됩니다.', en: 'Types are host, network (CIDR), range (start-end) and group (other objects). `RFC1918` holds the three private ranges and compiles to an anonymous set: `ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }`.' } },
-      { h: { ko: '서비스 객체', en: 'Service objects' }, p: { ko: '서비스는 프로토콜과 포트입니다(HTTP = tcp/80). 여러 서비스를 쓰면 FAC가 프로토콜별로 묶어 `tcp dport { 80, 443, 53 }` 한 줄과 `udp dport 53` 한 줄로 만듭니다. 포트 번호의 공식 이름은 IANA 레지스트리가 관리합니다.', en: 'A service is a protocol plus ports (HTTP = tcp/80). Several services are grouped per protocol into one `tcp dport { 80, 443, 53 }` line and one `udp dport 53` line. Official port names live in the IANA registry.' } },
+      { h: { ko: '주소 객체', en: 'Address objects' }, p: { ko: '종류는 host(한 주소), network(CIDR), range(시작-끝), group(다른 객체 묶음)입니다. 예: 네트워크 객체 `RFC1918`에는 사설 대역 세 개가 들어 있습니다. 컴파일하면 `ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }` 같은 익명 집합이 됩니다.', en: 'Types are host, network (CIDR), range (start-end) and group (other objects). `RFC1918` holds the three private ranges and compiles to an anonymous set: `ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }`.' } },
+      { h: { ko: '서비스 객체', en: 'Service objects' }, p: { ko: '서비스는 프로토콜과 포트입니다(HTTP = tcp/80). 여러 서비스를 쓰면 FAC가 프로토콜별로 묶어 `tcp dport { 80, 443, 53 }` 한 줄과 `udp dport 53` 한 줄로 만듭니다. PING은 icmp 규칙 한 줄이 더 생깁니다. 프로토콜이 any이고 포트가 있으면 TCP와 UDP의 그 포트를 뜻합니다. IPv4 주소만 있는 객체는 IPv6에 맞지 않습니다. 포트 번호의 공식 이름은 IANA 레지스트리가 관리합니다.', en: 'A service is a protocol plus ports (HTTP = tcp/80). Several services are grouped per protocol into one `tcp dport { 80, 443, 53 }` line and one `udp dport 53` line. PING adds one icmp line. Protocol any with ports means TCP and UDP on those ports. An object with only IPv4 addresses does not match IPv6. Official port names live in the IANA registry.' } },
     ],
     diagram: {
       w: 640, h: 230,
       boxes: [
-        { id: 'a', x: 20, y: 20, w: 210, h: 50, label: 'RFC1918 (group)', sub: '3 networks' },
+        { id: 'a', x: 20, y: 20, w: 210, h: 50, label: 'RFC1918 (network)', sub: '3 networks' },
         { id: 's', x: 20, y: 90, w: 210, h: 50, label: 'HTTP, HTTPS, DNS, DNS_TCP', sub: 'services' },
         { id: 'p', x: 20, y: 160, w: 210, h: 50, label: { ko: '정책 10', en: 'Policy 10' }, sub: 'LAN_NET → any' },
         { id: 'n', x: 280, y: 20, w: 340, h: 50, label: 'ip saddr { … }', sub: '' , kind: 'row' },
@@ -395,8 +410,8 @@ export const LESSONS = [
       ],
       lines: [[230, 45, 280, 45], [230, 115, 280, 115], [230, 185, 280, 185]],
       frames: [
-        { hl: ['a'], cap: { ko: '그룹 객체 RFC1918은 이름 하나지만 안에 대역 셋이 있습니다.', en: 'The RFC1918 group is one name holding three ranges.' } },
-        { hl: ['a', 'n'], subs: { n: '{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }' }, cap: { ko: '컴파일러가 그룹을 펼쳐 nft 익명 집합으로 만듭니다. 집합 조회는 규칙 여러 개보다 빠릅니다.', en: 'The compiler expands it into an nft anonymous set — one lookup instead of many rules.' } },
+        { hl: ['a'], cap: { ko: '네트워크 객체 RFC1918에는 대역 세 개가 들어 있습니다.', en: 'The network object RFC1918 holds three ranges.' } },
+        { hl: ['a', 'n'], subs: { n: '{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }' }, cap: { ko: '컴파일러가 세 값을 nft 익명 집합 하나로 만듭니다. 집합 조회는 규칙 여러 개보다 빠릅니다.', en: 'The compiler turns the three values into one nft anonymous set — one lookup instead of many rules.' } },
         { hl: ['s', 't'], subs: { n: '{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }', t: 'tcp dport { 80, 443, 53 } | udp dport 53' }, cap: { ko: '서비스는 프로토콜별로 묶입니다. DNS(udp)는 별도 줄.', en: 'Services are grouped per protocol; DNS (udp) gets its own line.' } },
         { hl: ['p', 'r'], ok: ['r'], subs: { n: '{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }', t: 'tcp dport { 80, 443, 53 } | udp dport 53', r: 'iifname "ens34" oifname "ens33" ip saddr 192.168.10.0/24 tcp dport {…} accept' }, cap: { ko: '정책 10 = 존 + 주소 + 서비스. 각 줄에 `comment "fac:pol:10"`이 붙어 카운터를 정책으로 되돌려 연결합니다.', en: 'Policy 10 = zones + addresses + services. Each line carries `comment "fac:pol:10"` so counters map back to the policy.' } },
       ],
@@ -419,7 +434,7 @@ export const LESSONS = [
     title: { ko: 'NAT: SNAT, 마스커레이드, DNAT', en: 'NAT: SNAT, masquerade, DNAT' },
     summary: { ko: 'SNAT는 나가는 패킷의 출발지를, DNAT는 들어오는 패킷의 목적지를 바꿉니다. 응답은 conntrack이 자동으로 되돌립니다.', en: 'SNAT rewrites the source of outgoing packets, DNAT the destination of incoming ones. conntrack reverses it for replies automatically.' },
     sections: [
-      { h: { ko: 'SNAT와 마스커레이드', en: 'SNAT and masquerade' }, p: { ko: 'postrouting에서 출발지를 바꿉니다. SNAT는 고정 주소로, **마스커레이드**는 나가는 인터페이스의 현재 주소로 바꿔 DHCP로 주소가 바뀌는 회선에 맞습니다. 많은 내부 호스트가 주소 하나를 공유하므로 포트로 구분하는 NAPT(RFC 3022)입니다.', en: 'Rewrites the source in postrouting. SNAT uses a fixed address; **masquerade** uses the egress interface’s current address, ideal for DHCP uplinks. Many hosts share one address and are told apart by port: NAPT (RFC 3022).' } },
+      { h: { ko: 'SNAT와 마스커레이드', en: 'SNAT and masquerade' }, p: { ko: 'postrouting에서 출발지를 바꿉니다. SNAT는 고정 주소로, **마스커레이드**는 나가는 인터페이스의 현재 주소로 바꿔 DHCP로 주소가 바뀌는 회선에 맞습니다. 많은 내부 호스트가 주소 하나를 공유하므로 포트로 구분하는 NAPT(RFC 3022)입니다. FAC의 NAT 규칙은 IPv4만 다룹니다.', en: 'Rewrites the source in postrouting. SNAT uses a fixed address; **masquerade** uses the egress interface’s current address, ideal for DHCP uplinks. Many hosts share one address and are told apart by port: NAPT (RFC 3022). FAC NAT rules handle IPv4 only.' } },
       { h: { ko: 'DNAT (포트포워딩)', en: 'DNAT (port forwarding)' }, p: { ko: 'prerouting에서 목적지를 바꿉니다. FAC 기본 규칙 100은 ens33의 tcp/80을 172.16.10.10:8080으로 보냅니다. 주의: 변환 **후** 주소로 forward 정책이 평가되므로 "WAN→DMZ, WEB_SRV, WEB_ALT(8080)" 정책 30이 함께 있어야 합니다.', en: 'Rewrites the destination in prerouting. Default rule 100 sends ens33 tcp/80 to 172.16.10.10:8080. Forward policies see the **translated** address, so policy 30 (WAN→DMZ, WEB_SRV, WEB_ALT 8080) must exist too.' } },
       { h: { ko: '응답은 자동', en: 'Replies are automatic' }, p: { ko: '연결의 첫 패킷만 NAT 규칙을 거치고, 이후 패킷과 응답은 conntrack 항목에 기록된 변환을 그대로(또는 거꾸로) 적용합니다. 그래서 "역방향 NAT 규칙"을 따로 쓸 필요가 없습니다.', en: 'Only the first packet traverses NAT rules; later packets and replies reuse (or reverse) the translation stored in the conntrack entry. No "reverse NAT rule" is needed.' } },
     ],
@@ -435,7 +450,7 @@ export const LESSONS = [
         { pkt: { x: 320, y: 70, text: '203.0.113.50:80 → 192.168.10.10:43248', tone: 'info' }, hl: ['F', 'ct'], subs: { ct: 'reply matched → de-NAT' }, cap: { ko: '응답이 203.0.113.1:43248로 오면 conntrack이 원래 주소로 되돌립니다.', en: 'The reply to 203.0.113.1:43248 is mapped back via conntrack.' } },
         { pkt: { x: 545, y: 70, text: '203.0.113.50 → 203.0.113.1:80' }, hl: ['R'], subs: { L: '172.16.10.10:8080 (DMZ)', ct: '—' }, cap: { ko: '이번엔 반대: 인터넷이 방화벽 공인 IP의 80번으로 접속합니다. (왼쪽은 이제 DMZ 웹서버)', en: 'Now inbound: the Internet connects to the firewall’s public IP on 80. (Left is now the DMZ web server.)' } },
         { pkt: { x: 320, y: 70, text: '→ 172.16.10.10:8080', tone: 'nat' }, hl: ['F'], subs: { L: '172.16.10.10:8080 (DMZ)', ct: 'orig dst 203.0.113.1:80 | reply src 172.16.10.10:8080' }, cap: { ko: 'prerouting의 **DNAT**: 목적지가 172.16.10.10:8080으로. 그다음 라우팅과 정책 30.', en: '**DNAT** in prerouting: destination becomes 172.16.10.10:8080, then routing and policy 30.' } },
-        { pkt: { x: 95, y: 70, text: '203.0.113.50 → 172.16.10.10:8080', tone: 'ok' }, ok: ['L'], subs: { L: '172.16.10.10:8080 (DMZ)', ct: 'orig dst 203.0.113.1:80 | reply src 172.16.10.10:8080' }, cap: { ko: '웹서버는 진짜 손님 주소(203.0.113.50)를 봅니다. DNAT는 출발지를 건드리지 않습니다.', en: 'The web server sees the real visitor (203.0.113.50); DNAT leaves the source alone.' } },
+        { pkt: { x: 95, y: 70, text: '203.0.113.50 → 172.16.10.10:8080', tone: 'ok' }, ok: ['L'], subs: { L: '172.16.10.10:8080 (DMZ)', ct: 'orig dst 203.0.113.1:80 | reply src 172.16.10.10:8080' }, cap: { ko: '웹서버는 실제 클라이언트 주소(203.0.113.50)를 봅니다. DNAT는 출발지를 건드리지 않습니다.', en: 'The web server sees the real client address (203.0.113.50); DNAT leaves the source alone.' } },
       ],
     },
     live: [
@@ -446,7 +461,7 @@ export const LESSONS = [
     quiz: [
       { q: { ko: '마스커레이드가 SNAT와 다른 점은?', en: 'How does masquerade differ from SNAT?' }, options: [{ ko: '출구 인터페이스의 현재 주소를 자동 사용', en: 'Uses the egress interface’s current address automatically' }, { ko: '목적지를 바꿈', en: 'Changes the destination' }], answer: 0, why: { ko: '동적 주소 회선에 적합합니다.', en: 'Good for dynamic uplinks.' } },
       { q: { ko: 'DNAT 후 forward 정책은 어느 주소를 볼까?', en: 'After DNAT, which address do forward policies see?' }, options: [{ ko: '원래 공인 주소', en: 'The original public address' }, { ko: '변환된 내부 주소', en: 'The translated internal address' }], answer: 1, why: { ko: 'prerouting이 forward보다 먼저입니다.', en: 'prerouting runs before forward.' } },
-      { q: { ko: 'NAT 200을 끄면 LAN→인터넷 접속이 실패하는 이유는?', en: 'Why does LAN→Internet fail with NAT 200 off?' }, options: [{ ko: '정책이 막아서', en: 'A policy blocks it' }, { ko: '서버가 사설 주소로 답장할 경로가 없어서', en: 'The server has no route back to the private address' }], answer: 1, why: { ko: '실습 5에서 정책 10은 허용했지만 응답이 오지 않았습니다.', en: 'In lab 5, policy 10 allowed it but no reply came back.' } },
+      { q: { ko: 'NAT 200을 끄면 LAN→인터넷 접속이 실패하는 이유는?', en: 'Why does LAN→Internet fail with NAT 200 off?' }, options: [{ ko: '정책이 막아서', en: 'A policy blocks it' }, { ko: '서버가 사설 주소로 응답할 경로가 없어서', en: 'The server has no route back to the private address' }], answer: 1, why: { ko: '마스커레이드 실습에서 정책 10은 허용했지만 응답이 오지 않았습니다.', en: 'In the masquerade lab, policy 10 allowed it but no reply came back.' } },
     ],
     refs: [
       { title: 'nftables wiki — Performing Network Address Translation (NAT)', url: 'https://wiki.nftables.org/wiki-nftables/index.php/Performing_Network_Address_Translation_(NAT)' },
@@ -460,31 +475,32 @@ export const LESSONS = [
   {
     id: 'ids-ips', track: 'services', minutes: 10,
     title: { ko: 'IDS vs IPS, Suricata NFQUEUE 인라인', en: 'IDS vs IPS and Suricata NFQUEUE inline' },
-    summary: { ko: 'IDS는 복사본을 보고 경고하고, IPS는 패킷을 붙잡아 검사한 뒤 통과/차단을 결정합니다. 리눅스에서는 NFQUEUE로 사용자 공간의 Suricata에게 패킷을 넘깁니다.', en: 'An IDS watches a copy and alerts; an IPS holds the packet, inspects it and decides. On Linux, NFQUEUE hands packets to Suricata in user space.' },
+    summary: { ko: 'IDS는 복사본을 보고 경고하고, IPS는 패킷을 큐에 넣고 검사한 뒤 통과/차단을 결정합니다. 리눅스에서는 NFQUEUE로 사용자 공간의 Suricata에게 패킷을 넘깁니다.', en: 'An IDS watches a copy and alerts; an IPS puts the packet in a queue, inspects it and decides. On Linux, NFQUEUE hands packets to Suricata in user space.' },
     sections: [
-      { h: { ko: '수동 vs 인라인', en: 'Passive vs inline' }, p: { ko: 'IDS(탐지)는 미러 포트나 캡처로 복사본을 분석하므로 네트워크를 느리게 하지 않지만 막지도 못합니다. IPS(방지)는 경로 한가운데서 판정을 내리므로 막을 수 있지만, 멈추면 트래픽도 멈출 수 있습니다.', en: 'An IDS analyses a copy (mirror port, capture): no latency, but it cannot block. An IPS sits in the path and rules on each packet: it can block, but if it stalls, traffic may stall too.' } },
-      { h: { ko: 'NFQUEUE', en: 'NFQUEUE' }, p: { ko: 'FAC에서 정책의 IPS를 켜면 accept 대신 `queue num 0 bypass`로 컴파일됩니다. 커널은 패킷을 큐 0에 넣고 Suricata(`suricata -q 0`)의 판정(accept/drop)을 기다립니다. Suricata는 시그니처 규칙과 프로토콜 분석으로 판단하고 결과를 eve.json에 남깁니다.', en: 'Turning on IPS for a policy compiles it to `queue num 0 bypass` instead of accept. The kernel queues the packet on queue 0 and waits for Suricata (`suricata -q 0`) to return accept or drop. Suricata decides with signatures and protocol parsing and logs to eve.json.' } },
+      { h: { ko: '수동 vs 인라인', en: 'Passive vs inline' }, p: { ko: 'IDS(탐지)는 미러 포트나 캡처로 복사본을 분석하므로 네트워크를 느리게 하지 않지만, 그 패킷을 막지 못합니다. FAC는 경보를 읽고 그다음 패킷부터 막을 수 있습니다(능동 대응). IPS(방지)는 경로 한가운데서 판정을 내리므로 막을 수 있지만, 멈추면 트래픽도 멈출 수 있습니다.', en: 'An IDS analyses a copy (mirror port, capture): no latency, but it cannot stop that packet. FAC can read the alert and block from the next packet on (active response). An IPS sits in the path and rules on each packet: it can block, but if it stalls, traffic may stall too.' } },
+      { h: { ko: 'NFQUEUE', en: 'NFQUEUE' }, p: { ko: '정책의 IPS 표시(`ips: true`)는 그 정책의 연결에 conntrack 표시(`ct mark 0x1`)를 붙입니다. **IPS 모드이고 커널이 nft `queue`를 지원할 때만** forward 우선순위 filter+10의 `ips` 체인이 표시된 연결의 패킷을 `queue num 0 bypass`로 Suricata(`-q 0`)에 넘기고 판정(accept/drop)을 기다립니다. 지원하지 않으면 FAC는 적용을 실패시키지 않고 IDS + 능동 대응으로 동작합니다. IPS 모드에서도 `alert` 규칙은 알리기만 합니다. 첫 패킷부터 버리려면 그 SID를 `drop_sids`에 넣어야 합니다.', en: 'A policy’s IPS flag (`ips: true`) marks its connections (`ct mark 0x1`). **Only in IPS mode and when the kernel supports nft `queue`**, the `ips` chain (forward, priority filter+10) hands packets of marked connections to Suricata (`-q 0`) with `queue num 0 bypass` and waits for accept or drop. Otherwise FAC does not fail the apply: it runs IDS + active response instead. Even in IPS mode an `alert` rule only alerts. To drop from the first packet, add its SID to `drop_sids`.' } },
       { h: { ko: 'fail-open: bypass', en: 'Fail-open: bypass' }, p: { ko: '`bypass` 플래그가 있으면 큐를 듣는 프로그램이 없을 때 커널이 패킷을 그냥 통과시킵니다(fail-open). 가용성이 중요하면 fail-open, 보안이 더 중요하면 bypass 없이 fail-closed를 고릅니다. FAC 설정 `ips_fail_open`이 이를 결정합니다.', en: 'With `bypass`, the kernel lets packets through when no program listens on the queue (fail-open). Choose fail-open for availability, fail-closed (no bypass) for strictness. FAC’s `ips_fail_open` setting decides.' } },
     ],
     diagram: {
-      w: 640, h: 250,
+      w: 640, h: 300,
       boxes: [
         { id: 'in', x: 20, y: 30, w: 120, h: 46, label: { ko: '패킷 도착', en: 'Packet in' }, sub: 'WAN→DMZ :8080' },
-        { id: 'fwd', x: 180, y: 30, w: 170, h: 46, label: 'forward: policy 30', sub: 'queue num 0 bypass', kind: 'hook' },
-        { id: 'q', x: 180, y: 120, w: 170, h: 46, label: 'NFQUEUE 0', sub: { ko: '대기', en: 'waiting' }, kind: 'zone' },
-        { id: 'sur', x: 400, y: 120, w: 220, h: 46, label: 'Suricata -q 0', sub: { ko: '시그니처 검사', en: 'signature check' } },
+        { id: 'fwd', x: 180, y: 30, w: 170, h: 46, label: 'forward: policy 30', sub: 'ct mark 0x1, accept', kind: 'hook' },
+        { id: 'ips', x: 180, y: 104, w: 170, h: 46, label: { ko: 'ips 체인 (filter+10)', en: 'ips chain (filter+10)' }, sub: 'queue num 0 bypass', kind: 'hook' },
+        { id: 'q', x: 180, y: 178, w: 170, h: 46, label: 'NFQUEUE 0', sub: { ko: '대기', en: 'waiting' }, kind: 'zone' },
+        { id: 'sur', x: 400, y: 178, w: 220, h: 46, label: 'Suricata -q 0', sub: { ko: '시그니처 검사', en: 'signature check' } },
         { id: 'out', x: 400, y: 30, w: 220, h: 46, label: { ko: '판정', en: 'Verdict' }, sub: '?' },
-        { id: 'eve', x: 400, y: 195, w: 220, h: 40, label: 'eve.json alert', kind: 'zone' },
+        { id: 'eve', x: 400, y: 250, w: 220, h: 40, label: 'eve.json alert', kind: 'zone' },
       ],
-      lines: [[140, 53, 180, 53], [265, 76, 265, 120], [350, 143, 400, 143], [510, 120, 510, 76], [510, 166, 510, 195, 'dash']],
+      lines: [[140, 53, 180, 53], [265, 76, 265, 104], [265, 150, 265, 178], [350, 201, 400, 201], [510, 178, 510, 76], [510, 224, 510, 250, 'dash']],
       frames: [
         { pkt: { x: 80, y: 18, text: 'GET /index.html' }, hl: ['in'], cap: { ko: 'IPS가 켜진 정책 30에 맞는 패킷이 도착합니다.', en: 'A packet matching IPS-enabled policy 30 arrives.' } },
-        { pkt: { x: 265, y: 98, text: 'held in queue' }, hl: ['fwd', 'q'], subs: { q: { ko: '패킷 보류 중', en: 'packet held' } }, cap: { ko: '`queue` 판정: 커널이 패킷을 붙잡고 NFQUEUE 0에 넣습니다. 아직 통과도 차단도 아닙니다.', en: '`queue` verdict: the kernel holds the packet in NFQUEUE 0 — neither passed nor dropped yet.' } },
-        { pkt: { x: 510, y: 98, text: 'inspect…', tone: 'info' }, hl: ['sur'], cap: { ko: 'Suricata가 패킷을 받아 규칙과 대조합니다.', en: 'Suricata reads it and matches its rules.' } },
+        { pkt: { x: 90, y: 201, text: 'waiting in queue' }, hl: ['fwd', 'ips', 'q'], subs: { q: { ko: '판정 대기 중', en: 'waiting for verdict' } }, cap: { ko: '정책 30은 연결에 표시를 하고 허용합니다. 다음 체인 ips가 표시된 패킷을 NFQUEUE 0에 넣고 판정을 기다립니다.', en: 'Policy 30 marks the connection and accepts. The next chain, ips, puts marked packets in NFQUEUE 0 and waits for the verdict.' } },
+        { pkt: { x: 510, y: 127, text: 'inspect…', tone: 'info' }, hl: ['sur'], cap: { ko: 'Suricata가 패킷을 받아 규칙과 대조합니다.', en: 'Suricata reads it and matches its rules.' } },
         { pkt: { x: 510, y: 16, text: 'ACCEPT', tone: 'ok' }, ok: ['out'], subs: { out: 'NF_ACCEPT' }, cap: { ko: '깨끗하면 accept 판정을 돌려주고 패킷이 계속 진행합니다.', en: 'Clean: Suricata returns accept and the packet moves on.' } },
-        { pkt: { x: 510, y: 98, text: "GET /?q=' OR 1=1--", tone: 'deny' }, hl: ['sur', 'eve'], deny: ['sur'], cap: { ko: '공격 시그니처에 걸리는 요청이라면...', en: 'If a request hits an attack signature…' } },
-        { pkt: { x: 510, y: 16, text: 'DROP + alert', tone: 'deny' }, deny: ['out'], hl: ['eve'], subs: { out: 'NF_DROP' }, cap: { ko: 'drop 판정과 함께 eve.json에 경고가 남습니다. 이것이 IDS와 다른 점입니다.', en: 'It returns drop and writes an alert to eve.json — the difference from an IDS.' } },
-        { pkt: { x: 510, y: 16, text: 'bypass → ACCEPT', tone: 'warn' }, hl: ['fwd'], deny: ['sur'], subs: { sur: { ko: '중지됨', en: 'stopped' }, out: 'fail-open' }, cap: { ko: 'Suricata가 꺼져 있다면? `bypass` 덕분에 커널이 그냥 통과시킵니다(fail-open). bypass가 없으면 모두 막힙니다(fail-closed).', en: 'Suricata down? With `bypass` the kernel passes packets (fail-open). Without it, everything is blocked (fail-closed).' } },
+        { pkt: { x: 510, y: 127, text: "GET /?q=' OR 1=1--", tone: 'deny' }, hl: ['sur', 'eve'], deny: ['sur'], cap: { ko: '공격 시그니처에 걸리는 요청이라면...', en: 'If a request hits an attack signature…' } },
+        { pkt: { x: 510, y: 16, text: 'DROP + alert', tone: 'deny' }, deny: ['out'], hl: ['eve'], subs: { out: 'NF_DROP' }, cap: { ko: '`drop` 규칙이면 drop 판정을 돌려주고 eve.json에 경고를 남깁니다. 이것이 IDS와 다른 점입니다. IPS 모드에서도 `alert` 규칙은 알리기만 합니다. 첫 패킷부터 버리려면 그 SID를 `drop_sids`에 넣어야 합니다.', en: 'With a `drop` rule it returns drop and writes an alert to eve.json — the difference from an IDS. Even in IPS mode an `alert` rule only alerts. To drop from the first packet, add its SID to `drop_sids`.' } },
+        { pkt: { x: 510, y: 16, text: 'bypass → ACCEPT', tone: 'warn' }, hl: ['ips'], deny: ['sur'], subs: { sur: { ko: '중지됨', en: 'stopped' }, out: 'fail-open' }, cap: { ko: 'Suricata가 꺼져 있다면? `bypass` 덕분에 커널이 그냥 통과시킵니다(fail-open). bypass가 없으면 모두 막힙니다(fail-closed).', en: 'Suricata down? With `bypass` the kernel passes packets (fail-open). Without it, everything is blocked (fail-closed).' } },
       ],
     },
     live: [
@@ -492,7 +508,7 @@ export const LESSONS = [
       { kind: 'ids', label: { ko: 'IDS 엔진 상태 확인', en: 'Check IDS engine status' } },
     ],
     quiz: [
-      { q: { ko: 'IPS가 IDS와 다른 결정적 차이는?', en: 'The decisive IPS vs IDS difference?' }, options: [{ ko: '트래픽 경로 안에서 차단할 수 있음', en: 'It sits inline and can block' }, { ko: '로그를 남김', en: 'It logs' }], answer: 0, why: { ko: 'IDS도 로그를 남기지만 막지는 못합니다.', en: 'An IDS logs too, but cannot block.' } },
+      { q: { ko: 'IPS가 IDS와 다른 결정적 차이는?', en: 'The decisive IPS vs IDS difference?' }, options: [{ ko: '트래픽 경로 안에서 차단할 수 있음', en: 'It sits inline and can block' }, { ko: '로그를 남김', en: 'It logs' }], answer: 0, why: { ko: '둘 다 로그를 남깁니다. IDS는 사본을 보므로 그 패킷을 막지 못합니다.', en: 'Both log. An IDS sees a copy, so it cannot stop that packet.' } },
       { q: { ko: '`queue num 0 bypass`에서 bypass의 의미는?', en: 'What does bypass mean in `queue num 0 bypass`?' }, options: [{ ko: '검사 생략', en: 'Skip inspection always' }, { ko: '큐를 듣는 프로그램이 없으면 통과(fail-open)', en: 'Pass if nobody listens on the queue (fail-open)' }], answer: 1, why: { ko: 'Suricata가 실행 중이면 정상 검사합니다.', en: 'With Suricata running, inspection proceeds normally.' } },
       { q: { ko: 'Suricata의 JSON 이벤트 로그 이름은?', en: 'Suricata’s JSON event log?' }, options: [{ ko: 'eve.json', en: 'eve.json' }, { ko: 'alerts.pcap', en: 'alerts.pcap' }], answer: 0, why: { ko: 'EVE JSON 출력이 표준 이벤트 형식입니다.', en: 'EVE JSON is the standard event output.' } },
     ],
@@ -521,7 +537,7 @@ export const LESSONS = [
       frames: [
         { pkt: { x: 95, y: 70, text: '10.99.0.2 → 192.168.10.10' }, hl: ['L'], cap: { ko: '노트북이 사내 서버로 보낼 패킷을 만듭니다.', en: 'The laptop builds a packet for the office server.' } },
         { pkt: { x: 95, y: 70, text: 'UDP → fac:51820 [encrypted]', tone: 'nat' }, hl: ['L'], cap: { ko: '노트북의 wg 설정에서 192.168.10.0/24는 FAC 피어의 AllowedIPs → FAC 공개키로 암호화하고 UDP로 감쌉니다.', en: 'On the laptop, 192.168.10.0/24 is in the FAC peer’s AllowedIPs → encrypt to FAC’s key and wrap in UDP.' } },
-        { pkt: { x: 320, y: 70, text: 'decrypt ✓ key=laptop', tone: 'info' }, hl: ['F', 'tbl'], cap: { ko: 'FAC가 복호화합니다. 어느 키로 풀렸는지가 곧 "누구인지"입니다.', en: 'FAC decrypts it; the key that worked tells who sent it.' } },
+        { pkt: { x: 320, y: 70, text: 'decrypt ✓ key=laptop', tone: 'info' }, hl: ['F', 'tbl'], cap: { ko: 'FAC가 복호화합니다. 어느 키로 풀렸는지를 보고 보낸 피어를 압니다.', en: 'FAC decrypts it; the key that worked tells who sent it.' } },
         { pkt: { x: 320, y: 70, text: 'src 10.99.0.2 ∈ AllowedIPs ✓', tone: 'ok' }, ok: ['tbl'], cap: { ko: '내부 출발지 10.99.0.2가 그 피어의 AllowedIPs 안에 있으므로 받아들입니다.', en: 'The inner source 10.99.0.2 is inside that peer’s AllowedIPs, so it is accepted.' } },
         { pkt: { x: 545, y: 70, text: '10.99.0.2 → 192.168.10.10', tone: 'ok' }, ok: ['R'], cap: { ko: 'wg0에서 나온 평문 패킷은 정책(vpn→LAN)을 거쳐 서버에 도착합니다.', en: 'The plain packet leaves wg0 and passes policies (vpn→LAN) to the server.' } },
         { pkt: { x: 320, y: 70, text: 'src 10.99.0.77 ✗', tone: 'deny' }, deny: ['F', 'tbl'], cap: { ko: '같은 키로 왔더라도 내부 출발지가 AllowedIPs 밖이면 버립니다. 스푸핑 방지.', en: 'Same key but an inner source outside AllowedIPs? Dropped — built-in anti-spoofing.' } },
@@ -531,7 +547,7 @@ export const LESSONS = [
     quiz: [
       { q: { ko: 'WireGuard에서 AllowedIPs의 두 역할은?', en: 'The two roles of AllowedIPs?' }, options: [{ ko: '송신 라우팅 + 수신 출발지 검증', en: 'Outbound routing + inbound source check' }, { ko: '암호 알고리즘 선택', en: 'Cipher selection' }], answer: 0, why: { ko: '암호키 라우팅의 핵심입니다.', en: 'That is cryptokey routing.' } },
       { q: { ko: 'FAC와 공식 예제가 쓰는 WireGuard 포트/프로토콜은?', en: 'Port/protocol used by FAC and the official WireGuard examples?' }, options: [{ ko: 'UDP 51820', en: 'UDP 51820' }, { ko: 'TCP 443', en: 'TCP 443' }, { ko: 'ESP', en: 'ESP' }], answer: 0, why: { ko: 'WireGuard는 UDP만 사용하고, 51820은 관례적인 포트입니다.', en: 'WireGuard only uses UDP; 51820 is the conventional port.' } },
-      { q: { ko: 'WireGuard 피어의 신원은 무엇으로 정해지나?', en: 'What identifies a WireGuard peer?' }, options: [{ ko: '사용자 이름/비밀번호', en: 'Username/password' }, { ko: '공개키', en: 'Its public key' }], answer: 1, why: { ko: '키 쌍이 곧 신원입니다.', en: 'The key pair is the identity.' } },
+      { q: { ko: 'WireGuard 피어의 신원은 무엇으로 정해지나?', en: 'What identifies a WireGuard peer?' }, options: [{ ko: '사용자 이름/비밀번호', en: 'Username/password' }, { ko: '공개키', en: 'Its public key' }], answer: 1, why: { ko: '키로 상대를 확인합니다.', en: 'The key identifies the peer.' } },
     ],
     refs: [
       { title: 'WireGuard — official site (cryptokey routing)', url: 'https://www.wireguard.com/' },
@@ -544,7 +560,7 @@ export const LESSONS = [
   {
     id: 'qos', track: 'services', minutes: 8,
     title: { ko: 'QoS: tc HTB와 fq_codel', en: 'QoS: tc HTB and fq_codel' },
-    summary: { ko: 'HTB는 대역폭을 반(class)마다 보장하고 남는 것을 빌려 주며, fq_codel은 각 반 안의 대기열이 길어지지 않게 지연을 관리합니다.', en: 'HTB guarantees bandwidth per class and lends the spare; fq_codel keeps each class’s queue short to control latency.' },
+    summary: { ko: 'HTB는 대역폭을 클래스마다 보장하고 남는 것을 빌려 주며, fq_codel은 각 클래스 안의 대기열이 길어지지 않게 지연을 관리합니다.', en: 'HTB guarantees bandwidth per class and lends the spare; fq_codel keeps each class’s queue short to control latency.' },
     sections: [
       { h: { ko: 'HTB: 보장과 빌리기', en: 'HTB: guarantee and borrow' }, p: { ko: '각 클래스는 `rate`(보장)와 `ceil`(최대)을 가집니다. 다른 클래스가 안 쓰면 ceil까지 빌려 쓰고, 혼잡하면 rate는 지켜집니다. `prio`가 낮을수록 남는 대역을 먼저 받습니다. FAC는 분류되지 않은 트래픽을 기본 클래스 1:99에 넣습니다.', en: 'Each class has a `rate` (guaranteed) and `ceil` (maximum). Idle bandwidth can be borrowed up to ceil; under congestion each keeps its rate. Lower `prio` gets spare bandwidth first. FAC sends unclassified traffic to default class 1:99.' } },
       { h: { ko: 'fq_codel: 버퍼블로트 해결', en: 'fq_codel against bufferbloat' }, p: { ko: 'fq_codel은 흐름별로 대기열을 나누고(fair queuing), 패킷이 대기열에 머문 시간이 목표(기본 5ms)를 일정 시간(100ms) 넘게 초과하면 일부를 버려 송신자가 속도를 줄이게 합니다. 큰 다운로드 중에도 게임·통화가 덜 끊깁니다(RFC 8290).', en: 'fq_codel splits traffic into per-flow queues and, when queueing delay stays above a target (5 ms) for an interval (100 ms), drops packets so senders slow down. Calls and games stay smooth during big downloads (RFC 8290).' } },
@@ -553,8 +569,8 @@ export const LESSONS = [
       w: 640, h: 250,
       boxes: [
         { id: 'root', x: 220, y: 12, w: 200, h: 44, label: '1:1 root', sub: '100 mbit' },
-        { id: 'voice', x: 20, y: 110, w: 180, h: 50, label: '1:10 voice', sub: 'rate 10 ceil 100' },
-        { id: 'web', x: 230, y: 110, w: 180, h: 50, label: '1:11 web', sub: 'rate 50 ceil 100' },
+        { id: 'voice', x: 20, y: 110, w: 180, h: 50, label: '1:a voice', sub: 'rate 10 ceil 100' },
+        { id: 'web', x: 230, y: 110, w: 180, h: 50, label: '1:b web', sub: 'rate 50 ceil 100' },
         { id: 'bulk', x: 440, y: 110, w: 180, h: 50, label: '1:99 default', sub: 'rate 1 ceil 100' },
         { id: 'fq', x: 20, y: 195, w: 600, h: 40, label: { ko: '각 클래스 아래 fq_codel (흐름별 큐 + 지연 관리)', en: 'fq_codel under each class (per-flow queues + delay control)' }, kind: 'zone' },
       ],
@@ -562,7 +578,7 @@ export const LESSONS = [
       frames: [
         { hl: ['root'], cap: { ko: '회선 100Mbit을 HTB 트리로 나눕니다.', en: 'Split a 100 Mbit link with an HTB tree.' } },
         { pkt: { x: 530, y: 95, text: 'backup 100 mbit', tone: 'warn' }, hl: ['bulk'], subs: { bulk: 'using 100 (borrowed)' }, cap: { ko: '한밤중 백업만 돌 때는 기본 클래스가 ceil 100까지 빌려 씁니다.', en: 'At night only the backup runs: the default class borrows up to its ceil of 100.' } },
-        { pkt: { x: 320, y: 95, text: 'web burst' }, hl: ['web', 'bulk'], subs: { web: 'using 50+ (rate kept)', bulk: 'squeezed toward rate 1' }, cap: { ko: '업무 시간 웹 트래픽이 몰리면 web은 보장된 50을 먼저 받고, 백업은 rate 쪽으로 줄어듭니다.', en: 'When web traffic surges, web gets its guaranteed 50 first and backup shrinks toward its rate.' } },
+        { pkt: { x: 320, y: 95, text: 'web burst' }, hl: ['web', 'bulk'], subs: { web: 'using 50+ (rate kept)', bulk: 'reduced toward rate 1' }, cap: { ko: '업무 시간 웹 트래픽이 몰리면 web은 보장된 50을 먼저 받고, 백업은 rate 쪽으로 줄어듭니다.', en: 'When web traffic surges, web gets its guaranteed 50 first and backup shrinks toward its rate.' } },
         { pkt: { x: 110, y: 95, text: 'VoIP prio 0', tone: 'ok' }, ok: ['voice'], subs: { voice: 'rate 10 guaranteed' }, cap: { ko: '통화는 양은 적지만 prio가 높아(숫자 낮음) 남는 대역을 먼저 받고, 보장 10Mbit도 있습니다.', en: 'Voice is small but high priority (low number): it gets spare bandwidth first, plus 10 Mbit guaranteed.' } },
         { hl: ['fq'], ok: ['fq'], cap: { ko: '각 클래스 안에서는 fq_codel이 흐름마다 큐를 나누고 지연이 5ms 목표를 넘으면 버려서 대기열을 짧게 유지합니다.', en: 'Inside each class fq_codel keeps per-flow queues short, dropping when delay stays above its 5 ms target.' } },
       ],
@@ -571,7 +587,7 @@ export const LESSONS = [
     quiz: [
       { q: { ko: 'HTB의 ceil은?', en: 'HTB ceil is…' }, options: [{ ko: '보장 대역', en: 'guaranteed rate' }, { ko: '빌려 쓸 수 있는 최대 대역', en: 'the maximum it may borrow up to' }], answer: 1, why: { ko: 'rate가 보장, ceil이 상한입니다.', en: 'rate is guaranteed, ceil the cap.' } },
       { q: { ko: 'fq_codel의 기본 target 지연은?', en: 'fq_codel default target delay?' }, options: [{ ko: '5 ms', en: '5 ms' }, { ko: '100 ms', en: '100 ms' }, { ko: '1 s', en: '1 s' }], answer: 0, why: { ko: 'target 5ms, interval 100ms가 기본값입니다.', en: 'Defaults: target 5 ms, interval 100 ms.' } },
-      { q: { ko: 'tc는 어느 방향 트래픽을 직접 셰이핑하기 쉬운가?', en: 'Which direction does tc shape most directly?' }, options: [{ ko: '나가는(egress)', en: 'Egress' }, { ko: '들어오는(ingress)', en: 'Ingress' }], answer: 0, why: { ko: '큐는 내보내는 쪽에 있습니다. 수신은 ifb 등 우회가 필요합니다.', en: 'Queues live on the sending side; ingress needs tricks like ifb.' } },
+      { q: { ko: 'tc는 어느 방향 트래픽을 직접 셰이핑하기 쉬운가?', en: 'Which direction does tc shape most directly?' }, options: [{ ko: '나가는(egress)', en: 'Egress' }, { ko: '들어오는(ingress)', en: 'Ingress' }], answer: 0, why: { ko: '큐는 내보내는 쪽에 있습니다. 수신은 추가 장치(ifb)가 필요합니다.', en: 'Queues live on the sending side; ingress needs an extra device (ifb).' } },
     ],
     refs: [
       { title: 'tc-htb(8) — Linux manual page', url: 'https://man7.org/linux/man-pages/man8/tc-htb.8.html' },
@@ -586,9 +602,9 @@ export const LESSONS = [
   {
     id: 'capture', track: 'ops', minutes: 10, widget: 'tcpdump',
     title: { ko: '패킷 캡처와 tcpdump 읽기', en: 'Packet capture and reading tcpdump' },
-    summary: { ko: 'tcpdump 한 줄에는 시간, 방향, 출발지.포트 > 목적지.포트, TCP 플래그, 순서번호, 길이가 들어 있습니다. 읽을 줄 알면 장애의 절반이 풀립니다.', en: 'One tcpdump line holds time, direction, src.port > dst.port, TCP flags, sequence numbers and length. Read it and half your outages solve themselves.' },
+    summary: { ko: 'tcpdump 한 줄에는 시간, 방향, 출발지.포트 > 목적지.포트, TCP 플래그, 순서번호, 길이가 들어 있습니다. 읽을 줄 알면 장애의 원인을 찾기 쉽습니다.', en: 'One tcpdump line holds time, direction, src.port > dst.port, TCP flags, sequence numbers and length. It helps you find the cause of a fault.' },
     sections: [
-      { h: { ko: '어디서 잡을까', en: 'Where to capture' }, p: { ko: '방화벽 양쪽 인터페이스에서 동시에 잡으면 "들어왔는데 안 나갔다(=방화벽이 버림)"와 "나갔는데 답이 없다(=저쪽 문제)"를 구별할 수 있습니다. FAC는 `-i any`로 잡아 인터페이스와 In/Out 방향을 함께 보여 줍니다.', en: 'Capture on both sides of the firewall to tell "came in but never left (firewall dropped it)" from "left but no answer (the far side)". FAC captures with `-i any` so each line shows interface and In/Out.' } },
+      { h: { ko: '어디서 잡을까', en: 'Where to capture' }, p: { ko: '방화벽 양쪽 인터페이스에서 동시에 잡으면 "들어왔는데 안 나갔다(방화벽이 버렸거나, 방화벽이 직접 받았거나, 경로가 없음)"와 "나갔는데 답이 없다(=저쪽 문제)"를 구별할 수 있습니다. FAC는 `-i any`로 잡아 인터페이스와 In/Out 방향을 함께 보여 줍니다.', en: 'Capture on both sides of the firewall to tell "came in but never left (dropped, meant for the firewall itself, or no route)" from "left but no answer (the far side)". FAC captures with `-i any` so each line shows interface and In/Out.' } },
       { h: { ko: '필터 문법', en: 'Filter syntax' }, p: { ko: 'BPF 필터로 필요한 것만 잡습니다: `host 203.0.113.50`, `tcp port 22`, `net 192.168.10.0/24 and not port 53`. 많이 잡으면 놓치는 것도 늘어나므로 `-c`(개수)와 시간 제한을 둡니다.', en: 'Use BPF filters to grab only what matters: `host 203.0.113.50`, `tcp port 22`, `net 192.168.10.0/24 and not port 53`. Bound captures with `-c` and a time limit.' } },
       { h: { ko: 'TCP 플래그 읽기', en: 'Reading TCP flags' }, p: { ko: '`[S]`=SYN, `[S.]`=SYN-ACK(점은 ACK), `[.]`=ACK, `[P.]`=데이터 push, `[F.]`=FIN, `[R]`=RST. 같은 `[S]`만 반복되면 응답이 없는 것이고, `[R.]`이 바로 오면 포트가 닫혔거나 거절된 것입니다.', en: '`[S]`=SYN, `[S.]`=SYN-ACK (dot = ACK), `[.]`=ACK, `[P.]`=data push, `[F.]`=FIN, `[R]`=RST. Repeated `[S]` means no answer; an immediate `[R.]` means closed or rejected.' } },
     ],
@@ -606,14 +622,14 @@ export const LESSONS = [
         { pkt: { x: 250, y: 50, text: 'ens34 In  192.168.10.10.43248 > 203.0.113.50.80: [S]' }, hl: ['i34'], cap: { ko: 'LAN 쪽에서 SYN이 **들어옴(In)**.', en: 'The SYN comes **In** on the LAN side.' } },
         { pkt: { x: 390, y: 165, text: 'ens33 Out 203.0.113.1.43248 > 203.0.113.50.80: [S]', tone: 'nat' }, hl: ['i33'], cap: { ko: 'WAN 쪽에서 **나감(Out)**. 출발지가 203.0.113.1로 바뀐 것이 보입니다(마스커레이드).', en: 'It goes **Out** on the WAN side — note the source is now 203.0.113.1 (masquerade).' } },
         { pkt: { x: 390, y: 50, text: 'ens33 In  203.0.113.50.80 > 203.0.113.1.43248: [S.]', tone: 'info' }, hl: ['i33'], cap: { ko: '`[S.]` SYN-ACK가 돌아옵니다.', en: '`[S.]` SYN-ACK comes back.' } },
-        { pkt: { x: 250, y: 165, text: 'ens34 Out 203.0.113.50.80 > 192.168.10.10.43248: [S.]', tone: 'ok' }, hl: ['i34'], ok: ['lan'], cap: { ko: 'LAN 쪽으로 나갈 때는 다시 원래 주소로. 양쪽을 같이 보면 NAT와 정책 동작이 한눈에 보입니다.', en: 'On the LAN side it is back to the original address. Two vantage points reveal NAT and policy behaviour at once.' } },
+        { pkt: { x: 250, y: 165, text: 'ens34 Out 203.0.113.50.80 > 192.168.10.10.43248: [S.]', tone: 'ok' }, hl: ['i34'], ok: ['lan'], cap: { ko: 'LAN 쪽으로 나갈 때는 다시 원래 주소로. 두 곳을 비교하면 NAT와 정책 동작을 알 수 있습니다.', en: 'On the LAN side it is back to the original address. Comparing two places shows NAT and policy behaviour.' } },
         { pkt: { x: 250, y: 50, text: 'ens34 In  192.168.10.10.51000 > 203.0.113.50.22: [S]', tone: 'deny' }, hl: ['i34'], deny: ['i33'], cap: { ko: '반면 SSH는 ens34 In에만 보이고 ens33 Out에는 없습니다 → 방화벽이 버렸다는 증거.', en: 'SSH, however, shows only on ens34 In, never on ens33 Out → proof the firewall dropped it.' } },
       ],
     },
     live: [{ kind: 'capture', label: { ko: '3초 캡처 + 웹 접속 1회', en: '3 s capture + one web connection' }, filter: 'tcp port 80' }],
     quiz: [
       { q: { ko: '`Flags [S.]`는?', en: '`Flags [S.]` means…' }, options: [{ ko: 'SYN', en: 'SYN' }, { ko: 'SYN-ACK', en: 'SYN-ACK' }, { ko: 'RST', en: 'RST' }], answer: 1, why: { ko: '점(.)은 ACK 플래그입니다.', en: 'The dot is the ACK flag.' } },
-      { q: { ko: '같은 [S]가 1초, 2초 간격으로 반복된다면?', en: 'The same [S] repeats after 1 s, 2 s…' }, options: [{ ko: 'SYN 재전송, 응답 없음', en: 'SYN retransmissions, no answer' }, { ko: '정상 데이터 전송', en: 'Normal data transfer' }], answer: 0, why: { ko: 'drop이나 경로 문제의 전형입니다.', en: 'Typical of a drop or routing issue.' } },
+      { q: { ko: '같은 [S]가 몇 초 사이에 여러 번 반복된다면?', en: 'The same [S] repeats several times within a few seconds?' }, options: [{ ko: 'SYN 재전송, 응답 없음', en: 'SYN retransmissions, no answer' }, { ko: '정상 데이터 전송', en: 'Normal data transfer' }], answer: 0, why: { ko: 'drop이나 경로 문제의 전형입니다.', en: 'Typical of a drop or routing issue.' } },
       { q: { ko: '포트 22 트래픽만 잡는 BPF 필터는?', en: 'BPF filter for port 22 only?' }, options: [{ ko: 'tcp port 22', en: 'tcp port 22' }, { ko: 'dport=22', en: 'dport=22' }, { ko: 'ssh only', en: 'ssh only' }], answer: 0, why: { ko: 'pcap-filter(7) 문법입니다.', en: 'pcap-filter(7) syntax.' } },
     ],
     refs: [
@@ -630,7 +646,7 @@ export const LESSONS = [
     summary: { ko: '로그 한 줄에서 "어떤 규칙이, 누구의, 무엇을, 왜" 막았는지 읽고, 영향 범위와 다음 조치를 빠르게 정하는 것이 트리아지입니다.', en: 'Triage means reading from one log line which rule stopped whom, doing what, and why — then quickly deciding scope and next action.' },
     sections: [
       { h: { ko: 'FAC 로그 형식', en: 'FAC log format' }, p: { ko: '로그가 켜진 정책은 `log prefix "FAC:P90:D "`를 붙입니다. P90=정책 90, D=drop(A=accept, R=reject). 기본 차단은 `FAC:FWD:D`, 방화벽 자신으로 가다 막힌 것은 `FAC:IN:D`. 실습 랩의 줄은 `FAC:P90:D LAB `처럼 `LAB`이 붙어 실제 방화벽의 기록과 섞이지 않습니다. 커널 로그 줄에는 `IN= OUT= SRC= DST= PROTO= SPT= DPT=`가 들어 있습니다.', en: 'Policies with logging add `log prefix "FAC:P90:D "`: P90 = policy 90, D = drop (A = accept, R = reject). Default drops log `FAC:FWD:D`, drops to the firewall itself `FAC:IN:D`. Lines of the Practice Lab carry `LAB` (`FAC:P90:D LAB `), so they never mix with those of the real firewall. Each kernel log line carries `IN= OUT= SRC= DST= PROTO= SPT= DPT=`.' } },
-      { h: { ko: '트리아지 4단계', en: 'Four triage steps' }, p: { ko: '① **무엇**: 어떤 규칙, 어떤 방향(존)인가. ② **누구**: 출발지가 내부인가 외부인가, 한 호스트인가 여럿인가. ③ **얼마나**: 같은 패턴의 반복 횟수와 시간대. ④ **조치**: 정상 차단이면 기록, 의심이면 세션과 캡처로 확인 후 격리·차단 규칙 추가. NIST SP 800-61 Rev. 3은 사고 대응을 CSF 2.0의 탐지(Detect)·대응(Respond) 활동으로 정리합니다.', en: '① **What**: which rule, which direction (zones). ② **Who**: inside or outside, one host or many. ③ **How much**: repetitions and timing. ④ **Act**: routine block → note it; suspicious → confirm with sessions and captures, then isolate or add a block. NIST SP 800-61 Rev. 3 maps this to the CSF 2.0 Detect and Respond functions.' } },
+      { h: { ko: '트리아지 4단계', en: 'Four triage steps' }, p: { ko: '① **무엇**: 어떤 규칙, 어떤 방향(존)인가. ② **누구**: 출발지가 내부인가 외부인가, 한 호스트인가 여럿인가. ③ **얼마나**: 같은 패턴의 반복 횟수와 시간대. 횟수는 카운터로 봅니다. 로그는 규칙마다 초당 10줄로 제한됩니다. ④ **조치**: 정상 차단이면 기록, 의심이면 세션과 캡처로 확인 후 격리·차단 규칙 추가. NIST SP 800-61 Rev. 3은 사고 대응을 CSF 2.0의 여섯 기능 전체에 맞춰 설명합니다.', en: '① **What**: which rule, which direction (zones). ② **Who**: inside or outside, one host or many. ③ **How much**: repetitions and timing. Use counters for the number: logs are limited to 10 lines per second per rule. ④ **Act**: routine block → note it; suspicious → confirm with sessions and captures, then isolate or add a block. NIST SP 800-61 Rev. 3 describes incident response across all six CSF 2.0 functions.' } },
     ],
     diagram: {
       w: 640, h: 230,

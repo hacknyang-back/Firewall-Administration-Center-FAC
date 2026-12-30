@@ -16,8 +16,8 @@ export const APP_LABS = [
     title: { ko: 'DNS도 정책이 필요하다', en: 'DNS needs a policy too' },
     skills: { ko: ['DNS', 'UDP 53', '이름 vs 주소'], en: ['DNS', 'UDP 53', 'names vs addresses'] },
     story: {
-      ko: '월요일 아침, "인터넷이 안 돼요!" 전화가 빗발칩니다. 그런데 냥이가 IP 주소로 접속해 보니 웹은 멀쩡해요. 범인은 웹이 아니라 이름을 주소로 바꿔 주는 DNS일지도 모릅니다. 직접 DNS만 막아 보고 무슨 일이 일어나는지 확인해요.',
-      en: 'Monday morning: "The Internet is down!" calls pour in. Yet when Nyang browses by IP address, the web works fine. The culprit may not be the web at all, but DNS, which turns names into addresses. Block only DNS and see what happens.',
+      ko: '월요일 아침, "인터넷이 안 돼요!" 문의가 많이 왔습니다. 그런데 냥이가 IP 주소로 접속해 보니 웹은 멀쩡해요. 원인은 웹이 아니라 이름을 주소로 바꿔 주는 DNS일지도 모릅니다. 직접 DNS만 막아 보고 무슨 일이 일어나는지 확인해요.',
+      en: 'Monday morning: many people report "The Internet is down!". Yet when Nyang browses by IP address, the web works fine. The cause may not be the web at all, but DNS, which turns names into addresses. Block only DNS and see what happens.',
     },
     goal: { ko: 'DNS(UDP 53)를 막으면 이름 접속은 실패하고 IP 접속은 되는 것을 확인', en: 'Block DNS (UDP 53): names fail, IP addresses still work' },
     objectives: {
@@ -66,7 +66,7 @@ export const APP_LABS = [
         verify: (p) => p.ok && has(p.hits, 'fac:pol:10')
           ? ok({ ko: 'HTTP 200. 웹은 멀쩡하고 이름 해석만 막혔습니다. "인터넷이 안 돼요"의 상당수가 사실은 DNS 문제입니다.', en: 'HTTP 200. The web is fine; only name resolution is blocked. Many "the Internet is down" tickets are really DNS.' })
           : no({ ko: `HTTP 실패: ${p.error || p.http.status}`, en: `HTTP failed: ${p.error || p.http.status}` }),
-        explain: { ko: '사용자는 이름을 쓰고, 패킷은 주소를 씁니다. 그래서 DNS 정책은 모든 서비스의 앞에 있는 숨은 의존성입니다. 내부 DNS 서버를 두는 회사는 보통 "클라이언트 → 내부 DNS만 허용, 외부 53번은 차단"으로 정책을 만듭니다.', en: 'Users type names, packets carry addresses, so DNS is a hidden dependency in front of every service. Companies with an internal resolver usually allow "clients → internal DNS only" and block outbound port 53 elsewhere.' },
+        explain: { ko: '사용자는 이름을 쓰고, 패킷은 주소를 씁니다. 그래서 모든 서비스가 DNS에 의존합니다. 내부 DNS 서버를 두는 회사는 보통 "클라이언트 → 내부 DNS만 허용, 외부 53번은 차단"으로 정책을 만듭니다. FAC의 DNS 필터를 켜면 53번을 방화벽 리졸버로 자동으로 돌립니다.', en: 'Users type names, packets carry addresses, so every service depends on DNS. Companies with an internal resolver usually allow "clients → internal DNS only" and block outbound port 53 elsewhere. With FAC’s DNS filter on, port 53 is redirected to the firewall’s resolver.' },
       }),
       cleanupStep,
     ],
@@ -78,8 +78,8 @@ export const APP_LABS = [
     title: { ko: 'HTTP Host 헤더와 가상 호스팅', en: 'HTTP Host header and virtual hosting' },
     skills: { ko: ['HTTP', 'Host 헤더', 'L4의 한계'], en: ['HTTP', 'Host header', 'limits of L4'] },
     story: {
-      ko: '한 대의 웹서버(203.0.113.50)가 여러 사이트를 동시에 서비스합니다. 서버는 어떻게 손님이 원하는 사이트를 알까요? 그리고 IP와 포트만 보는 방화벽은 두 사이트를 구별할 수 있을까요?',
-      en: 'One web server (203.0.113.50) serves several sites at once. How does it know which site a visitor wants? And can a firewall that only sees IPs and ports tell the two sites apart?',
+      ko: '한 대의 웹서버(203.0.113.50)가 여러 사이트를 동시에 서비스합니다. 서버는 클라이언트가 요청한 사이트를 어떻게 알까요? 그리고 IP와 포트만 보는 방화벽은 두 사이트를 구별할 수 있을까요?',
+      en: 'One web server (203.0.113.50) serves several sites at once. How does it know which site the client asked for? And can a firewall that only sees IPs and ports tell the two sites apart?',
     },
     goal: { ko: '같은 IP:포트로 Host만 다른 요청 두 개를 보내고, 서버와 방화벽이 각각 무엇을 보는지 비교', en: 'Send two requests to the same IP:port with different Host headers; compare what the server and the firewall each see' },
     objectives: {
@@ -106,7 +106,7 @@ export const APP_LABS = [
         verify: (p, k) => { k.vars.b = p; return p.ok && p.http.host === 'video.streamcat.example' ? ok({ ko: '서버는 Host로 사이트를 골랐습니다: `video.streamcat.example`', en: 'The server picked the site by Host: `video.streamcat.example`' }) : no({ ko: `실패: ${p.error || p.http.status}`, en: `Failed: ${p.error || p.http.status}` }); },
       }),
       compareStep({
-        title: { ko: '방화벽 눈 vs 서버 눈', en: 'Firewall view vs server view' },
+        title: { ko: '방화벽이 보는 값과 서버가 보는 값', en: 'What the firewall and the server each see' },
         body: { ko: '두 요청을 나란히 놓습니다. 방화벽(nftables)은 IP·포트를 보고, 서버는 HTTP 헤더를 봅니다.', en: 'Line both requests up. The firewall (nftables) sees IPs and ports; the server reads HTTP headers.' },
         rows: (k) => {
           const a = k.vars.a, b = k.vars.b;
@@ -120,10 +120,10 @@ export const APP_LABS = [
         verify: (rows) => rows[0].before && rows[0].before === rows[0].after && rows[1].before === rows[1].after && rows[2].before !== rows[2].after
           ? ok({ ko: '같은 목적지·같은 정책, 다른 Host. 포트 기반 방화벽은 두 사이트를 구별하지 못합니다.', en: 'Same destination, same policy, different Host. A port-based firewall cannot tell the two sites apart.' })
           : no({ ko: '2·3단계를 먼저 실행하세요.', en: 'Run steps 2 and 3 first.' }),
-        explain: { ko: 'HTTP/1.1은 Host 헤더를 필수로 요구합니다(RFC 9112). 덕분에 IP 하나로 수백 개 사이트를 운영하는 "가상 호스팅"이 가능하지만, 방화벽 입장에서는 "203.0.113.50:80"이라는 똑같은 연결일 뿐입니다.', en: 'HTTP/1.1 requires the Host header (RFC 9112). That enables virtual hosting (hundreds of sites on one IP), but to the firewall it is just the same "203.0.113.50:80" connection.' },
+        explain: { ko: 'HTTP/1.1은 Host 헤더를 필수로 요구합니다(RFC 9112). 덕분에 IP 하나로 수백 개 사이트를 운영하는 "가상 호스팅"이 가능하지만, 방화벽에게는 목적지가 똑같은 "203.0.113.50:80"입니다.', en: 'HTTP/1.1 requires the Host header (RFC 9112). That enables virtual hosting (hundreds of sites on one IP), but to the firewall the destination is the same "203.0.113.50:80".' },
       }),
       simStep({
-        title: { ko: '시뮬레이터에게 물어보기', en: 'Ask the simulator' },
+        title: { ko: '시뮬레이터로 확인', en: 'Check with the simulator' },
         body: { ko: 'FAC 시뮬레이터가 받는 입력은 출발지·목적지·프로토콜·포트·인터페이스입니다. Host를 넣을 칸 자체가 없습니다.', en: 'The FAC simulator takes source, destination, protocol, port and interface. There is no field for Host at all.' },
         packet: { src: '192.168.10.10', dst: '203.0.113.50', proto: 'tcp', dport: 80, in_if: 'ens34' },
         verify: (r) => r.verdict === 'accept' ? ok({ ko: '판정 ACCEPT. 어느 사이트든 정책 10이 똑같이 허용합니다. 사이트 단위 제어는 L7(HTTP 프록시, DPI, 애플리케이션 제어)의 몫입니다.', en: 'Verdict ACCEPT. Policy 10 allows either site alike. Per-site control is an L7 job (HTTP proxy, DPI, application control).' }) : no({ ko: `판정: ${r.verdict}`, en: `Verdict: ${r.verdict}` }),
@@ -137,10 +137,10 @@ export const APP_LABS = [
     title: { ko: 'IP로 막기 vs 이름으로 막기', en: 'Blocking by IP vs by name' },
     skills: { ko: ['주소 객체', '공유 IP', 'CDN'], en: ['address objects', 'shared IPs', 'CDNs'] },
     story: {
-      ko: '팀장님 지시: "업무 시간에 www.example.com 막아 주세요." 냥이는 DNS로 주소를 알아내 IP 차단 정책을 넣습니다. 그런데 사이트가 다른 IP로 옮겨 가거나, 한 IP를 여러 사이트가 같이 쓰면 어떻게 될까요?',
-      en: 'The boss says: "Block www.example.com during work hours." Nyang resolves the address and adds an IP block. But what if the site moves to another IP, or several sites share one IP?',
+      ko: '팀장님 지시: "www.example.com을 막아 주세요." 냥이는 DNS로 주소를 알아내 IP 차단 정책을 넣습니다. 그런데 사이트의 주소가 바뀌거나, 한 IP를 여러 사이트가 같이 쓰면 어떻게 될까요?',
+      en: 'The boss says: "Block www.example.com." Nyang resolves the address and adds an IP block. But what if the site’s address changes, or several sites share one IP?',
     },
-    goal: { ko: 'IP 차단이 사이트 이동에 뚫리고, 같은 IP의 다른 사이트까지 막는 것을 확인', en: 'Show that an IP block is bypassed when the site moves, and also hits other sites on the same IP' },
+    goal: { ko: '사이트의 주소가 바뀌면 IP 차단이 막지 못하고, 같은 IP의 다른 사이트까지 막는 것을 확인', en: 'Show that an IP block does not work when the site’s address changes, and also blocks other sites on the same IP' },
     objectives: {
       ko: ['DNS로 www.example.com의 주소 확인', '주소 객체 EDU_WWW + 차단 정책 7 적용', '다른 IP(203.0.113.65)로 같은 사이트 접속 → 우회 확인', '같은 IP의 example.com도 막히는 부작용 확인'],
       en: ['Resolve www.example.com', 'Apply address object EDU_WWW + deny policy 7', 'Reach the same site on another IP (203.0.113.65): bypass', 'See the side effect: example.com on the same IP is blocked too'],
@@ -173,13 +173,13 @@ export const APP_LABS = [
         verify: (p) => !p.ok && has(p.hits, 'fac:pol:7') ? ok({ ko: '막혔습니다. 여기까지는 성공처럼 보입니다.', en: 'Blocked. So far it looks like success.' }) : no({ ko: '막히지 않았습니다.', en: 'Not blocked.' }),
       }),
       toolStep({
-        title: { ko: '사이트가 이사 가면?', en: 'What if the site moves?' },
+        title: { ko: '사이트의 주소가 바뀌면?', en: 'What if the site’s address changes?' },
         body: { ko: '많은 사이트는 CDN이나 여러 서버를 써서 IP가 자주 바뀌거나 여러 개입니다. 같은 사이트가 203.0.113.65에서도 서비스된다고 해 봅시다. 같은 Host로 그 IP에 접속합니다.', en: 'Many sites use CDNs or several servers, so their IPs change or there are many. Suppose the same site is also served from 203.0.113.65. Connect there with the same Host.' },
-        guess: { q: { ko: '정책 7이 막을까요?', en: 'Will policy 7 stop it?' }, options: [{ ko: '막는다', en: 'Yes' }, { ko: '뚫린다', en: 'No, it gets through' }], answer: 1 },
+        guess: { q: { ko: '정책 7이 막을까요?', en: 'Will policy 7 stop it?' }, options: [{ ko: '막는다', en: 'Yes' }, { ko: '막지 못한다', en: 'No, it gets through' }], answer: 1 },
         label: { ko: 'HTTP GET (다른 IP)', en: 'HTTP GET (other IP)' },
         tool: 'http', args: { src: LAN, dst: '203.0.113.65', host: 'www.example.com' },
         verify: (p) => p.ok && p.http.host === 'www.example.com' && !has(p.hits, 'fac:pol:7')
-          ? ok({ ko: '뚫렸습니다! 서버는 `www.example.com`을 그대로 서비스했고, 정책 7은 한 패킷도 세지 않았습니다.', en: 'Bypassed! The server happily served `www.example.com` and policy 7 counted nothing.' })
+          ? ok({ ko: '막지 못했습니다. 서버는 `www.example.com`을 그대로 서비스했고, 정책 7은 한 패킷도 세지 않았습니다.', en: 'Not blocked. The server served `www.example.com` and policy 7 counted nothing.' })
           : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }),
       }),
       toolStep({
@@ -187,8 +187,8 @@ export const APP_LABS = [
         body: { ko: '`example.com`도 DNS상 203.0.113.60입니다(가상 호스팅). 막을 생각이 없었던 사이트입니다.', en: '`example.com` also resolves to 203.0.113.60 (virtual hosting). We never meant to block it.' },
         label: { ko: 'HTTP GET example.com', en: 'HTTP GET example.com' },
         tool: 'http', args: { src: LAN, dst: '203.0.113.60', host: 'example.com' },
-        verify: (p) => !p.ok && has(p.hits, 'fac:pol:7') ? ok({ ko: '부작용: 엉뚱한 사이트까지 막혔습니다. IP는 "사이트"가 아니라 "서버"를 가리킵니다.', en: 'Side effect: an innocent site is blocked too. An IP identifies a server, not a site.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }),
-        explain: { ko: '정리: IP 차단은 **너무 좁고**(사이트가 IP를 바꾸면 우회) **너무 넓습니다**(같은 IP의 다른 사이트까지 차단). 그래서 실무에서는 DNS 필터링, TLS SNI/HTTP Host 기반 애플리케이션 제어, 자주 갱신되는 위협 인텔리전스 목록을 함께 씁니다. 반대로 악성 C2 서버처럼 IP가 곧 "적"인 경우에는 IP 차단이 빠르고 확실합니다.', en: 'Summary: an IP block is **too narrow** (bypassed when the site changes IP) and **too wide** (hits every site on that IP). Real deployments combine DNS filtering, SNI/Host-based application control and frequently refreshed threat-intel lists. When the IP itself is the enemy, like a malware C2 server, an IP block is fast and certain.' },
+        verify: (p) => !p.ok && has(p.hits, 'fac:pol:7') ? ok({ ko: '부작용: 막으려던 것이 아닌 다른 사이트도 막혔습니다. IP는 "사이트"가 아니라 "서버"를 가리킵니다.', en: 'Side effect: another site you did not mean to block is blocked too. An IP identifies a server, not a site.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }),
+        explain: { ko: '정리: IP 차단은 **너무 좁고**(사이트가 IP를 바꾸면 우회) **너무 넓습니다**(같은 IP의 다른 사이트까지 차단). 그래서 실무에서는 DNS 필터링, TLS SNI/HTTP Host 기반 애플리케이션 제어, 자주 갱신되는 위협 인텔리전스 목록을 함께 씁니다. 반대로 악성 C2 서버처럼 그 IP에 악성 서버만 있는 경우에는 IP 차단이 빠르고 확실합니다.', en: 'Summary: an IP block is **too narrow** (bypassed when the site changes IP) and **too wide** (hits every site on that IP). Real deployments combine DNS filtering, SNI/Host-based application control and frequently refreshed threat-intel lists. When only a malicious server uses that IP, like a malware C2 server, an IP block is fast and certain.' },
       }),
       cleanupStep,
     ],
@@ -200,10 +200,10 @@ export const APP_LABS = [
     title: { ko: 'TLS SNI는 평문으로 보인다', en: 'TLS SNI travels in cleartext' },
     skills: { ko: ['TLS', 'SNI', '패킷 캡처'], en: ['TLS', 'SNI', 'packet capture'] },
     story: {
-      ko: 'HTTPS는 암호화되니까 방화벽은 아무것도 못 본다고요? 냥이가 방화벽 LAN 포트(ens34)에서 직접 패킷을 잡아 봅니다. 암호화가 시작되기 직전, 브라우저가 "나는 chat.meowtalk.example에 가고 싶어"라고 외치는 순간이 있습니다.',
-      en: 'HTTPS is encrypted, so the firewall sees nothing? Nyang captures packets on the firewall LAN port (ens34). Right before encryption starts, the client shouts "I want chat.meowtalk.example".',
+      ko: 'HTTPS는 암호화되니까 방화벽은 아무것도 못 본다고요? 냥이가 방화벽 LAN 포트(ens34)에서 직접 패킷을 캡처합니다. 브라우저의 첫 메시지 ClientHello는 암호화되지 않습니다. 여기서 chat.meowtalk.example이라는 이름을 평문으로 보냅니다.',
+      en: 'HTTPS is encrypted, so the firewall sees nothing? Nyang captures packets on the firewall LAN port (ens34). The client’s first message, the ClientHello, is not encrypted. It sends the name chat.meowtalk.example in cleartext.',
     },
-    goal: { ko: 'ClientHello를 실제로 캡처해 SNI 바이트를 찾아내고, SNI가 자기 신고일 뿐이라는 것 확인', en: 'Capture a real ClientHello, find the SNI bytes, and show SNI is only self-declared' },
+    goal: { ko: 'ClientHello를 실제로 캡처해 SNI 바이트를 찾아내고, SNI가 클라이언트가 적은 값일 뿐이라는 것 확인', en: 'Capture a real ClientHello, find the SNI bytes, and show SNI is only what the client wrote' },
     objectives: {
       ko: ['TLS ClientHello 전송 (SNI = chat.meowtalk.example)', 'fac-fw ens34에서 tcpdump 캡처 → pcap에서 SNI 바이트 추출', '같은 IP에 다른 SNI를 보내도 연결되는 것 확인'],
       en: ['Send a TLS ClientHello (SNI = chat.meowtalk.example)', 'tcpdump on fac-fw ens34 → extract the SNI bytes from the pcap', 'Show a different SNI to the same IP still connects'],
@@ -214,7 +214,7 @@ export const APP_LABS = [
       prepStep,
       toolStep({
         title: { ko: 'HTTPS 연결 시작', en: 'Start an HTTPS connection' },
-        body: { ko: 'fac-lan이 203.0.113.63:443에 TLS ClientHello를 보냅니다. 실습 서버에는 인증서가 없어서 핸드셰이크는 끝나지 않지만, ClientHello는 이미 선 위를 지나갔습니다.', en: 'fac-lan sends a TLS ClientHello to 203.0.113.63:443. The lab server has no certificate so the handshake never completes, but the ClientHello has already crossed the wire.' },
+        body: { ko: 'fac-lan이 203.0.113.63:443에 TLS ClientHello를 보냅니다. 실습 서버에는 인증서가 없어서 핸드셰이크는 끝나지 않지만, ClientHello는 이미 전송되었습니다.', en: 'fac-lan sends a TLS ClientHello to 203.0.113.63:443. The lab server has no certificate so the handshake never completes, but the ClientHello has already been sent.' },
         label: { ko: 'TLS ClientHello', en: 'TLS ClientHello' },
         tool: 'tls', args: { src: LAN, dst: '203.0.113.63', sni: 'chat.meowtalk.example' },
         verify: (p) => p.tls.connected ? ok({ ko: 'TCP 연결 + ClientHello 전송 완료 (정책 10의 HTTPS 허용)', en: 'TCP connected + ClientHello sent (HTTPS allowed by policy 10)' }) : no({ ko: `연결 실패: ${p.error}`, en: `Connect failed: ${p.error}` }),
@@ -244,19 +244,19 @@ export const APP_LABS = [
           },
         },
         async verify(k, ev) {
-          return ev?.data?.sni === 'chat.meowtalk.example' ? ok({ ko: '방화벽 포트에서 잡은 바이트 안에 `chat.meowtalk.example`이 그대로 있습니다. 암호화는 이 메시지 다음부터 시작됩니다.', en: 'The bytes captured on the firewall port contain `chat.meowtalk.example` in the clear. Encryption only starts after this message.' })
+          return ev?.data?.sni === 'chat.meowtalk.example' ? ok({ ko: '방화벽 포트에서 잡은 바이트 안에 `chat.meowtalk.example`이 그대로 있습니다. ClientHello는 암호화되지 않습니다. TLS 1.3에서는 서버의 ServerHello 다음부터 암호화됩니다.', en: 'The bytes captured on the firewall port contain `chat.meowtalk.example` in the clear. The ClientHello is not encrypted. In TLS 1.3 encryption starts after the server’s ServerHello.' })
             : no({ ko: 'SNI를 추출하지 못했습니다.', en: 'Could not extract the SNI.' }, { ko: 'tcpdump가 설치되어 있어야 합니다. 다시 시도해 보세요.', en: 'tcpdump must be installed. Try again.' });
         },
         explain: { ko: 'TLS 1.3도 ClientHello는 암호화하지 않습니다(RFC 8446). SNI 확장(RFC 6066)에 서버 이름이 평문으로 들어가므로, 방화벽·애플리케이션 제어·IDS는 "어느 사이트로 가는지"를 복호화 없이 알 수 있습니다. 이를 막으려고 만든 것이 ECH(Encrypted Client Hello, RFC 9849)입니다.', en: 'Even TLS 1.3 sends the ClientHello unencrypted (RFC 8446). The SNI extension (RFC 6066) carries the server name in cleartext, so firewalls, application control and IDS can tell "which site" without decryption. ECH (Encrypted Client Hello, RFC 9849) was designed to close this.' },
       },
       toolStep({
-        title: { ko: 'SNI는 자기 신고일 뿐', en: 'SNI is only self-declared' },
-        body: { ko: '같은 203.0.113.63에 SNI를 `www.example.com`이라고 "거짓말"해서 보냅니다.', en: 'Send to the same 203.0.113.63 but "lie" in the SNI: `www.example.com`.' },
+        title: { ko: 'SNI는 클라이언트가 적은 값일 뿐', en: 'SNI is only what the client wrote' },
+        body: { ko: '같은 203.0.113.63에 SNI를 `www.example.com`으로 다르게 적어서 보냅니다.', en: 'Send to the same 203.0.113.63 but write a different name in the SNI: `www.example.com`.' },
         guess: { q: { ko: '연결될까요?', en: 'Will it connect?' }, options: [{ ko: '된다', en: 'Yes' }, { ko: '안 된다', en: 'No' }], answer: 0 },
         label: { ko: 'TLS (다른 SNI)', en: 'TLS (other SNI)' },
         tool: 'tls', args: { src: LAN, dst: '203.0.113.63', sni: 'www.example.com' },
         verify: (p) => p.tls.connected ? ok({ ko: '연결됐습니다. 네트워크는 SNI가 진짜인지 검증하지 않습니다. 인증서 검증은 클라이언트의 몫입니다.', en: 'Connected. The network never checks whether the SNI is true; certificate validation is the client’s job.' }) : no({ ko: '연결 실패', en: 'Connect failed' }),
-        explain: { ko: 'SNI 기반 차단은 정직한 브라우저에게는 잘 통하지만, 악성코드는 SNI를 비우거나 다른 이름을 넣을 수 있습니다(도메인 프론팅). 그래서 SNI는 DNS 로그, IP 평판, 인증서 정보와 함께 판단 근거 중 하나로 씁니다.', en: 'SNI-based blocking works on honest browsers, but malware can omit the SNI or claim another name (domain fronting). So SNI is one signal among DNS logs, IP reputation and certificate data.' },
+        explain: { ko: 'SNI 기반 차단은 일반 브라우저에는 잘 통하지만, 악성코드는 SNI를 비우거나 다른 이름을 적을 수 있습니다. 그래서 SNI는 DNS 로그, IP 평판과 함께 봅니다. TLS 1.3에서는 인증서가 보이지 않습니다.', en: 'SNI-based blocking works on normal browsers, but malware can omit the SNI or write another name. Use it together with DNS logs and IP reputation. TLS 1.3 hides the certificate.' },
       }),
     ],
   },
@@ -264,16 +264,16 @@ export const APP_LABS = [
   /* ------------------------------------------------------------------ egress filtering for malware C2 */
   {
     id: 'egress-c2', track: 'app', difficulty: 2, minutes: 9, tone: 'deny',
-    title: { ko: '악성코드의 "집에 전화하기" 막기', en: 'Stop malware from phoning home' },
+    title: { ko: '악성코드가 명령 서버에 접속하는 것 막기', en: 'Stop malware from reaching its command server' },
     skills: { ko: ['이그레스 필터링', 'C2', '로그'], en: ['egress filtering', 'C2', 'logging'] },
     story: {
-      ko: '보안 관제팀 경보: LAN PC 한 대가 감염되어 `c2.badcat.example`(명령 서버)에 주기적으로 신호(비콘)를 보낸다고 합니다. 들어오는 것만 막는 방화벽으로는 부족합니다. 나가는 길(egress)을 막고, 증거를 로그로 남겨요.',
-      en: 'SOC alert: an infected LAN PC beacons to `c2.badcat.example` (a command server). A firewall that only blocks inbound is not enough. Block the way out (egress) and keep evidence in the log.',
+      ko: '보안 관제팀 경보: LAN PC 한 대가 감염되어 `c2.badcat.example`(명령 서버)에 주기적으로 신호(비콘)를 보낸다고 합니다. 들어오는 것만 막는 방화벽으로는 부족합니다. 나가는 연결(egress)을 막고, 증거를 로그로 남겨요.',
+      en: 'SOC alert: an infected LAN PC beacons to `c2.badcat.example` (a command server). A firewall that only blocks inbound is not enough. Block outbound connections (egress) to it and keep evidence in the log.',
     },
     goal: { ko: 'C2 서버(203.0.113.66)로의 비콘을 차단·기록하고, 정상 사이트는 그대로 동작함을 확인', en: 'Block and log beacons to the C2 server (203.0.113.66) while normal sites keep working' },
     objectives: {
-      ko: ['DNS로 C2 주소 확인 + 비콘 성공 확인 (지금은 뚫려 있음)', '로그를 남기는 차단 정책 8 적용', '비콘 차단 + 정상 사이트 정상 + 커널 로그에서 증거 찾기'],
-      en: ['Resolve the C2 address and see the beacon succeed (open for now)', 'Apply deny policy 8 with logging', 'Beacon blocked, normal site fine, evidence found in the kernel log'],
+      ko: ['DNS로 C2 주소 확인 + 비콘 성공 확인 (지금은 허용됨)', '로그를 남기는 차단 정책 8 적용', '비콘 차단 + 정상 사이트 정상 + 커널 로그에서 증거 찾기'],
+      en: ['Resolve the C2 address and see the beacon succeed (allowed for now)', 'Apply deny policy 8 with logging', 'Beacon blocked, normal site fine, evidence found in the kernel log'],
     },
     lessons: ['threat-intel', 'logs', 'segmentation'],
     path: { nodes: ['fac-lan', 'fac-wan'], sites: ['dns', 'malware', 'www'] },
@@ -287,8 +287,8 @@ export const APP_LABS = [
         verify: (p) => p.ok && p.dns.answers.includes('203.0.113.66') ? ok({ ko: '`c2.badcat.example` → `203.0.113.66`. 이 DNS 질의 자체도 탐지 단서가 됩니다.', en: '`c2.badcat.example` → `203.0.113.66`. The DNS query itself is a detection clue.' }) : no({ ko: 'DNS 실패', en: 'DNS failed' }),
       }),
       toolStep({
-        title: { ko: '비콘 보내기 (지금은 뚫려 있음)', en: 'Send a beacon (still open)' },
-        body: { ko: '감염 PC가 `GET /beacon?id=cat42`를 User-Agent `BadCat/0.1`로 보냅니다. 정책 10이 웹(80)을 허용하므로 그대로 나갑니다.', en: 'The infected PC sends `GET /beacon?id=cat42` with User-Agent `BadCat/0.1`. Policy 10 allows web (80), so it walks right out.' },
+        title: { ko: '비콘 보내기 (지금은 허용됨)', en: 'Send a beacon (allowed for now)' },
+        body: { ko: '감염 PC가 `GET /beacon?id=cat42`를 User-Agent `BadCat/0.1`로 보냅니다. 정책 10이 웹(80)을 허용하므로 그대로 나갑니다.', en: 'The infected PC sends `GET /beacon?id=cat42` with User-Agent `BadCat/0.1`. Policy 10 allows web (80), so it goes out.' },
         label: { ko: '비콘 GET', en: 'Beacon GET' },
         tool: 'http', args: { src: LAN, dst: '203.0.113.66', host: 'c2.badcat.example', path: '/beacon?id=cat42', ua: 'BadCat/0.1' },
         verify: (p) => p.ok && (p.http.path || '').startsWith('/beacon') ? ok({ ko: 'C2 서버가 비콘을 받았습니다(경로·User-Agent까지). "웹 허용" 정책은 악성 통신도 허용합니다.', en: 'The C2 server received the beacon (path and User-Agent too). A "web allowed" policy allows malicious traffic as well.' }) : no({ ko: `실패: ${p.error}`, en: `Failed: ${p.error}` }),
@@ -327,7 +327,7 @@ export const APP_LABS = [
         },
         verify: (d) => d.mine.length ? ok({ ko: `로그 ${d.mine.length}줄: ${d.mine[0].src} → ${d.mine[0].dst}:${d.mine[0].dpt}`, en: `${d.mine.length} log lines: ${d.mine[0].src} → ${d.mine[0].dst}:${d.mine[0].dpt}` })
           : d.ruled ? ok({ ko: '이 환경에서는 커널 로그를 읽을 수 없습니다. 대신 로그 규칙 fac:log:8이 올라가 있고, 같은 조건의 정책 8이 이 패킷을 센 것이 증거입니다.', en: 'Kernel log is not readable here; the evidence is that the log rule fac:log:8 is loaded and policy 8, with the same match, counted this packet.' })
-            : no({ ko: 'P8 로그를 찾지 못했습니다.', en: 'No P8 log lines found.' }, { ko: '4단계 비콘을 다시 보낸 뒤 확인하세요.', en: 'Re-send the step 4 beacon, then check.' }),
+            : no({ ko: 'P8 로그를 찾지 못했습니다.', en: 'No P8 log lines found.' }, { ko: '5단계 비콘을 다시 보낸 뒤 확인하세요.', en: 'Re-send the step 5 beacon, then check.' }),
         explain: { ko: 'FAC의 로그 규칙은 `limit rate`로 초당 개수를 제한합니다. 공격이 폭주해도 로그가 디스크를 채우지 않게 하려는 것입니다. 위협 인텔리전스 목록(악성 IP/도메인)을 자동으로 이런 정책에 넣는 것이 "위협 차단 피드"입니다.', en: 'FAC log rules use `limit rate` so a flood cannot fill the disk. Feeding threat-intel lists (bad IPs/domains) into policies like this automatically is what a "threat blocking feed" does.' },
       }),
       cleanupStep,

@@ -5,8 +5,8 @@
    "id": "osi",
    "track": "basics",
    "title": {
-    "ko": "OSI/TCP-IP 계층과 패킷 해부",
-    "en": "OSI / TCP-IP layers and packet anatomy"
+    "ko": "OSI/TCP-IP 계층과 패킷 구조",
+    "en": "OSI / TCP-IP layers and packet structure"
    },
    "quiz": 3,
    "frames": 7,
@@ -108,7 +108,7 @@
     "en": "Stateful inspection and conntrack"
    },
    "quiz": 3,
-   "frames": 6,
+   "frames": 7,
    "table": true,
    "widgets": [],
    "live": [
@@ -583,8 +583,8 @@
   {
    "id": "shadow-hunt",
    "title": {
-    "ko": "가려진 정책 사냥",
-    "en": "Hunting shadowed policies"
+    "ko": "가려진 정책 찾기",
+    "en": "Finding shadowed policies"
    },
    "track": "basics",
    "steps": 7,
@@ -650,8 +650,8 @@
   {
    "id": "drop-vs-reject",
    "title": {
-    "ko": "drop vs reject: 조용히 버리기와 거절하기",
-    "en": "drop vs reject: silent discard vs refusal"
+    "ko": "drop vs reject: 응답 없이 버리기와 거절하기",
+    "en": "drop vs reject: discard without an answer vs refusal"
    },
    "track": "basics",
    "steps": 5,
@@ -672,8 +672,8 @@
   {
    "id": "masquerade",
    "title": {
-    "ko": "SNAT/마스커레이드: 사설 IP의 변장",
-    "en": "SNAT / masquerade: private IPs in disguise"
+    "ko": "SNAT/마스커레이드: 출발지 주소 바꾸기",
+    "en": "SNAT / masquerade: rewriting the source address"
    },
    "track": "nat",
    "steps": 6,
@@ -716,7 +716,7 @@
   {
    "id": "stateful",
    "title": {
-    "ko": "상태 기반 방화벽: 답장은 왜 들어올까",
+    "ko": "상태 기반 방화벽: 응답은 왜 들어올까",
     "en": "Stateful firewall: why replies get back in"
    },
    "track": "state",
@@ -761,8 +761,8 @@
   {
    "id": "bulk-baseline",
    "title": {
-    "ko": "대역폭 관찰: 다운로드 한 번의 무게",
-    "en": "Watching bandwidth: the weight of one download"
+    "ko": "대역폭 관찰: 다운로드 한 번이 쓰는 양",
+    "en": "Watching bandwidth: how much one download uses"
    },
    "track": "state",
    "steps": 5,
@@ -872,8 +872,8 @@
   {
    "id": "egress-c2",
    "title": {
-    "ko": "악성코드의 \"집에 전화하기\" 막기",
-    "en": "Stop malware from phoning home"
+    "ko": "악성코드가 명령 서버에 접속하는 것 막기",
+    "en": "Stop malware from reaching its command server"
    },
    "track": "app",
    "steps": 8,
@@ -916,9 +916,31 @@
    "challenge": false
   },
   {
+   "id": "two-tables",
+   "title": {
+    "ko": "한쪽이 허용해도 다른 쪽이 막으면 막힌다",
+    "en": "One table accepts, another drops: it is dropped"
+   },
+   "track": "trouble",
+   "steps": 9,
+   "lessons": [
+    "netfilter",
+    "policy"
+   ],
+   "objectives": {
+    "ko": 3,
+    "en": 3
+   },
+   "path": [
+    "fac-lan",
+    "fac-wan"
+   ],
+   "challenge": false
+  },
+  {
    "id": "find-the-rule",
    "title": {
-    "ko": "로그로 범인 규칙 찾기",
+    "ko": "로그로 막은 규칙 찾기",
     "en": "Find the blocking rule in the log"
    },
    "track": "trouble",
@@ -963,8 +985,8 @@
   {
    "id": "ids-detect",
    "title": {
-    "ko": "IDS가 공격을 알아채다",
-    "en": "The IDS spots an attack"
+    "ko": "IDS가 공격을 찾다",
+    "en": "The IDS detects an attack"
    },
    "track": "secsvc",
    "steps": 6,
@@ -1007,8 +1029,8 @@
   {
    "id": "c2-callback",
    "title": {
-    "ko": "C2 콜백 잡기",
-    "en": "Catch the C2 callback"
+    "ko": "C2 접속 찾아 끊기",
+    "en": "Find and cut the C2 connection"
    },
    "track": "secsvc",
    "steps": 6,
@@ -1807,6 +1829,18 @@
    "viaLesson": "routing",
    "title": "ip-route(8) — Linux manual page",
    "url": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+  },
+  {
+   "labId": "two-tables",
+   "viaLesson": "netfilter",
+   "title": "nftables wiki — Netfilter hooks",
+   "url": "https://wiki.nftables.org/wiki-nftables/index.php/Netfilter_hooks"
+  },
+  {
+   "labId": "two-tables",
+   "viaLesson": "policy",
+   "title": "NIST SP 800-41 Rev. 1 — Guidelines on Firewalls and Firewall Policy",
+   "url": "https://csrc.nist.gov/pubs/sp/800/41/r1/final"
   },
   {
    "labId": "find-the-rule",

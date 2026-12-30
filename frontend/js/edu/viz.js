@@ -85,8 +85,8 @@ const EVE_NOTES = {
   'alert.signature_id': { ko: '규칙 번호(SID). 9000001-099는 FAC 로컬 규칙', en: 'Rule number (SID). 9000001-099 are FAC local rules' },
   'alert.signature': { ko: '규칙의 msg 문구', en: 'The rule’s msg text' },
   'alert.category': { ko: 'classtype에서 온 분류', en: 'Category from the rule’s classtype' },
-  'alert.severity': { ko: '1이 가장 심각. 능동 대응 임계값과 비교됩니다', en: '1 is the most severe; compared with the active-response threshold' },
-  'alert.source.ip': { ko: 'target 키워드로 정한 공격자 쪽. 능동 대응은 이 주소를 막습니다', en: 'Attacker side set by the target keyword; active response blocks this one' },
+  'alert.severity': { ko: '1이 가장 심각. 능동 대응 임계값과 비교됩니다(기본 0 = 쓰지 않음)', en: '1 is the most severe; compared with the active-response threshold (default 0 = off)' },
+  'alert.source.ip': { ko: 'target 키워드로 정한 공격자 쪽. 능동 대응은 이 값과 conntrack의 연결을 함께 보고 정합니다', en: 'Attacker side set by the target keyword; active response decides from this and the conntrack entry' },
   'alert.metadata.fac_action': { ko: 'fac_action block = FAC가 차단할 대상이라는 표시', en: 'fac_action block marks rules FAC acts on' },
   'http.http_user_agent': { ko: '규칙의 content가 실제로 일치한 값', en: 'The value the rule’s content really matched' },
   'tls.sni': { ko: '평문 ClientHello의 서버 이름', en: 'Server name from the cleartext ClientHello' },
@@ -277,7 +277,9 @@ export function pipeTrace(k, p, title) {
   tr.set('alert', st.alert && st.alert.alerts_1h ? 'warn' : null, st.alert ? `${st.alert.alerts_1h ?? 0} / 1h` : '');
   tr.set('respond', st.respond && st.respond.active_response ? (st.respond.blocks_active ? 'deny' : 'info') : 'skip', st.respond ? (st.respond.active_response ? `on · ${st.respond.blocks_active ?? 0} active` : 'off') : '');
   tr.set('enforce', st.enforce && sum(st.enforce.set_counters) ? 'deny' : null, st.enforce ? `${sum(st.enforce.set_counters)} pkts dropped` : '');
-  tr.caption(k.t({ ko: `모드 **${p.mode}**, ${p.running ? '실행 중' : '정지'}. 사본을 검사하므로(IDS) 패킷은 기다리지 않고 지나갑니다.`, en: `Mode **${p.mode}**, ${p.running ? 'running' : 'stopped'}. It inspects a copy (IDS), so packets never wait for it.` }));
+  const how = p.mode === 'ids' ? { ko: ' 사본을 검사하므로(IDS) 패킷은 기다리지 않고 지나갑니다.', en: ' It inspects a copy (IDS), so packets never wait for it.' }
+    : p.mode === 'ips' ? { ko: ' 큐에 넣은 패킷은 Suricata의 판정을 기다립니다.', en: ' Queued packets wait for Suricata’s verdict.' } : { ko: '', en: '' };
+  tr.caption(k.t({ ko: `모드 **${p.mode}**, ${p.running ? '실행 중' : '정지'}.${how.ko}`, en: `Mode **${p.mode}**, ${p.running ? 'running' : 'stopped'}.${how.en}` }));
   return tr;
 }
 export function alertList(k, alerts) {
@@ -292,7 +294,7 @@ export function dnsPath(k, x) {
   const hits = Object.fromEntries((x.rule_hits || []).map((y) => [y.rule, y.packets]));
   const tr = trace([
     { id: 'q', label: { ko: '질의', en: 'Query' }, sub: x.result && x.result.name },
-    { id: 'redir', label: { ko: '53번 가로채기', en: 'Port-53 redirect' }, sub: 'fac:dns:redirect' },
+    { id: 'redir', label: { ko: '53번 리다이렉트', en: 'Port-53 redirect' }, sub: 'fac:dns:redirect' },
     { id: 'allow', label: { ko: '허용 목록', en: 'Allowlist' }, sub: 'server=/d/#' },
     { id: 'block', label: { ko: '차단 목록', en: 'Blocklist' }, sub: { ko: '카테고리', en: 'categories' } },
     { id: 'up', label: { ko: '상위 DNS', en: 'Upstream' }, sub: '203.0.113.50' },

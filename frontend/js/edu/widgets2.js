@@ -57,8 +57,8 @@ export function lpmGame(lang) {
     if (i === bi) score += 1;
     scoreEl.textContent = `${t({ ko: '점수', en: 'Score' })} ${score}`;
     msg.replaceChildren(...rich(i === bi
-      ? t({ ko: `정답! 일치하는 경로 ${matches.length}개 중 프리픽스가 가장 긴 **${best.dst}**가 이깁니다.`, en: `Correct! Of ${matches.length} matching routes, the longest prefix **${best.dst}** wins.` })
-      : t({ ko: `아쉽네요. 일치하는 경로는 ${matches.map((m) => '`' + m.dst + '`').join(', ')}이고, 가장 긴 **${best.dst}**가 이깁니다. 표에 적힌 순서는 상관없습니다.`, en: `Not quite. Matching routes: ${matches.map((m) => '`' + m.dst + '`').join(', ')}; the longest, **${best.dst}**, wins. Table order does not matter.` })));
+      ? t({ ko: `정답! 일치하는 경로 ${matches.length}개 중 프리픽스가 가장 긴 **${best.dst}**가 선택됩니다.`, en: `Correct! Of ${matches.length} matching routes, the longest prefix **${best.dst}** is chosen.` })
+      : t({ ko: `아쉽네요. 일치하는 경로는 ${matches.map((m) => '`' + m.dst + '`').join(', ')}이고, 가장 긴 **${best.dst}**가 선택됩니다. 표에 적힌 순서는 상관없습니다.`, en: `Not quite. Matching routes: ${matches.map((m) => '`' + m.dst + '`').join(', ')}; the longest, **${best.dst}**, is chosen. Table order does not matter.` })));
   }
   render();
   return { el: h('section.edu-widget.edu-lpm',
@@ -117,7 +117,7 @@ export function tokenBucket(lang) {
     const passed = data.reduce((a, d) => a + d.pass, 0), off = data.reduce((a, d) => a + d.offered, 0);
     const avg = (passed * 8) / 1e6 / (data.length * 0.05);
     svg.setAttribute('aria-label', t({ ko: `통과 ${avg.toFixed(1)} Mbit/s`, en: `passed ${avg.toFixed(1)} Mbit/s` }));
-    summary.replaceChildren(...rich(t({ ko: `제공 ${st.load} Mbit/s → 평균 통과 **${avg.toFixed(1)} Mbit/s**, 버림 ${(100 - (passed / off) * 100).toFixed(0)}%. 처음 잠깐은 버킷에 모아 둔 토큰(${st.burst} KB) 덕분에 더 많이 통과합니다(버스트).`, en: `Offered ${st.load} Mbit/s → average passed **${avg.toFixed(1)} Mbit/s**, dropped ${(100 - (passed / off) * 100).toFixed(0)}%. At first more gets through thanks to the ${st.burst} KB of saved tokens (the burst).` })));
+    summary.replaceChildren(...rich(t({ ko: `제공 ${st.load} Mbit/s → 평균 통과 **${avg.toFixed(1)} Mbit/s**, 바로 못 보낸 양 ${(100 - (passed / off) * 100).toFixed(0)}%. 처음 잠깐은 버킷에 모아 둔 토큰(${st.burst} KB) 덕분에 더 많이 통과합니다(버스트).`, en: `Offered ${st.load} Mbit/s → average passed **${avg.toFixed(1)} Mbit/s**, not sent at once ${(100 - (passed / off) * 100).toFixed(0)}%. At first more gets through thanks to the ${st.burst} KB of saved tokens (the burst).` })));
     // bucket fill animation over the run
     cancelAnimationFrame(anim);
     const fill = meter.firstChild; const cap = st.burst * 1024;
@@ -150,7 +150,7 @@ export function tokenBucket(lang) {
     summary,
     h('h3', t({ ko: 'HTB: 남는 대역폭 빌려 쓰기 (링크 100 Mbit/s)', en: 'HTB: borrowing spare bandwidth (100 Mbit/s link)' })),
     htbOut,
-    h('p.edu-muted', t({ ko: '각 클래스는 rate만큼 보장받고, 남는 대역은 rate 비율로 나눠 ceil까지 빌립니다. 요구량 슬라이더를 움직여 보세요.', en: 'Each class is guaranteed its rate; spare bandwidth is lent in proportion to rate, up to ceil. Move the demand sliders.' }))) };
+    h('p.edu-muted', t({ ko: '각 클래스는 rate만큼 보장받고, 남는 대역은 ceil까지 빌립니다. 우선순위가 같으면 rate 비율로 나눕니다. 다르면 번호가 낮은 클래스가 먼저 받습니다. 요구량 슬라이더를 움직여 보세요.', en: 'Each class is guaranteed its rate; spare bandwidth is lent up to ceil. With equal priority it is shared in proportion to rate. Otherwise the lower number gets it first. Move the demand sliders.' }))) };
 }
 
 /* ---------------------------------------------------------- TLS ClientHello builder */
@@ -193,7 +193,7 @@ export function helloBuilder(lang) {
     out.replaceChildren(hexView(bytes, marks),
       h('p.edu-legend', h('span.is-rec', t({ ko: '레코드 헤더 16 03 01', en: 'record header 16 03 01' })), h('span.is-hs', t({ ko: 'Handshake: ClientHello(01)', en: 'Handshake: ClientHello (01)' })), h('span.is-ext', t({ ko: '확장 헤더', en: 'extension header' })), h('span.is-sni', 'SNI'), ech.checked ? h('span.is-ech', t({ ko: 'ECH 암호문', en: 'ECH ciphertext' })) : null),
       h('p.edu-muted', ...rich(ech.checked
-        ? t({ ko: `ECH 켬: 선 위의 SNI는 공개용 이름 \`public.example\`뿐이고, 진짜 이름 \`${name}\`은 확장 0xfe0d 안에 암호화되어 들어갑니다. 방화벽은 "어느 사이트"를 더 이상 알 수 없습니다.`, en: `ECH on: the only SNI on the wire is the public name \`public.example\`; the real name \`${name}\` is encrypted inside extension 0xfe0d. The firewall can no longer tell which site.` })
+        ? t({ ko: `ECH 켬: 전송되는 SNI는 공개용 이름 \`public.example\`뿐이고, 진짜 이름 \`${name}\`은 확장 0xfe0d 안에 암호화되어 들어갑니다. 방화벽은 "어느 사이트"를 더 이상 알 수 없습니다.`, en: `ECH on: the only SNI sent in cleartext is the public name \`public.example\`; the real name \`${name}\` is encrypted inside extension 0xfe0d. The firewall can no longer tell which site.` })
         : t({ ko: `총 ${bytes.length}바이트. SNI \`${name}\`이 ASCII 그대로 보입니다. 오른쪽 열을 보세요.`, en: `${bytes.length} bytes total. The SNI \`${name}\` is plain ASCII; look at the right-hand column.` }))));
   };
   inp.addEventListener('input', render); ech.addEventListener('change', render);
@@ -233,7 +233,7 @@ export function sigMatch(lang) {
       : [{ k: 'nic', l: { ko: 'NIC', en: 'NIC' } }, { k: 'q', l: 'NFQUEUE' }, { k: 'sur', l: 'Suricata' }, { k: 'srv', l: hits.length ? { ko: '버려짐', en: 'dropped' } : { ko: '서버 도착', en: 'server' }, ok: !hits.length, deny: !!hits.length }];
     const chain = h('ol.edu-sig-pipe', pipe.map((p) => h('li', { class: [p.ok ? 'is-ok' : '', p.deny ? 'is-deny' : ''] }, t(p.l))));
     out.replaceChildren(chain,
-      mode === 'ids' ? h('p.edu-muted', t({ ko: 'IDS는 복사본(af-packet/미러 포트)을 봅니다. 원본 패킷은 이미 서버로 갔습니다.', en: 'An IDS inspects a copy (af-packet / mirror port). The original packet is already on its way to the server.' })) : h('p.edu-muted', t({ ko: 'IPS는 패킷을 nftables `queue`로 붙잡아 두고, Suricata가 accept/drop 판정을 돌려줄 때까지 기다립니다.', en: 'An IPS holds the packet in an nftables `queue` until Suricata returns an accept/drop verdict.' })),
+      mode === 'ids' ? h('p.edu-muted', t({ ko: 'IDS는 복사본(af-packet/미러 포트)을 봅니다. 원본 패킷은 이미 서버로 갔습니다.', en: 'An IDS inspects a copy (af-packet / mirror port). The original packet is already on its way to the server.' })) : h('p.edu-muted', t({ ko: 'IPS는 패킷을 nftables `queue`로 큐에 넣고, Suricata가 accept/drop 판정을 돌려줄 때까지 기다립니다.', en: 'An IPS queues the packet with nftables `queue` and waits until Suricata returns an accept/drop verdict.' })),
       hits.length ? h('ul.edu-sig-hits', hits.map((s) => h('li', h('code', `${mode === 'ids' ? 'alert' : 'drop'} http any any -> any any (msg:"${s.msg}"; ${s.buf}; content:"${s.content}"; sid:${s.sid};)`),
         h('span', { class: mode === 'ids' ? 'is-warn' : 'is-deny' }, mode === 'ids' ? t({ ko: '경보만 기록 (eve.json "alert")', en: 'alert logged only (eve.json "alert")' }) : t({ ko: '차단 (eve.json alert, action "blocked")', en: 'blocked (eve.json alert, action "blocked")' })))))
         : h('p', t({ ko: '일치하는 시그니처 없음 → 정상 통과', en: 'No signature matched → passes normally' })));
@@ -274,7 +274,7 @@ export function cryptoKey(lang) {
     mark(p.name, okSrc ? 'is-ok' : 'is-deny');
     inRes.replaceChildren(...rich(okSrc
       ? t({ ko: `복호화 성공 + 안쪽 출발지 \`${srcIn.value}\`가 ${p.name}의 AllowedIPs 안 → **받아들임**.`, en: `Decrypted, and inner source \`${srcIn.value}\` is inside ${p.name}’s AllowedIPs → **accepted**.` })
-      : t({ ko: `복호화는 됐지만 안쪽 출발지 \`${srcIn.value}\`는 ${p.name}에게 허락된 주소가 아님 → **버림**. 키가 곧 신원이고, AllowedIPs가 곧 출발지 검증입니다.`, en: `Decrypted, but inner source \`${srcIn.value}\` is not allowed for ${p.name} → **dropped**. The key is the identity; AllowedIPs is the source check.` })));
+      : t({ ko: `복호화는 됐지만 안쪽 출발지 \`${srcIn.value}\`는 ${p.name}에게 허락된 주소가 아님 → **버림**. 키로 피어를 확인하고, AllowedIPs로 출발지를 검사합니다.`, en: `Decrypted, but inner source \`${srcIn.value}\` is not allowed for ${p.name} → **dropped**. The key identifies the peer; AllowedIPs checks the source.` })));
   };
   outIn.addEventListener('input', goOut); peerSel.addEventListener('change', goIn); srcIn.addEventListener('input', goIn);
   goOut(); goIn();
@@ -306,8 +306,8 @@ export function appId(lang) {
     btns.forEach((b, i) => b.classList.toggle('is-on', FLOWS[i] === f));
     out.replaceChildren(h('table.edu-table', h('thead', h('tr', h('th', t({ ko: '방법', en: 'Method' })), h('th', t({ ko: '보이는 것', en: 'What it sees' })), h('th', t({ ko: '판정', en: 'Verdict' })))),
       h('tbody', METHODS.map((m) => { const good = m.good.includes(f.id); return h('tr', { class: good ? 'is-ok' : 'is-warn' }, h('td', t(m.l)), h('td', h('code', t(f[m.k]))), h('td', t(m.judge[f.id]))); }))),
-    h('p', ...rich(t({ ko: `실제 정체: **${t(f.truth)}**. 한 가지 방법으로는 부족하고, 여러 단서를 합쳐야 합니다.`, en: `Actually: **${t(f.truth)}**. No single method is enough; combine the clues.` }))));
+    h('p', ...rich(t({ ko: `실제 앱: **${t(f.truth)}**. 한 가지 방법으로는 부족하고, 여러 단서를 합쳐야 합니다.`, en: `Actually: **${t(f.truth)}**. No single method is enough; combine the clues.` }))));
   }
   sel(FLOWS[0]);
-  return { el: h('section.edu-widget', h('h3', t({ ko: '애플리케이션 식별: 무엇이 무엇을 보나', en: 'App identification: who sees what' })), h('div.edu-chips', btns), out) };
+  return { el: h('section.edu-widget', h('h3', t({ ko: '애플리케이션 식별: 방법마다 볼 수 있는 값', en: 'App identification: what each method can see' })), h('div.edu-chips', btns), out) };
 }

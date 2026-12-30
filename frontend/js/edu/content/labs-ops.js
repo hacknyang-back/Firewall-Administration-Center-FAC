@@ -29,8 +29,8 @@ export const OPS_LABS = [
     title: { ko: '최소 권한 DMZ: 8080만 열어라', en: 'Least-privilege DMZ: open only 8080' },
     skills: { ko: ['최소 권한', 'DNAT + 정책', '공격 표면'], en: ['least privilege', 'DNAT + policy', 'attack surface'] },
     story: {
-      ko: '신입 관리자가 "웹서버 관리하기 편하게" 인터넷에서 DMZ 서버로 가는 모든 서비스를 허용하고, SSH까지 포트포워딩(2222 → 22)해 버렸습니다. 공격자에게 문이 하나 더 열린 셈이죠. 직접 뚫어 보고, 최소 권한으로 고칩니다.',
-      en: 'A new admin allowed every service from the Internet to the DMZ server "for easier management" and even port-forwarded SSH (2222 → 22). One more door for attackers. Break in yourself, then fix it with least privilege.',
+      ko: '신입 관리자가 "웹서버 관리하기 편하게" 인터넷에서 DMZ 서버로 가는 모든 서비스를 허용하고, SSH까지 포트포워딩(2222 → 22)해 버렸습니다. 공격자가 접속할 수 있는 서비스가 하나 늘었습니다. 직접 접속해 보고, 최소 권한으로 고칩니다.',
+      en: 'A new admin allowed every service from the Internet to the DMZ server "for easier management" and even port-forwarded SSH (2222 → 22). Attackers can now reach one more service. Try to connect yourself, then fix it with least privilege.',
     },
     goal: { ko: '과도한 정책으로 SSH가 노출되는 것을 확인하고, 정책을 최소화해 웹(8080)만 남기기', en: 'See SSH exposed by an over-broad policy, then cut it back so only the web (8080) remains' },
     objectives: {
@@ -57,7 +57,7 @@ export const OPS_LABS = [
         body: { ko: '공격자(fac-wan)가 203.0.113.1:2222로 접속합니다.', en: 'An attacker (fac-wan) connects to 203.0.113.1:2222.' },
         guess: { q: { ko: '결과는?', en: 'Result?' }, options: [{ ko: '접속된다', en: 'Connected' }, { ko: '차단된다', en: 'Blocked' }], answer: 0 },
         src: 'fac-wan', proto: 'tcp', dst: '203.0.113.1', port: 2222,
-        verify: (p) => p.ok && p.reply?.port === 22 && has(p.hits, 'fac:pol:31') ? ok({ ko: '뚫렸습니다! DMZ 서버의 SSH(22)가 인터넷에 노출됐습니다. 판정: fac:pol:31', en: 'Breached! The DMZ server’s SSH (22) is exposed to the Internet. Decided by fac:pol:31.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }),
+        verify: (p) => p.ok && p.reply?.port === 22 && has(p.hits, 'fac:pol:31') ? ok({ ko: '접속되었습니다. DMZ 서버의 SSH(22)가 인터넷에 노출됐습니다. 판정: fac:pol:31', en: 'Connected. The DMZ server’s SSH (22) is exposed to the Internet. Decided by fac:pol:31.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }),
       }),
       configStep({
         title: { ko: '최소 권한으로 고치기', en: 'Fix with least privilege' },
@@ -75,7 +75,7 @@ export const OPS_LABS = [
       }),
       probeStep({
         title: { ko: '정상 웹 공개 확인', en: 'Legit web publishing still works' },
-        body: { ko: '손님용 웹(203.0.113.1:80 → DMZ 8080)은 정책 30이 계속 허용해야 합니다.', en: 'Guest web (203.0.113.1:80 → DMZ 8080) must still be allowed by policy 30.' },
+        body: { ko: '공개 웹(203.0.113.1:80 → DMZ 8080)은 정책 30이 계속 허용해야 합니다.', en: 'The public web (203.0.113.1:80 → DMZ 8080) must still be allowed by policy 30.' },
         src: 'fac-wan', proto: 'tcp', dst: '203.0.113.1', port: 80,
         verify: (p) => p.ok && has(p.hits, 'fac:pol:30') ? ok({ ko: '웹은 정상. 공격 표면은 8080 하나뿐입니다.', en: 'The web works. The attack surface is just 8080.' }) : no({ ko: '웹 공개가 깨졌습니다.', en: 'Web publishing broke.' }),
         explain: { ko: '최소 권한: 필요한 출발지·목적지·서비스만 허용하고 나머지는 기본 차단에 맡깁니다. 관리용 SSH가 꼭 필요하면 VPN 뒤에 두거나 출발지를 관리자 IP로 좁힙니다.', en: 'Least privilege: allow only the needed source, destination and service; leave everything else to default deny. If admin SSH is truly needed, put it behind a VPN or restrict the source to admin IPs.' },
@@ -87,13 +87,13 @@ export const OPS_LABS = [
   /* ------------------------------------------------------------------ shadowing detection */
   {
     id: 'shadow-hunt', track: 'basics', difficulty: 3, minutes: 10, tone: 'warn',
-    title: { ko: '가려진 정책 사냥', en: 'Hunting shadowed policies' },
+    title: { ko: '가려진 정책 찾기', en: 'Finding shadowed policies' },
     skills: { ko: ['섀도잉', '카운터 0', '정책 분석'], en: ['shadowing', 'zero counters', 'policy analysis'] },
     story: {
       ko: '장애 대응 중 누군가 "임시로" 모든 웹을 허용하는 정책 11을 맨 위에 넣었습니다. 그 아래에 악성 사이트 차단 정책 12를 넣었는데... 차단이 전혀 안 됩니다. 카운터와 분석 도구로 가려진 정책을 찾아내고 고쳐요.',
       en: 'During an outage someone added a "temporary" allow-all policy 11 at the top. Below it sits malware block policy 12... which never blocks anything. Find the shadowed policy with counters and analysis, then fix it.',
     },
-    goal: { ko: '넓은 허용 정책에 가려진 차단 정책을 찾아 순서를 고치기', en: 'Find the deny hidden behind a broad allow and fix the order' },
+    goal: { ko: '넓은 허용 정책에 가려진 차단 정책을 찾아 순서를 고치기', en: 'Find the deny shadowed by a broad allow and fix the order' },
     objectives: {
       ko: ['임시 정책 11(전체 허용) + 차단 정책 12 적용', '악성 사이트 접속 성공 = 정책 12 카운터 0', '분석 표로 섀도잉 찾기', '정책 12를 맨 위로 옮겨 차단 + 정상 사이트 유지'],
       en: ['Apply temporary allow-all 11 + deny 12', 'Malware site reachable = policy 12 counter stays 0', 'Find the shadowing in the analysis table', 'Move 12 to the top: blocked, normal sites fine'],
@@ -124,7 +124,7 @@ export const OPS_LABS = [
       }),
       showStep({
         title: { ko: '섀도잉 분석', en: 'Shadowing analysis' },
-        body: { ko: '후보 설정의 정책을 위에서부터 비교해, 앞선 정책이 뒤 정책의 조건(존·출발지·목적지·서비스)을 모두 포함하면 "가려짐"으로 표시합니다. 동작이 다르면 특히 위험합니다.', en: 'Compare policies top-down: when an earlier policy covers all of a later one’s conditions (zones, source, destination, service), the later one is "shadowed". Different actions make it dangerous.' },
+        body: { ko: '후보 설정의 정책을 위에서부터 비교해, 앞선 정책이 뒤 정책의 조건(존·출발지·목적지·서비스)을 모두 포함하면 "가려짐"으로 표시합니다. 동작이 다르면 특히 위험합니다. 이 도구는 객체 이름만 비교합니다. 대역이 다른 대역을 포함하는 것은 찾지 못합니다.', en: 'Compare policies top-down: when an earlier policy covers all of a later one’s conditions (zones, source, destination, service), the later one is "shadowed". Different actions make it dangerous. This tool compares object names only. It does not notice that one range contains another.' },
         label: { ko: '분석하기', en: 'Analyze' },
         async show(k) {
           const cfg = await k.config();
@@ -137,7 +137,7 @@ export const OPS_LABS = [
           return { view, data: sh };
         },
         verify: (sh) => sh.some((x) => x.policy === 12 && x.by === 11 && x.conflict) ? ok({ ko: `발견: 정책 12는 정책 11에 가려졌습니다. (정책 ${sh.filter((x) => x.by === 11).map((x) => x.policy).join(', ')} 모두 11에 가려짐)`, en: `Found: policy 12 is shadowed by 11. (Policies ${sh.filter((x) => x.by === 11).map((x) => x.policy).join(', ')} are all shadowed by 11)` }) : no({ ko: '섀도잉을 찾지 못했습니다.', en: 'No shadowing found.' }),
-        explain: { ko: '넓은 정책 하나가 아래의 정상 정책 10까지 모두 가립니다. "임시" 정책은 만료일을 정해 두지 않으면 영원히 남는 경향이 있습니다.', en: 'One broad policy hides everything below it, including policy 10. "Temporary" rules without an expiry tend to live forever.' },
+        explain: { ko: '정책 11은 LAN→WAN 정책인 12와 10을 가립니다. 다른 방향의 정책 20, 30, 90은 그대로입니다. "임시" 정책은 만료일을 정해 두지 않으면 지워지지 않고 남는 경우가 많습니다. 카운터는 적용할 때마다 0부터 다시 셉니다.', en: 'Policy 11 shadows 12 and 10, which are also LAN→WAN. Policies 20, 30 and 90 are for other directions and still work. "Temporary" rules without an expiry are often never removed. Counters restart at 0 on every apply.' },
       }),
       configStep({
         title: { ko: '차단 정책을 맨 위로', en: 'Move the deny to the top' },
@@ -163,13 +163,13 @@ export const OPS_LABS = [
     title: { ko: 'UDP에도 상태가 있다: 세션 수명과 강제 종료', en: 'UDP has state too: session lifetime and kill' },
     skills: { ko: ['UDP conntrack', '타임아웃', 'conntrack -D'], en: ['UDP conntrack', 'timeouts', 'conntrack -D'] },
     story: {
-      ko: 'UDP에는 연결이라는 개념이 없는데, 상태 기반 방화벽은 DNS 응답을 어떻게 들여보낼까요? conntrack은 UDP 질문과 대답을 묶어 "의사 연결"을 만들고, 짧은 수명이 지나면 잊습니다. 수명이 줄어드는 것을 보고, 세션을 직접 지워 봅니다.',
-      en: 'UDP has no connections, so how does a stateful firewall let DNS answers back in? conntrack pairs the UDP question and answer into a "pseudo-connection" and forgets it after a short lifetime. Watch the timer tick, then delete a session yourself.',
+      ko: 'UDP에는 연결이라는 개념이 없는데, 상태 기반 방화벽은 DNS 응답을 어떻게 들여보낼까요? conntrack은 UDP 질문과 대답을 묶어 "의사 연결"을 만들고, 짧은 시간이 지나면 지웁니다. 남은 시간이 줄어드는 것을 보고, 세션을 직접 지워 봅니다.',
+      en: 'UDP has no connections, so how does a stateful firewall let DNS answers back in? conntrack pairs the UDP question and answer into a "pseudo-connection" and deletes it after a short time. Watch the remaining time go down, then delete a session yourself.',
     },
     goal: { ko: 'UDP와 TCP 세션의 수명을 비교하고, conntrack 항목을 강제로 삭제', en: 'Compare UDP and TCP session lifetimes, and delete a conntrack entry' },
     objectives: {
-      ko: ['DNS 질의로 UDP 세션 만들기', '2초 간격으로 남은 수명(TTL) 줄어드는 것 확인', 'TCP 세션과 수명 비교', '`conntrack -D`로 세션 삭제'],
-      en: ['Create a UDP session with a DNS query', 'Watch the remaining lifetime (TTL) drop over 2 s', 'Compare with a TCP session', 'Delete the session with `conntrack -D`'],
+      ko: ['DNS 질의로 UDP 세션 만들기', '2초 간격으로 남은 시간(초)이 줄어드는 것 확인', 'TCP 세션과 수명 비교', '`conntrack -D`로 세션 삭제'],
+      en: ['Create a UDP session with a DNS query', 'Watch the seconds left go down over 2 s', 'Compare with a TCP session', 'Delete the session with `conntrack -D`'],
     },
     lessons: ['conntrack', 'dns-deep'],
     path: { nodes: ['fac-lan', 'fac-wan'], sites: ['dns', 'www'] },
@@ -184,8 +184,8 @@ export const OPS_LABS = [
         explain: { ko: 'TCP와 달리 상태 이름(ESTABLISHED 등)이 비어 있습니다. 대신 응답을 보면 UNREPLIED 표시가 사라지고, 정해진 시간 동안 같은 주소·포트 쌍의 패킷은 "established"로 취급됩니다.', en: 'Unlike TCP there is no state name (ESTABLISHED etc.). Once a reply is seen the UNREPLIED flag disappears, and for a set time packets with the same address/port pair count as "established".' },
       }),
       showStep({
-        title: { ko: '수명이 줄어든다', en: 'The timer ticks down' },
-        body: { ko: '세션 목록을 2초 간격으로 두 번 읽어 같은 세션의 TTL을 비교합니다.', en: 'Read the session table twice, 2 seconds apart, and compare the TTL of the same session.' },
+        title: { ko: '남은 시간이 줄어든다', en: 'The remaining time goes down' },
+        body: { ko: '세션 목록을 2초 간격으로 두 번 읽어 같은 세션의 남은 시간(초)을 비교합니다.', en: 'Read the session table twice, 2 seconds apart, and compare the seconds left of the same session.' },
         label: { ko: '두 번 읽기', en: 'Read twice' },
         admin: { href: '#/sessions', label: { ko: '세션 화면', en: 'Sessions page' } },
         async show(k) {
@@ -195,9 +195,9 @@ export const OPS_LABS = [
           if (!a) { const p = await k.dns(LAN, 'update.catos.example'); u = k.vars.udp = p.ct; a = find(await k.sessions()); }  // expired meanwhile: make a fresh one
           await new Promise((r) => setTimeout(r, 2000));
           const b = find(await k.sessions());
-          return { view: k.view.compare([{ label: 'TTL', before: a ? a.ttl + ' s' : '—', after: b ? b.ttl + ' s' : (k.t({ ko: '만료됨', en: 'expired' })) }], [{ ko: '처음', en: 'First read' }, { ko: '2초 뒤', en: '2 s later' }]), data: { a, b } };
+          return { view: k.view.compare([{ label: k.t({ ko: '남은 시간(초)', en: 'seconds left' }), before: a ? a.ttl + ' s' : '—', after: b ? b.ttl + ' s' : (k.t({ ko: '만료됨', en: 'expired' })) }], [{ ko: '처음', en: 'First read' }, { ko: '2초 뒤', en: '2 s later' }]), data: { a, b } };
         },
-        verify: (d) => d.a && (!d.b || d.b.ttl < d.a.ttl) ? ok({ ko: `TTL ${d.a.ttl} → ${d.b ? d.b.ttl : '만료/expired'}. 이 시간이 0이 되면 세션은 사라지고, 늦게 온 응답은 "새 연결"로 취급되어 차단됩니다.`, en: `TTL ${d.a.ttl} → ${d.b ? d.b.ttl : 'expired'}. When it hits 0 the session disappears and a late reply is treated as a new connection and dropped.` }) : no({ ko: 'UDP 세션이 없습니다. 2단계를 다시 실행하세요.', en: 'No UDP session. Re-run step 2.' }),
+        verify: (d) => d.a && (!d.b || d.b.ttl < d.a.ttl) ? ok({ ko: `남은 시간(초) ${d.a.ttl} → ${d.b ? d.b.ttl : '만료됨'}. 이 시간이 0이 되면 세션은 사라지고, 늦게 온 응답은 "새 연결"로 취급되어 차단됩니다.`, en: `Seconds left ${d.a.ttl} → ${d.b ? d.b.ttl : 'expired'}. When it hits 0 the session disappears and a late reply is treated as a new connection and dropped.` }) : no({ ko: 'UDP 세션이 없습니다. 2단계를 다시 실행하세요.', en: 'No UDP session. Re-run step 2.' }),
       }),
       toolStep({
         title: { ko: 'TCP 세션과 비교', en: 'Compare with TCP' },
@@ -205,7 +205,7 @@ export const OPS_LABS = [
         label: { ko: 'HTTP GET', en: 'HTTP GET' },
         tool: 'http', args: { src: LAN, dst: '203.0.113.65', host: 'update.catos.example' },
         verify: (p, k) => { k.vars.tcp = p.ct; return p.ok && p.ct ? ok({ ko: `TCP 세션: 상태 ${p.ct.state}, 남은 수명 ${p.ct.ttl}초 (UDP: ${k.vars.udp?.ttl ?? '?'}초)`, en: `TCP session: state ${p.ct.state}, ${p.ct.ttl} s left (UDP: ${k.vars.udp?.ttl ?? '?'} s)` }) : no({ ko: 'TCP 세션을 찾지 못했습니다.', en: 'No TCP session found.' }); },
-        explain: { ko: '리눅스 기본값: UDP 단발 30초, 양방향 스트림 120초, TCP ESTABLISHED 5일(432000초), TIME_WAIT 120초(`net.netfilter.nf_conntrack_*_timeout*`). 세션 테이블이 가득 차면 새 연결이 버려지므로 수명 관리가 중요합니다.', en: 'Linux defaults: UDP single 30 s, UDP stream 120 s, TCP ESTABLISHED 5 days (432000 s), TIME_WAIT 120 s (`net.netfilter.nf_conntrack_*_timeout*`). A full table drops new connections, so lifetimes matter.' },
+        explain: { ko: '리눅스 기본값: UDP 단발 30초, 양방향 스트림 120초, TCP ESTABLISHED 5일(432000초), TIME_WAIT 120초(`net.netfilter.nf_conntrack_*_timeout*`). 장비 설정에 따라 다릅니다. 세션 테이블이 가득 차면 새 연결이 버려지므로 수명 관리가 중요합니다.', en: 'Linux defaults: UDP single 30 s, UDP stream 120 s, TCP ESTABLISHED 5 days (432000 s), TIME_WAIT 120 s (`net.netfilter.nf_conntrack_*_timeout*`). A machine may use other values. A full table drops new connections, so lifetimes matter.' },
       }),
       {
         title: { ko: '세션 강제 종료', en: 'Kill the session' },
@@ -221,7 +221,7 @@ export const OPS_LABS = [
             return { view: h('div.edu-stack', k.view.json(r), h('p.edu-muted', after ? k.t({ ko: '아직 남아 있습니다.', en: 'Still present.' }) : k.t({ ko: '세션 표에서 사라졌습니다.', en: 'Gone from the session table.' }))), data: { r, after } };
           },
         },
-        async verify(k, ev) { const d = ev?.data; return d && d.r.ok && !d.after ? ok({ ko: '삭제 완료. 다음 패킷은 정책을 처음부터 다시 거칩니다.', en: 'Deleted. The next packet goes through the policies from scratch.' }) : no({ ko: '삭제하지 못했습니다(이미 만료됐을 수 있습니다).', en: 'Not deleted (it may have expired already).' }, { ko: '2단계를 다시 실행한 뒤 바로 시도하세요.', en: 'Re-run step 2 and try right away.' }); },
+        async verify(k, ev) { const d = ev?.data; return d && d.r.ok && !d.after ? ok({ ko: '삭제 완료. 다음 패킷은 정책을 처음부터 다시 거칩니다. TCP는 SYN부터 다시 시작해야 합니다(fac:sys:no-syn).', en: 'Deleted. The next packet goes through the policies from scratch. TCP must start again with a SYN (fac:sys:no-syn).' }) : no({ ko: '삭제하지 못했습니다(이미 만료됐을 수 있습니다).', en: 'Not deleted (it may have expired already).' }, { ko: '2단계를 다시 실행한 뒤 바로 시도하세요.', en: 'Re-run step 2 and try right away.' }); },
       },
     ],
   },
@@ -229,11 +229,11 @@ export const OPS_LABS = [
   /* ------------------------------------------------------------------ throughput baseline */
   {
     id: 'bulk-baseline', track: 'state', difficulty: 2, minutes: 7, tone: 'info',
-    title: { ko: '대역폭 관찰: 다운로드 한 번의 무게', en: 'Watching bandwidth: the weight of one download' },
+    title: { ko: '대역폭 관찰: 다운로드 한 번이 쓰는 양', en: 'Watching bandwidth: how much one download uses' },
     skills: { ko: ['처리량', '바이트 카운터', '기준선'], en: ['throughput', 'byte counters', 'baselines'] },
     story: {
-      ko: '"영상 스트리밍 때문에 회사 인터넷이 느려요." QoS로 제한하기 전에, 냥이는 먼저 측정합니다. 작은 웹 요청과 대용량 다운로드가 방화벽 카운터와 세션 표에 어떤 흔적을 남기는지 기준선(baseline)을 만들어요.',
-      en: '"Video streaming slows the office Internet." Before limiting anything with QoS, Nyang measures. Build a baseline: what traces do a small web request and a bulk download leave in counters and the session table?',
+      ko: '"영상 스트리밍 때문에 회사 인터넷이 느려요." QoS로 제한하기 전에, 냥이는 먼저 측정합니다. 작은 웹 요청과 대용량 다운로드가 방화벽 카운터와 세션 표에 어떤 숫자를 남기는지 기준선(baseline)을 만들어요.',
+      en: '"Video streaming slows the office Internet." Before limiting anything with QoS, Nyang measures. Build a baseline: what numbers do a small web request and a bulk download leave in counters and the session table?',
     },
     goal: { ko: '작은 요청과 3초 대용량 다운로드의 바이트·패킷·처리량 비교', en: 'Compare bytes, packets and throughput of a small request vs a 3-second bulk download' },
     objectives: {
@@ -265,7 +265,7 @@ export const OPS_LABS = [
             ? ok({ ko: `${result.bulk.mbps} Mbit/s. est +${d('fac:sys:est')} 패킷, 정책 10 +${d('fac:pol:10')} (새 연결 수만큼).`, en: `${result.bulk.mbps} Mbit/s. est +${d('fac:sys:est')} packets, policy 10 +${d('fac:pol:10')} (one per new connection).` })
             : no({ ko: '다운로드가 실패했거나 카운터가 오르지 않았습니다.', en: 'Download failed or counters did not move.' });
         },
-        explain: { ko: '가상 네트워크라 처리량이 수 Gbit/s로 나옵니다(실제 NIC 없음). 중요한 것은 비율입니다. 정책은 새 연결마다 한 번, 나머지 수만 개 패킷은 established 규칙이 처리합니다.', en: 'It is a virtual network, so throughput shows several Gbit/s (no real NIC). What matters is the ratio: policies see each new connection once; tens of thousands of packets ride the established rule.' },
+        explain: { ko: '가상 네트워크라 처리량이 수 Gbit/s로 나옵니다(실제 NIC 없음). 중요한 것은 비율입니다. 정책은 새 연결마다 한 번, 나머지 수만 개 패킷은 established 규칙이 처리합니다.', en: 'It is a virtual network, so throughput shows several Gbit/s (no real NIC). What matters is the ratio: policies see each new connection once; tens of thousands of packets match the established rule.' },
       }),
       showStep({
         title: { ko: '누가 대역폭을 썼나', en: 'Who used the bandwidth?' },
@@ -295,7 +295,7 @@ export const OPS_LABS = [
   /* ------------------------------------------------------------------ logs: find the blocking rule */
   {
     id: 'find-the-rule', track: 'trouble', difficulty: 2, minutes: 9, tone: 'warn',
-    title: { ko: '로그로 범인 규칙 찾기', en: 'Find the blocking rule in the log' },
+    title: { ko: '로그로 막은 규칙 찾기', en: 'Find the blocking rule in the log' },
     skills: { ko: ['로그 접두어', '카운터', '시뮬레이터'], en: ['log prefixes', 'counters', 'simulator'] },
     story: {
       ko: '"사내 업데이트 서버 update.catos.example:8080에 접속이 안 돼요." 냥이는 추측하지 않습니다. 증거 세 가지(카운터, 커널 로그, 시뮬레이터)로 어떤 규칙이 막았는지 특정한 뒤, 딱 필요한 만큼만 엽니다.',
@@ -385,7 +385,7 @@ export const OPS_LABS = [
       prepStep,
       configStep({
         title: { ko: '고장 주입', en: 'Inject the fault' },
-        body: { ko: '어젯밤의 변경을 재현합니다. 무엇이 바뀌었는지는 여기서 알려 주지 않습니다. 탐정처럼 찾아내세요.', en: 'Replays last night’s change. What changed is not revealed here: find it like a detective.' },
+        body: { ko: '어젯밤의 변경을 재현합니다. 무엇이 바뀌었는지는 여기서 알려 주지 않습니다. 카운터와 로그로 찾으세요.', en: 'Replays last night’s change. What changed is not revealed here: use counters and logs to find it.' },
         label: { ko: '고장 주입', en: 'Inject fault' },
         change: async (c) => {
           await c.patchPolicy(10, { service: ['HTTP', 'HTTPS', 'DNS_TCP', 'PING'] });
@@ -482,13 +482,13 @@ export const OPS_LABS = [
           const c = ev?.data;
           if (!c) return no({ ko: '먼저 채점하세요.', en: 'Grade it first.' });
           const bad = c.filter((x) => !x.ok).map((x) => x.id);
-          if (!bad.length) return ok({ ko: '완벽합니다! 원인은 두 가지였습니다: 정책 10에서 빠진 DNS, 그리고 HTTPS를 가리던 정책 11. 둘 다 고치면서 보안은 그대로 지켰습니다.', en: 'Perfect! There were two causes: DNS missing from policy 10, and policy 11 shadowing HTTPS. You fixed both and kept security intact.' });
+          if (!bad.length) return ok({ ko: '완벽합니다! 원인은 두 가지였습니다: 정책 10에서 빠진 DNS, 그리고 HTTPS를 가리던 정책 11. 둘 다 고치면서 기본 차단은 그대로입니다.', en: 'Perfect! There were two causes: DNS missing from policy 10, and policy 11 shadowing HTTPS. You fixed both and the default deny is unchanged.' });
           const hints = {
             dns: { ko: 'DNS 질의의 판정 규칙이 기본 차단이었다면, 어떤 정책이 DNS를 허용해야 했을까요? 정책 10의 서비스 목록을 보세요.', en: 'If the DNS query hit the default drop, which policy should allow DNS? Look at policy 10’s services.' },
             tls: { ko: 'HTTPS를 막은 규칙 번호를 보세요. 정책 10보다 위에 있는 정책이 있습니다.', en: 'Check the rule that blocked HTTPS: there is a policy above 10.' },
             http: { ko: 'HTTP까지 실패한다면 NAT 200을 확인하세요.', en: 'If even HTTP fails, check NAT 200.' },
             ssh: { ko: 'SSH가 열렸습니다. 너무 넓은 허용을 넣지 않았나요?', en: 'SSH is open: did you add an over-broad allow?' },
-            deny: { ko: '기본 정책을 accept로 바꾸거나 any/any 허용을 넣으면 증상은 사라져도 방화벽이 없는 것과 같습니다.', en: 'Switching the default to accept or adding any/any hides the symptom but is equivalent to having no firewall.' },
+            deny: { ko: '기본 정책을 accept로 바꾸거나 any/any 허용을 넣으면 증상은 사라지지만 필요하지 않은 연결까지 모두 허용됩니다.', en: 'Switching the default to accept or adding any/any removes the symptom but also allows every connection you do not need.' },
           };
           return no({ ko: '아직 통과하지 못한 항목: ' + bad.join(', '), en: 'Still failing: ' + bad.join(', ') }, hints[bad[0]]);
         },

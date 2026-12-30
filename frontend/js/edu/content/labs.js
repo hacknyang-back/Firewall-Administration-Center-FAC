@@ -9,6 +9,7 @@ import { ok, no, has, blocked, prepStep, cleanupStep, probeStep } from '../steps
 import { APP_LABS } from './labs-app.js';
 import { OPS_LABS } from './labs-ops.js';
 import { SEC_LABS } from './labs-sec.js';
+import { ACADEMY_LABS } from './labs-academy.js';
 
 async function addPolicy(k, pol, position) { return k.cfg.addPolicy(pol, position); }
 
@@ -19,8 +20,8 @@ const CORE_LABS = [
     title: { ko: '실습망 만들고 첫 핑 보내기', en: 'Build the lab, send your first ping' },
     skills: { ko: ['네임스페이스', 'ICMP', 'conntrack'], en: ['namespaces', 'ICMP', 'conntrack'] },
     story: {
-      ko: '냥이 보안관이 출근했어요. 오늘은 작은 회사 네트워크(LAN, DMZ, 인터넷)를 리눅스 네트워크 네임스페이스로 통째로 만들어 봅니다. 가상 PC에서 인터넷으로 진짜 핑을 쏘고, 방화벽이 그 대화를 어떻게 기억하는지 확인해요.',
-      en: 'Sheriff Nyang just clocked in. Today we build a tiny office network (LAN, DMZ, Internet) out of Linux network namespaces, ping the Internet from a virtual PC for real, and see how the firewall remembers that conversation.',
+      ko: '냥이 보안관이 출근했어요. 오늘은 작은 회사 네트워크(LAN, DMZ, 인터넷)를 리눅스 네트워크 네임스페이스로 통째로 만들어 봅니다. 가상 PC에서 인터넷으로 진짜 핑을 보내고, 방화벽이 그 연결을 어떻게 기록하는지 확인해요.',
+      en: 'Sheriff Nyang just clocked in. Today we build a tiny office network (LAN, DMZ, Internet) out of Linux network namespaces, ping the Internet from a virtual PC for real, and see how the firewall records that connection.',
     },
     goal: { ko: 'LAN → 인터넷 핑이 통과하고 conntrack에 세션이 생긴 것을 확인', en: 'See a LAN → Internet ping pass and a session appear in conntrack' },
     lessons: ['osi', 'conntrack'],
@@ -28,8 +29,8 @@ const CORE_LABS = [
       {
         title: { ko: '실습 네트워크 만들기', en: 'Build the practice network' },
         body: {
-          ko: '버튼을 누르면 서버가 `ip netns add`, `ip link add ... type veth` 명령으로 방화벽 1대와 호스트 3대를 만듭니다. 이미 있으면 지우고 새로 만듭니다. 아래 터미널에 실제로 실행된 명령이 그대로 나옵니다.',
-          en: 'The server runs `ip netns add` and `ip link add ... type veth` to create one firewall and three hosts. An existing lab is torn down and rebuilt. The terminal below shows every command that actually ran.',
+          ko: '버튼을 누르면 서버가 `ip netns add`, `ip link add ... type veth` 명령으로 방화벽 1대와 호스트 4대를 만듭니다. 이미 있으면 지우고 새로 만듭니다. 아래 터미널에 실제로 실행된 명령이 그대로 나옵니다.',
+          en: 'The server runs `ip netns add` and `ip link add ... type veth` to create one firewall and four hosts. An existing lab is torn down and rebuilt. The terminal below shows every command that actually ran.',
         },
         action: {
           label: { ko: '실습망 만들기', en: 'Build the lab' },
@@ -39,7 +40,7 @@ const CORE_LABS = [
           const st = await k.labStatus();
           const all = Object.values(st.servers || {});
           const alive = all.filter(Boolean).length;
-          return st.up && alive >= 3 && alive === all.length ? ok({ ko: `네임스페이스 4개와 서버 프로세스 ${alive}개가 살아 있습니다.`, en: `4 namespaces and ${alive} server processes are alive.` })
+          return st.up && alive >= 3 && alive === all.length ? ok({ ko: `네임스페이스 5개와 서버 프로세스 ${alive}개가 살아 있습니다.`, en: `5 namespaces and ${alive} server processes are alive.` })
             : no({ ko: `실습망이 완전하지 않습니다 (서버 ${alive}/${all.length}).`, en: `Lab incomplete (${alive}/${all.length} servers).` }, { ko: 'root 권한과 iproute2가 필요합니다. 다시 눌러 보세요.', en: 'Needs root and iproute2. Try again.' });
         },
         explain: { ko: '네트워크 네임스페이스는 커널이 제공하는 "독립된 네트워크 스택"입니다. VM 없이도 인터페이스, 라우팅 테이블, 방화벽 규칙을 각자 따로 가집니다.', en: 'A network namespace is an isolated network stack inside the kernel: its own interfaces, routes and firewall rules, no VM needed.' },
@@ -80,7 +81,7 @@ const CORE_LABS = [
         src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 80,
         verify: (p) => p.ok && p.ct && p.ct.orig.src === '192.168.10.10' ? ok({ ko: `세션 발견: ${p.ct.orig.src}:${p.ct.orig.sport} → ${p.ct.orig.dst}:${p.ct.orig.dport} (${p.ct.state})`, en: `Session found: ${p.ct.orig.src}:${p.ct.orig.sport} → ${p.ct.orig.dst}:${p.ct.orig.dport} (${p.ct.state})` })
           : no({ ko: 'conntrack에서 이 연결을 찾지 못했습니다.', en: 'Could not find this connection in conntrack.' }, { ko: 'conntrack 도구 또는 /proc/net/nf_conntrack가 필요합니다. 다시 시도해 보세요.', en: 'Needs the conntrack tool or /proc/net/nf_conntrack. Try again.' }),
-        explain: { ko: 'TIME_WAIT는 TCP 연결이 정상 종료된 뒤 잠시 남아 있는 상태입니다. ASSURED는 양방향 트래픽을 본 "확실한" 연결이라는 뜻입니다.', en: 'TIME_WAIT is the short state after a clean TCP close. ASSURED means traffic was seen in both directions.' },
+        explain: { ko: 'TIME_WAIT는 TCP 연결이 정상 종료된 뒤 잠시 남아 있는 상태입니다. ASSURED는 TCP라면 연결 수립이 끝났다는 표시입니다. 표가 가득 차도 먼저 지워지지 않습니다.', en: 'TIME_WAIT is the short state after a clean TCP close. For TCP, ASSURED means the handshake finished. Such entries are not evicted early when the table is full.' },
       }),
     ],
   },
@@ -89,7 +90,7 @@ const CORE_LABS = [
     id: 'default-deny', difficulty: 1, minutes: 5, tone: 'deny',
     title: { ko: '기본 차단: 허용 안 한 건 다 막힌다', en: 'Default deny: if it is not allowed, it is dropped' },
     skills: { ko: ['기본 정책', 'nft 카운터', 'drop'], en: ['default policy', 'nft counters', 'drop'] },
-    story: { ko: 'LAN의 개발자가 인터넷 서버에 SSH로 접속하려다 실패했다고 연락이 왔어요. 냥이는 범인을 압니다: 아무 정책에도 걸리지 않은 패킷은 마지막 "기본 차단" 규칙이 조용히 버립니다.', en: 'A developer on the LAN cannot SSH to an Internet server. Nyang knows the culprit: a packet that matches no policy falls through to the final "default drop" rule and is silently discarded.' },
+    story: { ko: 'LAN의 개발자가 인터넷 서버에 SSH로 접속하려다 실패했다고 연락이 왔어요. 원인은 이렇습니다: 아무 정책에도 맞지 않은 패킷은 마지막 "기본 차단" 규칙이 응답 없이 버립니다.', en: 'A developer on the LAN cannot SSH to an Internet server. The cause is this: a packet that matches no policy reaches the final "default drop" rule and is discarded without an answer.' },
     goal: { ko: 'SSH가 막히고 fac:sys:fwd-default 카운터가 올라가는 것을 확인', en: 'See SSH blocked and the fac:sys:fwd-default counter rise' },
     lessons: ['policy', 'netfilter'],
     steps: [
@@ -110,10 +111,10 @@ const CORE_LABS = [
         src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 22,
         verify: (p) => !p.ok && has(p.hits, 'fac:sys:fwd-default') ? ok({ ko: `차단 확인: 기본 차단 규칙이 +${p.hits['fac:sys:fwd-default']} 패킷`, en: `Blocked: default drop +${p.hits['fac:sys:fwd-default']} packets` })
           : no({ ko: p.ok ? 'SSH가 통과했습니다. 허용 정책이 추가되어 있지 않나요?' : '차단됐지만 기본 차단 카운터가 아닌 다른 규칙이 막았습니다.', en: p.ok ? 'SSH passed. Is there an extra allow policy?' : 'Blocked, but by another rule.' }, { ko: '"준비하기"로 기본 설정을 다시 적용하세요.', en: 'Run "Prepare" to reload the baseline.' }),
-        explain: { ko: 'drop은 아무 응답도 보내지 않습니다. 그래서 클라이언트는 SYN을 재전송하다 타임아웃(약 2초)됩니다. 결과의 "timeout"이 그 증거입니다. 카운터가 1보다 큰 이유는 재전송된 SYN도 세기 때문입니다.', en: 'drop sends nothing back, so the client retransmits its SYN until it times out (about 2 s) — that is the "timeout" above. The counter exceeds 1 because retransmitted SYNs are counted too.' },
+        explain: { ko: 'drop은 아무 응답도 보내지 않습니다. 그래서 클라이언트는 SYN을 재전송하다 타임아웃됩니다. 이 시험 도구는 2초만 기다립니다. 보통의 리눅스 프로그램은 약 2분 동안 다시 시도합니다. 카운터가 1보다 큰 이유는 재전송된 SYN도 세기 때문입니다.', en: 'drop sends nothing back, so the client retransmits its SYN until it times out. This test tool waits only 2 s. A normal Linux program keeps trying for about 2 minutes. The counter exceeds 1 because retransmitted SYNs are counted too.' },
       }),
       {
-        title: { ko: '규칙에서 범인 찾기', en: 'Find the culprit in the ruleset' },
+        title: { ko: '막은 규칙 찾기', en: 'Find the rule that blocked it' },
         body: { ko: '컴파일된 nftables 스크립트에서 forward 체인의 마지막 줄을 봅니다. 하이라이트된 줄이 방금 패킷을 버린 규칙입니다.', en: 'Look at the last line of the forward chain in the compiled nftables script. The highlighted line is the rule that just dropped your packet.' },
         admin: { href: '#/ruleset', label: { ko: '관리 화면에서 룰셋 보기', en: 'See ruleset in admin' } },
         action: {
@@ -191,7 +192,7 @@ const CORE_LABS = [
     id: 'policy-order', difficulty: 2, minutes: 8, tone: 'warn',
     title: { ko: '정책 순서가 결과를 바꾼다', en: 'Policy order changes the outcome' },
     skills: { ko: ['first-match', '정책 이동', '섀도잉'], en: ['first match', 'reordering', 'shadowing'] },
-    story: { ko: '보안팀이 "LAN에서 HTTP(80) 금지" 정책을 급하게 추가했어요. 그런데 위치에 따라 효과가 0이 될 수도 있습니다. 위에서 아래로, 처음 맞는 규칙이 이긴다는 걸 눈으로 확인합시다.', en: 'The security team rushed in a "no HTTP (80) from LAN" rule. Depending on where it sits, it may do nothing at all. Rules are read top to bottom and the first match wins — let us watch it happen.' },
+    story: { ko: '보안팀이 "LAN에서 HTTP(80) 금지" 정책을 급하게 추가했어요. 그런데 위치에 따라 효과가 0이 될 수도 있습니다. 위에서 아래로, 처음 맞는 규칙이 적용되는 것을 확인합시다.', en: 'The security team rushed in a "no HTTP (80) from LAN" rule. Depending on where it sits, it may do nothing at all. Rules are read top to bottom and the first match is applied — let us check it.' },
     goal: { ko: '차단 정책을 위/아래로 옮기며 결과가 바뀌는 것 확인', en: 'Move a deny above/below an allow and watch the result flip' },
     lessons: ['policy'],
     steps: [
@@ -225,8 +226,8 @@ const CORE_LABS = [
           label: { ko: '이동 + 적용 + 재시도', en: 'Move + apply + retry' },
           async run(k) { await k.api.post('/policies/move', { id: 5, to_index: 1 }); await k.apply(); const p = await k.probe('fac-lan', 'tcp', '203.0.113.50', 80); return { view: k.view.probe(p), data: p }; },
         },
-        async verify(k, ev) { const p = ev?.data; return p && p.ok && has(p.hits, 'fac:pol:10') ? ok({ ko: '이제 정책 10이 먼저 맞아 통과. 정책 5는 절대 맞을 수 없는 "가려진(shadowed)" 규칙이 됐습니다.', en: 'Policy 10 now matches first. Policy 5 became a shadowed rule that can never match.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }); },
-        explain: { ko: '실무에서는 섀도잉된 규칙을 주기적으로 찾아 지웁니다. 카운터가 계속 0인 정책이 후보입니다.', en: 'In practice you periodically hunt down shadowed rules; policies whose counters stay at 0 are suspects.' },
+        async verify(k, ev) { const p = ev?.data; return p && p.ok && has(p.hits, 'fac:pol:10') ? ok({ ko: '이제 정책 10이 먼저 맞아 통과. LAN_NET(192.168.10.0/24)의 HTTP는 정책 10이 먼저 허용하므로 정책 5까지 가지 않습니다. 이것을 섀도잉이라고 합니다.', en: 'Policy 10 accepts HTTP from LAN_NET (192.168.10.0/24) first, so it never reaches policy 5. This is called shadowing.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }); },
+        explain: { ko: '실무에서는 섀도잉된 규칙을 주기적으로 찾아 지웁니다. 카운터가 계속 0인 정책이 후보입니다. 카운터는 적용할 때마다 0부터 다시 셉니다.', en: 'In practice you periodically look for shadowed rules; policies whose counters stay at 0 are the ones to check. Counters restart at 0 on every apply.' },
       },
       cleanupStep,
     ],
@@ -234,9 +235,9 @@ const CORE_LABS = [
 
   {
     id: 'masquerade', difficulty: 2, minutes: 10, tone: 'nat',
-    title: { ko: 'SNAT/마스커레이드: 사설 IP의 변장', en: 'SNAT / masquerade: private IPs in disguise' },
+    title: { ko: 'SNAT/마스커레이드: 출발지 주소 바꾸기', en: 'SNAT / masquerade: rewriting the source address' },
     skills: { ko: ['SNAT', '마스커레이드', 'conntrack 튜플'], en: ['SNAT', 'masquerade', 'conntrack tuples'] },
-    story: { ko: '192.168.x.x 같은 사설 주소는 인터넷에서 길을 찾을 수 없어요. 방화벽이 출발지를 자기 공인 IP로 바꿔 줘야 답장이 돌아옵니다. NAT 200을 잠깐 끄면 무슨 일이 일어날까요?', en: 'Private addresses like 192.168.x.x are not routable on the Internet. The firewall must swap the source for its own public IP or replies never find their way back. What happens if we switch NAT 200 off?' },
+    story: { ko: '192.168.x.x 같은 사설 주소는 인터넷에서 라우팅되지 않습니다. 방화벽이 출발지를 자기 공인 IP로 바꿔 줘야 응답이 돌아옵니다. NAT 200을 잠깐 끄면 무슨 일이 일어날까요?', en: 'Private addresses like 192.168.x.x are not routable on the Internet. The firewall must swap the source for its own public IP or replies cannot be routed back. What happens if we switch NAT 200 off?' },
     goal: { ko: 'NAT 켜고/끄고 서버가 본 출발지 IP 비교', en: 'Compare the source IP the server sees with and without NAT' },
     lessons: ['nat', 'conntrack'],
     steps: [
@@ -260,10 +261,10 @@ const CORE_LABS = [
       },
       probeStep({
         title: { ko: 'NAT 없이 접속', en: 'Connect without NAT' },
-        body: { ko: '정책 10은 여전히 허용합니다. 패킷은 서버에 도착하지만, 서버는 192.168.10.10으로 가는 길을 모릅니다.', en: 'Policy 10 still allows it. The packet reaches the server, but the server has no route to 192.168.10.10.' },
+        body: { ko: '정책 10은 여전히 허용합니다. 패킷은 서버에 도착하지만, 서버는 192.168.10.10으로 가는 경로가 없습니다.', en: 'Policy 10 still allows it. The packet reaches the server, but the server has no route to 192.168.10.10.' },
         guess: { q: { ko: '결과는?', en: 'Result?' }, options: [{ ko: '통과', en: 'Allowed' }, { ko: '실패', en: 'Fails' }], answer: 1 },
         src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 80,
-        verify: (p, k) => (k.vars.noNat = p, !p.ok && has(p.hits, 'fac:pol:10')) ? ok({ ko: '방화벽은 통과시켰지만(fac:pol:10) 답장이 돌아오지 못했습니다. conntrack 응답 방향이 192.168.10.10 그대로입니다.', en: 'The firewall allowed it (fac:pol:10) but no reply came back; the conntrack reply direction still says 192.168.10.10.' }) : no({ ko: p.ok ? '통과했습니다. NAT가 아직 켜져 있나요?' : '정책 10 카운터가 안 보입니다.', en: p.ok ? 'It passed — is NAT still on?' : 'Policy 10 did not count it.' }),
+        verify: (p, k) => (k.vars.noNat = p, !p.ok && has(p.hits, 'fac:pol:10')) ? ok({ ko: '방화벽은 통과시켰지만(fac:pol:10) 응답이 돌아오지 못했습니다. conntrack 응답 방향이 192.168.10.10 그대로입니다.', en: 'The firewall allowed it (fac:pol:10) but no reply came back; the conntrack reply direction still says 192.168.10.10.' }) : no({ ko: p.ok ? '통과했습니다. NAT가 아직 켜져 있나요?' : '정책 10 카운터가 안 보입니다.', en: p.ok ? 'It passed — is NAT still on?' : 'Policy 10 did not count it.' }),
         explain: { ko: '이것이 "허용했는데 왜 안 돼요?"의 대표 원인입니다. 필터와 NAT는 별개의 단계입니다.', en: 'This is the classic "I allowed it, why does it fail?" case. Filtering and NAT are separate stages.' },
       }),
       {
@@ -293,7 +294,7 @@ const CORE_LABS = [
     id: 'port-forward', difficulty: 2, minutes: 8, tone: 'nat',
     title: { ko: '포트포워딩(DNAT): 웹서버 공개하기', en: 'Port forwarding (DNAT): publish a web server' },
     skills: { ko: ['DNAT', '목적지 변환', 'conntrack'], en: ['DNAT', 'destination rewrite', 'conntrack'] },
-    story: { ko: '인터넷 손님은 203.0.113.1:80만 압니다. 진짜 웹서버는 DMZ의 172.16.10.10:8080에 숨어 있죠. 방화벽이 문지기처럼 목적지를 바꿔 안내합니다.', en: 'Visitors only know 203.0.113.1:80. The real web server hides in the DMZ at 172.16.10.10:8080. The firewall plays doorman and rewrites the destination.' },
+    story: { ko: '인터넷 클라이언트는 203.0.113.1:80만 압니다. 실제 웹서버는 DMZ의 172.16.10.10:8080입니다. 방화벽이 목적지 주소를 바꿉니다.', en: 'Clients know only 203.0.113.1:80. The web server is 172.16.10.10:8080 in the DMZ. The firewall rewrites the destination.' },
     goal: { ko: 'WAN → 203.0.113.1:80이 DMZ 8080에 도달하고, conntrack에서 orig/reply 차이 확인', en: 'WAN → 203.0.113.1:80 reaches DMZ :8080; read the orig vs reply tuple' },
     lessons: ['nat', 'netfilter'],
     steps: [
@@ -311,7 +312,7 @@ const CORE_LABS = [
         verify: (p) => p.ok && p.reply?.server === 'fac-dmz' && p.reply?.port === 8080 && p.ct && p.ct.orig.dst === '203.0.113.1' && p.ct.reply.src === '172.16.10.10'
           ? ok({ ko: `fac-dmz:8080이 응답! orig 목적지 ${p.ct.orig.dst}:${p.ct.orig.dport} ↔ reply 출발지 ${p.ct.reply.src}:${p.ct.reply.sport}`, en: `fac-dmz:8080 answered! orig dst ${p.ct.orig.dst}:${p.ct.orig.dport} ↔ reply src ${p.ct.reply.src}:${p.ct.reply.sport}` })
           : no({ ko: p.ok ? '응답은 왔지만 conntrack 튜플을 확인하지 못했습니다.' : '접속 실패', en: p.ok ? 'Got a reply but could not read the tuple.' : 'Connection failed.' }, { ko: 'NAT 100과 정책 30이 켜져 있는지 확인하세요.', en: 'Check NAT 100 and policy 30 are enabled.' }),
-        explain: { ko: '서버는 출발지 203.0.113.50을 그대로 봤습니다(DNAT는 목적지만 바꿈). conntrack orig는 "손님이 생각한 대화", reply는 "실제 서버의 대화"입니다.', en: 'The server saw source 203.0.113.50 unchanged (DNAT only rewrites the destination). conntrack orig is the conversation the visitor thinks it has; reply is the real server side.' },
+        explain: { ko: '서버는 출발지 203.0.113.50을 그대로 봤습니다(DNAT는 목적지만 바꿈). conntrack orig는 클라이언트가 보낸 주소, reply는 실제 서버가 응답한 주소입니다.', en: 'The server saw source 203.0.113.50 unchanged (DNAT only rewrites the destination). conntrack orig holds the addresses the client used; reply holds those of the real server.' },
       }),
       probeStep({
         title: { ko: '8080으로 직접 접속하면?', en: 'What about :8080 directly?' },
@@ -326,7 +327,7 @@ const CORE_LABS = [
     id: 'zone-isolation', difficulty: 1, minutes: 6, tone: 'deny',
     title: { ko: '존 격리: DMZ는 LAN에 못 들어온다', en: 'Zone isolation: the DMZ cannot reach the LAN' },
     skills: { ko: ['존', '방향성', '최소 권한'], en: ['zones', 'direction', 'least privilege'] },
-    story: { ko: '공개 웹서버는 해킹당할 수 있다는 가정으로 설계합니다. 웹서버가 털려도 직원 PC(LAN)까지 뚫리면 안 되죠. 방향마다 다른 규칙을 확인합니다.', en: 'Design as if the public web server will be hacked. Even then, staff PCs on the LAN must stay out of reach. Check each direction separately.' },
+    story: { ko: '공개 웹서버는 해킹당할 수 있다는 가정으로 설계합니다. 웹서버가 침해되어도 직원 PC(LAN)에는 접속할 수 없어야 합니다. 방향마다 다른 규칙을 확인합니다.', en: 'Design as if the public web server will be hacked. Even then, staff PCs on the LAN must stay out of reach. Check each direction separately.' },
     goal: { ko: 'DMZ→LAN 차단(정책 90), LAN→DMZ 허용(정책 20), DMZ→인터넷 차단 확인', en: 'DMZ→LAN blocked (90), LAN→DMZ allowed (20), DMZ→Internet blocked' },
     lessons: ['policy'],
     steps: [
@@ -336,27 +337,27 @@ const CORE_LABS = [
       probeStep({ title: { ko: 'LAN → DMZ SSH', en: 'LAN → DMZ SSH' }, body: { ko: '반대로 관리자가 LAN에서 DMZ 서버로 SSH 합니다.', en: 'The other way: an admin on the LAN SSHes into the DMZ server.' }, src: 'fac-lan', proto: 'tcp', dst: '172.16.10.10', port: 22,
         verify: (p) => p.ok && has(p.hits, 'fac:pol:20') ? ok({ ko: '정책 20이 허용. 같은 두 존이라도 방향이 다르면 다른 정책입니다.', en: 'Policy 20 allowed it. Same two zones, different direction, different policy.' }) : no({ ko: '정책 20으로 통과하지 않았습니다.', en: 'Did not pass via policy 20.' }) }),
       probeStep({ title: { ko: 'DMZ → 인터넷', en: 'DMZ → Internet' }, body: { ko: '웹서버가 외부로 접속(예: 악성코드 다운로드)을 시도합니다. 허용 정책이 없습니다.', en: 'The web server tries to reach out (say, to fetch malware). No policy allows it.' }, src: 'fac-dmz', proto: 'tcp', dst: '203.0.113.50', port: 80,
-        verify: (p) => !p.ok && has(p.hits, 'fac:sys:fwd-default') ? ok({ ko: '기본 차단. 외부로 "전화 걸기"도 막혔습니다.', en: 'Default drop: no phoning home.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }) }),
+        verify: (p) => !p.ok && has(p.hits, 'fac:sys:fwd-default') ? ok({ ko: '기본 차단. DMZ에서 인터넷으로 나가는 연결도 막혔습니다.', en: 'Default drop: DMZ to Internet is blocked too.' }) : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }) }),
     ],
   },
 
   {
     id: 'stateful', difficulty: 2, minutes: 8, tone: 'info',
-    title: { ko: '상태 기반 방화벽: 답장은 왜 들어올까', en: 'Stateful firewall: why replies get back in' },
+    title: { ko: '상태 기반 방화벽: 응답은 왜 들어올까', en: 'Stateful firewall: why replies get back in' },
     skills: { ko: ['established', 'ct state', '카운터 읽기'], en: ['established', 'ct state', 'reading counters'] },
-    story: { ko: 'WAN → LAN을 허용하는 정책은 하나도 없어요. 그런데 웹 응답은 잘 들어옵니다. 비밀은 forward 체인 첫 줄 `ct state established,related accept`에 있습니다.', en: 'Not a single policy allows WAN → LAN, yet web replies come in fine. The secret is the first forward rule: `ct state established,related accept`.' },
-    goal: { ko: '정책은 첫 패킷만, 나머지는 fac:sys:est가 처리함을 카운터로 확인', en: 'Show with counters that policies see only the first packet; fac:sys:est handles the rest' },
+    story: { ko: 'WAN → LAN을 허용하는 정책은 하나도 없어요. 그런데 웹 응답은 잘 들어옵니다. 정책보다 앞에 있는 `ct state established,related accept` 규칙이 응답을 허용하기 때문입니다.', en: 'Not a single policy allows WAN → LAN, yet web replies come in fine. The rule `ct state established,related accept`, placed before the policies, accepts the replies.' },
+    goal: { ko: '정책은 새 연결의 패킷만 보고, 응답이 온 뒤의 패킷은 fac:sys:est가 처리함을 카운터로 확인', en: 'Show with counters that policies see only packets of new connections and fac:sys:est handles them after the first reply' },
     lessons: ['conntrack', 'tcp'],
     steps: [
       prepStep,
       probeStep({
         title: { ko: 'HTTPS 한 번 접속하고 카운터 비교', en: 'One HTTPS connection, compare counters' },
         body: { ko: '접속 한 번에 패킷이 여러 개 오갑니다(SYN, SYN-ACK, ACK, 데이터, FIN...). 정책 10과 fac:sys:est의 증가량을 비교하세요.', en: 'One connection exchanges many packets (SYN, SYN-ACK, ACK, data, FIN...). Compare how much policy 10 and fac:sys:est went up.' },
-        guess: { q: { ko: '정책 10 카운터는 몇 증가할까요?', en: 'How much will policy 10 go up?' }, options: [{ ko: '1 (첫 패킷만)', en: '1 (first packet only)' }, { ko: '모든 패킷 수만큼', en: 'Every packet' }], answer: 0 },
+        guess: { q: { ko: '정책 10 카운터는 몇 증가할까요?', en: 'How much will policy 10 go up?' }, options: [{ ko: '1 (새 연결의 패킷만)', en: '1 (only the packet of the new connection)' }, { ko: '모든 패킷 수만큼', en: 'Every packet' }], answer: 0 },
         src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 443,
-        verify: (p) => p.ok && (p.hits['fac:pol:10'] || 0) >= 1 && (p.hits['fac:sys:est'] || 0) > (p.hits['fac:pol:10'] || 0) ? ok({ ko: `정책 10: +1, established: +${p.hits['fac:sys:est']}. 정책은 새 연결의 첫 패킷만 봅니다.`, en: `policy 10: +1, established: +${p.hits['fac:sys:est']}. Policies only judge the first packet of a new connection.` })
+        verify: (p) => p.ok && (p.hits['fac:pol:10'] || 0) >= 1 && (p.hits['fac:sys:est'] || 0) > (p.hits['fac:pol:10'] || 0) ? ok({ ko: `정책 10: +1, established: +${p.hits['fac:sys:est']}. 정책은 새 연결의 패킷만 봅니다. 응답이 온 뒤의 패킷은 fac:sys:est가 처리합니다.`, en: `policy 10: +1, established: +${p.hits['fac:sys:est']}. Policies see only packets of new connections. After the first reply, fac:sys:est handles them.` })
           : no({ ko: `정책 10 +${p.hits['fac:pol:10'] || 0}, est +${p.hits['fac:sys:est'] || 0}`, en: `policy 10 +${p.hits['fac:pol:10'] || 0}, est +${p.hits['fac:sys:est'] || 0}` }, { ko: '다른 트래픽이 섞였을 수 있습니다. 다시 보내 보세요.', en: 'Other traffic may have interfered. Try again.' }),
-        explain: { ko: '카운터는 측정하는 2초 동안의 증가량이라 다른 트래픽이 섞이면 조금 더 클 수 있습니다. (input 체인의 established 규칙은 fac:sys:in-est로 따로 집계됩니다.) 그래도 핵심은 같습니다: 대부분의 패킷은 정책 평가 없이 상태표로 빠르게 통과합니다.', en: 'Counters are deltas over the probe window, so unrelated traffic can inflate them slightly. (The input-chain established rule is counted separately as fac:sys:in-est.) The point stands: most packets skip policy evaluation via the state table.' },
+        explain: { ko: '카운터는 시험하는 동안의 증가량이라 다른 트래픽이 섞이면 조금 더 클 수 있습니다. (input 체인의 established 규칙은 fac:sys:in-est로 따로 집계됩니다.) 그래도 핵심은 같습니다: 대부분의 패킷은 정책 평가 없이 상태표로 빠르게 통과합니다.', en: 'Counters are deltas over the probe window, so unrelated traffic can inflate them slightly. (The input-chain established rule is counted separately as fac:sys:in-est.) The point stands: most packets skip policy evaluation via the state table.' },
       }),
       probeStep({
         title: { ko: '역방향 "새" 연결은?', en: 'A NEW connection the other way?' },
@@ -366,7 +367,7 @@ const CORE_LABS = [
       }),
       {
         title: { ko: '상태표 들여다보기', en: 'Peek into the state table' },
-        body: { ko: '`conntrack -L` 결과를 봅니다. ASSURED 플래그, 남은 수명(TTL), orig/reply 튜플을 확인하세요.', en: 'Look at `conntrack -L`: ASSURED flags, remaining lifetime (TTL), and the orig/reply tuples.' },
+        body: { ko: '`conntrack -L` 결과를 봅니다. ASSURED 플래그, 남은 시간(초), orig/reply 튜플을 확인하세요.', en: 'Look at `conntrack -L`: ASSURED flags, seconds left, and the orig/reply tuples.' },
         admin: { href: '#/sessions', label: { ko: '세션 화면에서 보기', en: 'Open Sessions' } },
         action: { label: { ko: '세션 목록', en: 'List sessions' }, async run(k) { const ss = await k.sessions(); const { h } = await import('../dom.js'); return { view: h('div.edu-ev', ss.slice(0, 6).map((c) => k.view.tuple(c))), data: ss }; } },
         async verify(k, ev) { const ss = ev?.data || []; return ss.some((c) => c.assured || (c.flags || []).includes('ASSURED')) ? ok({ ko: `세션 ${ss.length}개, ASSURED 연결 확인`, en: `${ss.length} sessions, ASSURED found` }) : no({ ko: 'ASSURED 세션이 없습니다.', en: 'No ASSURED session.' }, { ko: '2단계를 다시 실행한 뒤 바로 확인하세요.', en: 'Re-run step 2 and check right away.' }); },
@@ -378,7 +379,7 @@ const CORE_LABS = [
     id: 'sim-vs-real', difficulty: 2, minutes: 8, tone: 'info',
     title: { ko: '시뮬레이터 vs 현실', en: 'Simulator vs reality' },
     skills: { ko: ['예측', '검증', '패킷 경로'], en: ['prediction', 'verification', 'packet path'] },
-    story: { ko: '좋은 엔지니어는 바꾸기 전에 예측하고, 바꾼 뒤에 측정합니다. 시뮬레이터의 예측과 커널의 실제 판정이 일치하는지 직접 맞춰 봐요.', en: 'Good engineers predict before they change and measure after. Check whether the simulator’s prediction matches the kernel’s real verdict.' },
+    story: { ko: '좋은 엔지니어는 바꾸기 전에 예측하고, 바꾼 뒤에 측정합니다. 시뮬레이터의 예측과 커널의 실제 판정이 일치하는지 직접 맞춰 봐요. 시뮬레이터는 새 연결 하나를 정책, NAT, 격리 목록으로만 계산합니다. 앱 제어, DNS 필터, 인라인 IPS는 계산하지 않습니다.', en: 'Good engineers predict before they change and measure after. Check whether the simulator’s prediction matches the kernel’s real verdict. The simulator evaluates one new connection against policies, NAT and the block list. It does not evaluate app control, the DNS filter or inline IPS.' },
     goal: { ko: '두 가지 패킷에 대해 예측 = 실제 확인', en: 'Prediction = reality for two packets' },
     lessons: ['netfilter', 'routing'],
     steps: [
@@ -392,7 +393,7 @@ const CORE_LABS = [
       },
       probeStep({
         title: { ko: '현실: 같은 패킷 보내기', en: 'Reality: send the same packet' },
-        body: { ko: '이제 커널에게 물어봅니다.', en: 'Now ask the kernel.' },
+        body: { ko: '이제 실제 패킷을 보내 확인합니다.', en: 'Now send a real packet.' },
         src: 'fac-lan', proto: 'tcp', dst: '203.0.113.50', port: 22,
         verify: (p, k) => { const pred = k.vars.sim1?.verdict; const real = p.ok ? 'accept' : 'drop'; return pred && pred === real ? ok({ ko: `일치! 예측 ${pred.toUpperCase()} = 실제 ${real.toUpperCase()}`, en: `Match! predicted ${pred.toUpperCase()} = real ${real.toUpperCase()}` }) : no({ ko: `불일치: 예측 ${pred || '?'} / 실제 ${real}`, en: `Mismatch: predicted ${pred || '?'} / real ${real}` }, { ko: '먼저 이전 단계 시뮬레이션을 실행하세요.', en: 'Run the simulation step first.' }); },
       }),
@@ -415,9 +416,9 @@ const CORE_LABS = [
 
   {
     id: 'drop-vs-reject', difficulty: 3, minutes: 8, tone: 'deny',
-    title: { ko: 'drop vs reject: 조용히 버리기와 거절하기', en: 'drop vs reject: silent discard vs refusal' },
+    title: { ko: 'drop vs reject: 응답 없이 버리기와 거절하기', en: 'drop vs reject: discard without an answer vs refusal' },
     skills: { ko: ['reject', 'ICMP 오류', '트러블슈팅'], en: ['reject', 'ICMP errors', 'troubleshooting'] },
-    story: { ko: '같은 차단이라도 사용자 경험은 다릅니다. drop은 상대를 기다리게 하고, reject는 즉시 "안 돼요"라고 알려 줍니다. 응답 시간으로 차이를 재 봅시다.', en: 'Both block, but they feel different. drop leaves the client hanging; reject says "no" instantly. Measure the difference in response time.' },
+    story: { ko: '같은 차단이라도 사용자 경험은 다릅니다. drop은 상대를 기다리게 하고, reject는 바로 오류를 보냅니다. 응답 시간으로 차이를 재 봅시다.', en: 'Both block, but they feel different. drop keeps the client waiting; reject returns an error at once. Measure the difference in response time.' },
     goal: { ko: 'drop(타임아웃)과 reject(즉시 오류)의 시간 차이 측정', en: 'Measure drop (timeout) vs reject (instant error)' },
     lessons: ['policy', 'capture'],
     steps: [
@@ -445,7 +446,7 @@ const CORE_LABS = [
 export const LAB_TRACKS = [
   { id: 'basics', title: { ko: '방화벽 기초', en: 'Firewall basics' }, lead: { ko: '기본 차단, 정책, 순서, 최소 권한', en: 'Default deny, policies, order, least privilege' } },
   { id: 'nat', title: { ko: 'NAT', en: 'NAT' }, lead: { ko: '주소를 바꾸는 두 방향: SNAT과 DNAT', en: 'Rewriting addresses both ways: SNAT and DNAT' } },
-  { id: 'state', title: { ko: '상태와 세션', en: 'Stateful & sessions' }, lead: { ko: 'conntrack이 대화를 기억하는 방법', en: 'How conntrack remembers conversations' } },
+  { id: 'state', title: { ko: '상태와 세션', en: 'Stateful & sessions' }, lead: { ko: 'conntrack이 연결을 기록하는 방법', en: 'How conntrack records connections' } },
   { id: 'app', title: { ko: '응용 계층', en: 'Application layer' }, lead: { ko: 'DNS, HTTP Host, TLS SNI, 이그레스', en: 'DNS, HTTP Host, TLS SNI, egress' } },
   { id: 'trouble', title: { ko: '트러블슈팅', en: 'Troubleshooting' }, lead: { ko: '예측, 증거, 로그, 고장 수리', en: 'Predict, gather evidence, read logs, fix' } },
   { id: 'secsvc', title: { ko: '보안 서비스', en: 'Security services' }, lead: { ko: 'IDS·능동 대응, DNS 필터, 앱 제어, VPN, QoS를 실제 엔진으로', en: 'IDS and active response, DNS filter, app control, VPN, QoS on the real engines' } },
@@ -468,13 +469,13 @@ const OBJECTIVES = {
   'first-ping': { ko: ['실습망을 만들고 기본 설정 적용', 'LAN → 인터넷 핑 보내기', 'conntrack에서 세션 확인'], en: ['Build the lab and apply the baseline', 'Ping from LAN to the Internet', 'Find the session in conntrack'] },
   'default-deny': { ko: ['허용 정책이 없는 SSH 보내기', 'fac:sys:fwd-default 카운터 증가 확인', '"명시적 허용 외 차단" 원칙 설명하기'], en: ['Send SSH that no policy allows', 'See the fac:sys:fwd-default counter rise', 'Explain "deny unless explicitly allowed"'] },
   'first-policy': { ko: ['SSH가 막혀 있는지 먼저 확인', '서비스 객체 EDU_SSH와 정책 15 만들기', '적용 후 SSH 통과와 규칙 적중 확인'], en: ['Confirm SSH is blocked first', 'Create service EDU_SSH and policy 15', 'Apply and see SSH pass and the rule hit'] },
-  'policy-order': { ko: ['허용 정책 아래에 차단 정책 넣기', '차단 정책을 맨 위로 옮기기', '첫 일치 원칙으로 결과 변화 설명'], en: ['Add a deny below an allow', 'Move the deny to the top', 'Explain the flip with first-match'] },
+  'policy-order': { ko: ['차단 정책을 맨 위에 넣고 막히는지 확인', '차단 정책을 허용 정책 아래로 옮기고 통과하는지 확인', '첫 일치 원칙으로 결과 변화 설명'], en: ['Put the deny at the top and see it block', 'Move it below the allow and see traffic pass', 'Explain the flip with first-match'] },
   'masquerade': { ko: ['NAT 켠 상태에서 서버가 본 출발지 확인', '마스커레이드를 끄고 다시 시도', '두 결과를 나란히 비교'], en: ['See the source the server saw with NAT on', 'Turn masquerade off and retry', 'Compare both runs side by side'] },
   'port-forward': { ko: ['WAN에서 공인 IP:80으로 접속', 'DMZ :8080 도달 확인', 'conntrack orig/reply 튜플 읽기'], en: ['Connect from WAN to the public IP:80', 'Confirm it reaches DMZ :8080', 'Read the conntrack orig/reply tuples'] },
   'zone-isolation': { ko: ['DMZ → LAN 차단(정책 90) 확인', 'LAN → DMZ 허용(정책 20) 확인', 'DMZ → 인터넷 차단 확인'], en: ['DMZ → LAN blocked (policy 90)', 'LAN → DMZ allowed (policy 20)', 'DMZ → Internet blocked'] },
-  'stateful': { ko: ['연결 하나 만들고 카운터 읽기', '정책 카운터는 첫 패킷만 세는 것 확인', '나머지는 fac:sys:est가 처리함을 증명'], en: ['Make one connection and read counters', 'See the policy counter count only the first packet', 'Prove fac:sys:est handles the rest'] },
+  'stateful': { ko: ['연결 하나 만들고 카운터 읽기', '정책 카운터는 새 연결의 패킷만 세는 것 확인', '응답이 온 뒤는 fac:sys:est가 처리함을 증명'], en: ['Make one connection and read counters', 'See the policy counter count only packets of new connections', 'Prove fac:sys:est handles them after the first reply'] },
   'sim-vs-real': { ko: ['시뮬레이터로 판정 예측', '같은 패킷을 실제로 보내기', '예측과 실제 비교'], en: ['Predict with the simulator', 'Send the same packet for real', 'Compare prediction and reality'] },
-  'drop-vs-reject': { ko: ['drop 정책으로 시간 재기', 'reject 정책으로 시간 재기', '두 방식의 차이와 쓰임 설명'], en: ['Time a connection against drop', 'Time it against reject', 'Explain the difference and when to use each'] },
+  'drop-vs-reject': { ko: ['기본 차단(drop)에서 시간 재기', 'reject 정책으로 시간 재기', '두 방식의 차이와 쓰임 설명'], en: ['Time a connection against the default drop', 'Time it against reject', 'Explain the difference and when to use each'] },
 };
 for (const lab of CORE_LABS) Object.assign(lab, META[lab.id] || {}, OBJECTIVES[lab.id] ? { objectives: OBJECTIVES[lab.id] } : {});
 
@@ -482,10 +483,10 @@ const ORDER = ['first-ping', 'default-deny', 'first-policy', 'policy-order', 'sh
   'masquerade', 'port-forward',
   'stateful', 'udp-state', 'bulk-baseline',
   'dns-policy', 'http-vhost', 'ip-vs-name', 'tls-sni', 'egress-c2',
-  'sim-vs-real', 'find-the-rule', 'broken-office',
+  'sim-vs-real', 'two-tables', 'find-the-rule', 'broken-office',
   'ids-detect', 'active-response', 'c2-callback', 'dns-filter', 'app-control', 'vpn-road', 'qos-shaping',
   'safe-rollback', 'threat-report'];
-const ALL = [...CORE_LABS, ...APP_LABS, ...OPS_LABS, ...SEC_LABS];
+const ALL = [...CORE_LABS, ...APP_LABS, ...OPS_LABS, ...SEC_LABS, ...ACADEMY_LABS];
 export const LABS = ORDER.map((id) => ALL.find((l) => l.id === id)).concat(ALL.filter((l) => !ORDER.includes(l.id)));
 
 export const TONES = { ok: '--ok', deny: '--deny', nat: '--nat', info: '--info', warn: '--warn' };

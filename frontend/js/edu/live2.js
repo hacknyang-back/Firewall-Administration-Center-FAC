@@ -53,7 +53,7 @@ export async function engineLive(k, lv, t, lang, show) {
       const tr = trace([
         { id: 'atk', label: { ko: '공격', en: 'Attack' } }, { id: 'eve', label: { ko: '경보', en: 'Alert' } },
         { id: 'set', label: 'fac_block4' }, { id: 'drop', label: { ko: '다음 요청', en: 'Next request' } }, { id: 'rel', label: { ko: '해제', en: 'Release' } },
-      ], { lang, loop: true, title: { ko: '능동 대응 한 바퀴 (실측)', en: 'One active-response loop (measured)' } });
+      ], { lang, loop: true, title: { ko: '능동 대응 전체 과정 (실측)', en: 'Active response, full sequence (measured)' } });
       setTimeout(() => tr.play([
         { id: 'atk', state: r.a.ok ? 'warn' : 'deny', value: r.a.ok ? `HTTP ${r.a.http.status}` : r.a.error },
         { id: 'eve', state: r.alert ? 'warn' : null, value: r.alert ? `SID ${r.alert.sid}` : '—' },
@@ -110,7 +110,7 @@ export async function engineLive(k, lv, t, lang, show) {
         { id: 'down', label: { ko: '터널 내림', en: 'Tunnel down' } },
       ], { lang, title: { ko: 'WireGuard 핸드셰이크와 실제 터널', en: 'WireGuard handshake and the real tunnel' } });
       setTimeout(() => tr.play([
-        { id: 'init', state: 'info', value: 'road → fw :51820', cap: t({ ko: '첫 패킷이 나가려 하자 집 PC가 시작 메시지(148바이트)를 보냅니다.', en: 'The first outgoing packet makes the home PC send the initiation (148 bytes).' }) },
+        { id: 'init', state: 'info', value: 'road → fw :51820', cap: t({ ko: '보낼 패킷이 있으면 집 PC가 시작 메시지(148바이트)를 보냅니다.', en: 'When there is a packet to send, the home PC sends the initiation (148 bytes).' }) },
         { id: 'resp', state: live.connected ? 'ok' : 'deny', value: 'fw → road', cap: t({ ko: 'FAC가 피어 공개키를 확인하고 응답(92바이트)을 보냅니다. 1-RTT.', en: 'FAC checks the peer key and answers with the response (92 bytes): one round trip.' }) },
         { id: 'keys', state: live.connected ? 'ok' : null, value: live.handshake_age != null ? `${live.handshake_age}s ago` : '—' },
         { id: 'data', state: r.through.result.ok ? 'ok' : 'deny', value: r.through.result.ok ? `seen ${r.through.result.reply.seen_src}` : r.through.result.error },
@@ -167,7 +167,7 @@ export async function engineLive(k, lv, t, lang, show) {
         { label: 'LAN → DMZ :8080', before: out.before.ok ? `HTTP ${out.before.http.status}` : out.before.error, after: out.during.ok ? `HTTP ${out.during.http.status}` : `${out.during.error} (${Object.keys(out.during.hits).join(', ')})` },
         { label: { ko: '해제 후', en: 'After release' }, before: '', after: out.after.ok ? `HTTP ${out.after.http.status}` : out.after.error },
       ], [{ ko: '격리 전', en: 'Before quarantine' }, { ko: '격리 중', en: 'Quarantined' }]), h('p', h('code', out.add.command || '')), blockTable(out.blocks, lang, { highlight: '172.16.10.10' }),
-      h('p.edu-muted', t({ ko: '격리 항목은 바로 해제했습니다. 정책을 고치지 않고 한 주소만 존에서 떼어 내는 비상 수단입니다.', en: 'The entry was released right away. It is an emergency lever that cuts one address out of its zone without editing policies.' })));
+      h('p.edu-muted', t({ ko: '격리 항목은 바로 해제했습니다. 정책을 고치지 않고 한 주소만 막는, 급할 때 쓰는 방법입니다.', en: 'The entry was released right away. It is a quick measure that blocks one address without editing policies.' })));
     }
     case 'apply-status': {
       const st = await k.eng.confirm.status();

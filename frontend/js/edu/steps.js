@@ -23,8 +23,8 @@ const needRun = no({ ko: '먼저 버튼을 눌러 실행하세요.', en: 'Run th
 export const prepStep = {
   title: { ko: '실습 준비 확인', en: 'Get the lab ready' },
   body: {
-    ko: '가상 네트워크(fac-lan, fac-wan, fac-dmz)와 방화벽 네임스페이스(fac-fw)가 살아 있는지 확인하고, 시작 전 설정을 스냅샷으로 저장한 뒤 실습 기본 규칙을 실습 방화벽에 적용합니다.',
-    en: 'Checks that the virtual network (fac-lan, fac-wan, fac-dmz) and the firewall namespace (fac-fw) are up, snapshots your current config, then loads the lab baseline rules into the lab firewall.',
+    ko: '가상 네트워크(fac-lan, fac-wan, fac-dmz, fac-road)와 방화벽 네임스페이스(fac-fw)가 살아 있는지 확인하고, 시작 전 설정을 스냅샷으로 저장한 뒤 실습 기본 규칙을 실습 방화벽에 적용합니다.',
+    en: 'Checks that the virtual network (fac-lan, fac-wan, fac-dmz, fac-road) and the firewall namespace (fac-fw) are up, snapshots your current config, then loads the lab baseline rules into the lab firewall.',
   },
   action: {
     label: { ko: '준비하기', en: 'Prepare' },

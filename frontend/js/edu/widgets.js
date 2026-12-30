@@ -46,7 +46,7 @@ export function subnetWidget(lang) {
         h('dt', t({ ko: '브로드캐스트', en: 'Broadcast' })), h('dd', h('code', pre >= 31 ? '—' : r.bc)),
         h('dt', t({ ko: '호스트 범위', en: 'Host range' })), h('dd', h('code', `${r.first} – ${r.last}`)),
         h('dt', t({ ko: '쓸 수 있는 호스트', en: 'Usable hosts' })), h('dd', h('code', r.usable.toLocaleString())),
-        h('dt', t({ ko: '종류', en: 'Kind' })), h('dd', r.priv ? t({ ko: 'RFC 1918 사설 주소 (NAT 필요)', en: 'RFC 1918 private (needs NAT)' }) : r.doc ? t({ ko: 'RFC 5737 문서용 주소', en: 'RFC 5737 documentation range' }) : t({ ko: '공인/기타', en: 'public / other' }))),
+        h('dt', t({ ko: '종류', en: 'Kind' })), h('dd', r.priv ? t({ ko: 'RFC 1918 사설 주소 (인터넷에 나갈 때 NAT 필요)', en: 'RFC 1918 private (needs NAT to reach the Internet)' }) : r.doc ? t({ ko: 'RFC 5737 문서용 주소', en: 'RFC 5737 documentation range' }) : t({ ko: '공인/기타', en: 'public / other' }))),
       h('p.edu-legend', h('span.is-net', t({ ko: '네트워크 비트', en: 'network bits' })), h('span.is-host', t({ ko: '호스트 비트', en: 'host bits' }))));
   };
   input.addEventListener('input', render);
@@ -102,7 +102,7 @@ export function lineReader(lang, sampleLines, kind = 'tcpdump') {
   };
   setLines(sampleLines);
   box.append(list, parts);
-  return { el: h('section.edu-widget', h('h3', kind === 'tcpdump' ? t({ ko: 'tcpdump 한 줄 해부', en: 'Dissect a tcpdump line' }) : t({ ko: '로그 한 줄 해부', en: 'Dissect a log line' })), h('p.edu-muted', t({ ko: '줄을 눌러 각 필드의 뜻을 확인하세요.', en: 'Click a line to decode its fields.' })), box), setLines };
+  return { el: h('section.edu-widget', h('h3', kind === 'tcpdump' ? t({ ko: 'tcpdump 한 줄 읽기', en: 'Read a tcpdump line' }) : t({ ko: '로그 한 줄 읽기', en: 'Read a log line' })), h('p.edu-muted', t({ ko: '줄을 눌러 각 필드의 뜻을 확인하세요.', en: 'Click a line to decode its fields.' })), box), setLines };
 }
 
 export const TCPDUMP_SAMPLE = [

@@ -59,7 +59,7 @@ export const SEC_LABS = [
   /* ------------------------------------------------------------------ IDS detects an attack */
   {
     id: 'ids-detect', track: 'secsvc', difficulty: 2, minutes: 9, tone: 'warn',
-    title: { ko: 'IDS가 공격을 알아채다', en: 'The IDS spots an attack' },
+    title: { ko: 'IDS가 공격을 찾다', en: 'The IDS detects an attack' },
     skills: { ko: ['Suricata', 'IDS', 'EVE JSON', '시그니처'], en: ['Suricata', 'IDS', 'EVE JSON', 'signatures'] },
     story: {
       ko: '공개 웹서버(DMZ)에 누군가 sqlmap으로 SQL 인젝션 도구를 돌리고 있다는 소문이 돌아요. 방화벽 정책은 웹 포트를 허용하니 패킷은 그냥 지나갑니다. 냥이는 Suricata를 켜서 "통과는 했지만 누가 무엇을 했는지"를 기록해 보기로 했어요.',
@@ -75,7 +75,7 @@ export const SEC_LABS = [
     steps: [
       prepStep,
       step({
-        title: { ko: '아무도 보지 않을 때의 공격', en: 'An attack nobody watches' },
+        title: { ko: 'IDS가 꺼져 있을 때의 공격', en: 'An attack with the IDS off' },
         body: { ko: '인터넷 호스트(203.0.113.50)가 공개 주소 203.0.113.1:80으로 User-Agent가 `sqlmap/1.7`인 요청을 보냅니다. DNAT 규칙 100이 DMZ 웹서버 172.16.10.10:8080으로 넘기고 정책 30이 허용합니다.', en: 'The Internet host (203.0.113.50) sends a request with User-Agent `sqlmap/1.7` to the public address 203.0.113.1:80. DNAT rule 100 forwards it to the DMZ web server 172.16.10.10:8080 and policy 30 allows it.' },
         label: { ko: '공격 요청 보내기', en: 'Send the attack request' },
         guess: { q: { ko: 'IDS가 꺼져 있을 때 이 요청은?', en: 'With no IDS running, this request…' }, options: [{ ko: '방화벽이 막는다', en: 'is blocked by the firewall' }, { ko: '통과하고 아무 기록도 없다', en: 'passes and leaves no record' }, { ko: '통과하지만 경보가 남는다', en: 'passes but raises an alert' }], answer: 1 },
@@ -106,12 +106,12 @@ export const SEC_LABS = [
           const p = await k.http(WAN, PUB, { ua: 'sqlmap/1.7', path: '/?id=1' });
           const alerts = await k.eng.waitAlerts(last, { pred: (a) => a.sid === 9000001 });
           k.vars.alert = alerts.find((a) => a.sid === 9000001) || null;
-          const tr = trace(PIPE, { lang: k.lang, title: { ko: '이 요청이 지나간 길', en: 'Where this request went' } });
+          const tr = trace(PIPE, { lang: k.lang, title: { ko: '이 요청이 거친 순서', en: 'The steps this request went through' } });
           const view = stack(k.view.result(p), tr.el, alertList(k, alerts));
           setTimeout(() => tr.play([
             { id: 'capture', state: 'ok', value: 'ens35 copy', cap: k.t({ ko: '커널이 DMZ 인터페이스에서 사본을 Suricata에 넘깁니다.', en: 'The kernel hands a copy from the DMZ interface to Suricata.' }) },
             { id: 'decode', state: 'ok', value: 'HTTP/1.1', cap: k.t({ ko: 'TCP 스트림을 재조립하고 HTTP를 해석합니다.', en: 'The TCP stream is reassembled and HTTP is parsed.' }) },
-            { id: 'detect', state: k.vars.alert ? 'warn' : 'ok', value: k.vars.alert ? 'SID 9000001' : 'no match', cap: k.t({ ko: '`http.user_agent` 안에서 "sqlmap"을 찾았습니다.', en: '"sqlmap" found inside `http.user_agent`.' }) },
+            { id: 'detect', state: k.vars.alert ? 'warn' : 'ok', value: k.vars.alert ? 'SID 9000001' : 'no match', cap: k.t({ ko: '`http.user_agent` 안에서 "sqlmap/"을 찾았습니다.', en: '"sqlmap/" found inside `http.user_agent`.' }) },
             { id: 'alert', state: k.vars.alert ? 'warn' : null, value: k.vars.alert ? `#${k.vars.alert.id}` : '', cap: k.t({ ko: 'eve.json에 alert 이벤트가 남고 FAC가 1초 안에 읽어 들였습니다.', en: 'An alert event lands in eve.json and FAC ingests it within a second.' }) },
             { id: 'respond', state: 'skip', value: 'off', cap: k.t({ ko: '능동 대응은 꺼져 있으니 여기서 끝. 요청은 이미 서버에 닿았습니다.', en: 'Active response is off, so it ends here. The request had already reached the server.' }) },
           ]));
@@ -124,8 +124,8 @@ export const SEC_LABS = [
       }),
       step({
         title: { ko: 'EVE 이벤트 읽기', en: 'Read the EVE event' },
-        body: { ko: 'Suricata는 모든 판단을 EVE JSON 한 줄로 남깁니다. 방금 생긴 경보를 펼쳐 보고 규칙의 어느 부분이 실제 값과 일치했는지 확인하세요.', en: 'Suricata writes every decision as one line of EVE JSON. Unfold the alert you just caused and see which part of the rule matched the real value.' },
-        label: { ko: '경보 펼치기', en: 'Unfold the alert' },
+        body: { ko: 'Suricata는 모든 판단을 EVE JSON 한 줄로 남깁니다. 방금 생긴 경보를 자세히 보고 규칙의 어느 부분이 실제 값과 일치했는지 확인하세요.', en: 'Suricata writes every decision as one line of EVE JSON. Open the alert you just caused and see which part of the rule matched the real value.' },
+        label: { ko: '경보 자세히 보기', en: 'Show the alert fields' },
         guess: { q: { ko: '경보의 목적지(dest_ip)는?', en: 'The alert’s destination (dest_ip) is…' }, options: [{ ko: '203.0.113.1 (공개 주소)', en: '203.0.113.1 (public address)' }, { ko: '172.16.10.10 (DMZ 서버)', en: '172.16.10.10 (DMZ server)' }], answer: 1 },
         async run(k) {
           const a = k.vars.alert || ((await k.endpoint('GET', '/security/alerts?target=lab&sid=9000001&limit=1')).alerts || [])[0];
@@ -135,7 +135,7 @@ export const SEC_LABS = [
         verify: (a) => (a && a.dst === '172.16.10.10' && a.src === ATTACKER
           ? ok({ ko: `src ${a.src} → dest ${a.dst}:${a.dport}. Suricata는 내부(ens35)에서 보았기 때문에 DNAT가 바꾼 **실제 서버 주소**가 찍혔습니다. action "${a.action}" = 탐지만 했다는 뜻입니다.`, en: `src ${a.src} → dest ${a.dst}:${a.dport}. Suricata looked from the inside (ens35), so it logged the **real server address** DNAT rewrote to. action "${a.action}" means detect only.` })
           : no({ ko: '경보를 찾지 못했습니다.', en: 'Alert not found.' }, { ko: '이전 단계를 다시 실행하세요.', en: 'Run the previous step again.' })),
-        explain: { ko: '`flow_id`로 같은 연결의 http, flow 이벤트를 묶을 수 있고, `alert.source`는 규칙의 `target:dest_ip`로 정한 공격자 쪽입니다. 다음 실습에서 FAC는 바로 이 값을 격리 목록에 넣습니다.', en: '`flow_id` ties together the http and flow events of the same connection, and `alert.source` is the attacker side chosen by the rule’s `target:dest_ip`. In the next lab FAC quarantines exactly that address.' },
+        explain: { ko: '`flow_id`로 같은 연결의 http, flow 이벤트를 묶을 수 있고, `alert.source`는 규칙의 `target:dest_ip`로 정한 공격자 쪽입니다. 다음 실습에서 FAC는 conntrack에 이 주소가 연 연결이 있는지 확인하고 격리 목록에 넣습니다.', en: '`flow_id` ties together the http and flow events of the same connection, and `alert.source` is the attacker side chosen by the rule’s `target:dest_ip`. In the next lab FAC checks conntrack for a connection opened by this address, then blocks it.' },
       }),
       cleanupStep,
     ],
@@ -147,13 +147,13 @@ export const SEC_LABS = [
     title: { ko: '능동 대응: 공격자 격리', en: 'Active response quarantines the attacker' },
     skills: { ko: ['능동 대응', 'nft set', '반응형 vs 인라인 IPS', 'NFQUEUE'], en: ['active response', 'nft sets', 'reactive vs inline IPS', 'NFQUEUE'] },
     story: {
-      ko: '경보만 쌓이면 새벽 3시의 공격은 아침에야 알게 됩니다. 이번에는 Suricata가 심각도 1 경보를 내면 FAC가 공격자 주소를 nftables 격리 세트(fac_block4)에 자동으로 넣게 합니다. 다만 첫 요청은 이미 지나간 뒤라는 점을 잘 보세요.',
-      en: 'If alerts just pile up, a 3 a.m. attack is noticed at breakfast. This time, when Suricata raises a severity-1 alert, FAC automatically puts the attacker into the nftables quarantine set fac_block4. Watch closely: the first request has already gone through.',
+      ko: '경보만 쌓이면 밤에 난 경보를 아침에야 봅니다. 이번에는 차단 표시(`fac_action block`)가 있는 규칙이 경보를 내면 FAC가 conntrack에서 실제 연결을 확인하고 공격자 주소를 nftables 격리 세트(fac_block4)에 자동으로 넣게 합니다. 다만 첫 요청은 이미 지나간 뒤라는 점을 잘 보세요.',
+      en: 'If alerts just pile up, a night-time alert is seen only in the morning. This time, when a rule marked `fac_action block` raises an alert, FAC checks the real connection in conntrack and automatically puts the attacker into the nftables quarantine set fac_block4. Watch closely: the first request has already gone through.',
     },
-    goal: { ko: '심각도 임계값으로 공격자를 자동 격리하고, 해제하면 다시 통하는 것까지 확인', en: 'Quarantine the attacker automatically by severity, then release it and see traffic flow again' },
+    goal: { ko: '규칙의 `fac_action block` 표시로 공격자를 자동 격리하고, 해제하면 다시 통하는 것까지 확인', en: 'Quarantine the attacker automatically by the rule’s `fac_action block` mark, then release it and see traffic flow again' },
     objectives: {
-      ko: ['능동 대응(심각도 ≤ 1)을 켠 IDS 적용', '공격 → 경보 → 격리 세트 추가 확인', '같은 주소의 다음 요청이 fac:ips:block-src에서 막히는 것 확인', '격리를 풀고 정상화 확인, 반응형 vs 인라인 비교'],
-      en: ['Apply the IDS with active response (severity ≤ 1)', 'Attack → alert → quarantine set entry', 'See the next request from that address drop at fac:ips:block-src', 'Release it, confirm recovery, compare reactive vs inline'],
+      ko: ['능동 대응을 켠 IDS 적용', '공격 → 경보 → 격리 세트 추가 확인', '같은 주소의 다음 요청이 fac:ips:block-src에서 막히는 것 확인', '격리를 풀고 정상화 확인, 반응형 vs 인라인 비교'],
+      en: ['Apply the IDS with active response', 'Attack → alert → quarantine set entry', 'See the next request from that address drop at fac:ips:block-src', 'Release it, confirm recovery, compare reactive vs inline'],
     },
     lessons: ['ids-ips', 'eve'],
     path: { nodes: ['fac-wan', 'fac-dmz'] },
@@ -162,7 +162,7 @@ export const SEC_LABS = [
       idsEnableStep({
         ar: true,
         title: { ko: '능동 대응을 켠 IDS', en: 'IDS with active response' },
-        body: { ko: '`active_response.enabled = true`, `severity_threshold = 1`(심각도 1 경보면 차단), 차단 시간 600초. 규칙 메타데이터 `fac_action block`도 차단 신호로 씁니다.', en: '`active_response.enabled = true`, `severity_threshold = 1` (block on severity-1 alerts), block for 600 s. Rule metadata `fac_action block` also counts as a block signal.' },
+        body: { ko: '`active_response.enabled = true`, 차단 시간 600초. 규칙 메타데이터 `fac_action block`이 차단 신호입니다. `severity_threshold = 1`은 표시가 없는 규칙에 쓰는 추가 조건이고 기본은 0(끔)입니다.', en: '`active_response.enabled = true`, block for 600 s. The rule metadata `fac_action block` is the block signal. `severity_threshold = 1` is an extra condition for rules without that mark; it is 0 (off) by default.' },
         explain: { ko: '"respond" 단계가 켜졌습니다. Suricata는 여전히 사본만 보고, 차단은 FAC가 경보를 읽은 뒤 커널의 nft 세트에 주소를 넣는 방식으로 합니다.', en: 'The "respond" stage is on. Suricata still only sees copies; blocking happens when FAC reads the alert and adds the address to an nft set in the kernel.' },
       }),
       step({
@@ -182,11 +182,11 @@ export const SEC_LABS = [
             { id: 'dec', label: { ko: '판단', en: 'Decide' }, sub: 'decide_block' },
             { id: 'set', label: { ko: '격리 세트', en: 'Quarantine set' }, sub: 'fac_block4' },
             { id: 'drop', label: { ko: '다음 패킷 차단', en: 'Next packet dropped' }, sub: 'fac:ips:block-src' },
-          ], { lang: k.lang, loop: true, title: { ko: '능동 대응 루프 (실제 값)', en: 'Active-response loop (real values)' } });
+          ], { lang: k.lang, loop: true, title: { ko: '능동 대응 전체 과정 (실제 값)', en: 'Active response, full sequence (real values)' } });
           setTimeout(() => tr.play([
-            { id: 'atk', state: p.ok ? 'warn' : 'deny', value: p.ok ? `HTTP ${p.http.status}` : p.error, cap: k.t({ ko: '첫 요청은 그대로 서버에 닿았습니다. 반응형 대응의 숙명입니다.', en: 'The first request reached the server: the price of a reactive response.' }) },
+            { id: 'atk', state: p.ok ? 'warn' : 'deny', value: p.ok ? `HTTP ${p.http.status}` : p.error, cap: k.t({ ko: '첫 요청은 그대로 서버에 닿았습니다. 반응형은 첫 요청을 막지 못합니다.', en: 'The first request reached the server. A reactive response cannot stop the first request.' }) },
             { id: 'eve', state: alert ? 'warn' : null, value: alert ? `SID ${alert.sid} · sev ${alert.severity}` : '—' },
-            { id: 'dec', state: entry ? 'info' : null, value: entry ? entry.reason : '—', cap: k.t({ ko: '심각도 1 ≤ 임계값 1, 그리고 규칙에 fac_action block → 차단 대상. alert.source가 공격자입니다.', en: 'Severity 1 ≤ threshold 1 and the rule says fac_action block → block. alert.source is the attacker.' }) },
+            { id: 'dec', state: entry ? 'info' : null, value: entry ? entry.reason : '—', cap: k.t({ ko: '규칙에 `fac_action block`이 있고 conntrack에 실제 연결이 있어서 막습니다(이유: rule-metadata). alert.source가 공격자입니다.', en: 'It blocks because the rule has `fac_action block` and conntrack has the real connection (reason: rule-metadata). alert.source is the attacker.' }) },
             { id: 'set', state: entry ? 'deny' : null, value: entry ? `${entry.ip} · ${entry.remaining}s` : '—', cap: k.t({ ko: '`nft add element inet fac fac_block4 { 203.0.113.50 timeout 600s }`', en: '`nft add element inet fac fac_block4 { 203.0.113.50 timeout 600s }`' }) },
             { id: 'drop', state: null, value: k.t({ ko: '다음 단계에서 확인', en: 'see next step' }) },
           ]));
@@ -210,7 +210,7 @@ export const SEC_LABS = [
         verify: (d) => (!d.p.reached && has(d.p.hits, 'fac:ips:block-src') && d.q.ok
           ? ok({ ko: `공격자 요청은 **fac:ips:block-src** 에서 +${d.p.hits['fac:ips:block-src']} 패킷 버려졌고, LAN → DMZ는 그대로 됩니다. 내용이 아니라 **주소**를 막았기 때문입니다.`, en: `The attacker’s request was dropped by **fac:ips:block-src** (+${d.p.hits['fac:ips:block-src']} packets) while LAN → DMZ still works: we blocked the **address**, not the content.` })
           : no({ ko: '예상과 다릅니다.', en: 'Unexpected result.' }, { ko: '이전 단계에서 격리 항목이 생겼는지 확인하세요.', en: 'Check that the previous step created the quarantine entry.' })),
-        explain: { ko: '격리 규칙은 forward 체인 맨 위, `ct state established` 허용보다 **앞**에 있습니다. 그래서 이미 열려 있던 연결도 끊기고, 정책 30이 허용하더라도 먼저 버려집니다.', en: 'The quarantine rule sits at the top of forward, **before** the `ct state established` accept. Existing connections are cut too, and it drops traffic even though policy 30 allows it.' },
+        explain: { ko: '격리 규칙은 `ct state established` 허용과 정책보다 **앞**에 있습니다. 그래서 이미 열려 있던 연결도 끊기고, 정책 30이 허용하더라도 먼저 버려집니다.', en: 'The quarantine rule is placed **before** the `ct state established` accept and the policies. Existing connections are cut too, and it drops traffic even though policy 30 allows it.' },
       }),
       step({
         title: { ko: '격리 해제', en: 'Release the quarantine' },
@@ -238,14 +238,14 @@ export const SEC_LABS = [
             view: stack(kv([['NFQUEUE', nf.available ? 'available' : 'not available'], ['method', nf.method], ['detail', nf.detail || '—'], ['effective mode', st.configured && st.configured.effective_mode]]),
               h('p.edu-callout', { class: nf.available ? 'is-ok' : 'is-warn' }, k.t(nf.available
                 ? { ko: '이 커널은 nft queue를 지원합니다. `mode: ips`로 바꾸고 정책에 IPS를 켜면 그 정책의 연결이 Suricata를 거칩니다.', en: 'This kernel supports nft queue. Switch to `mode: ips` and enable IPS on a policy: its connections then pass through Suricata.' }
-                : { ko: '이 실습 커널에는 nft_queue가 없어 FAC가 자동으로 IDS + 능동 대응으로 동작합니다(적용은 실패하지 않고 경고만 남깁니다). 인라인 차단은 VMware VM에서 검증할 항목입니다.', en: 'This lab kernel has no nft_queue, so FAC falls back to IDS + active response automatically (the apply does not fail, it warns). Inline blocking is a VMware verification item.' }))),
+                : { ko: '이 실습 커널에는 nft_queue가 없어 FAC가 자동으로 IDS + 능동 대응으로 동작합니다(적용은 실패하지 않고 경고만 남깁니다). 인라인 차단은 VMware의 우분투 22.04에서 확인했습니다(v0.2.1).', en: 'This lab kernel has no nft_queue, so FAC falls back to IDS + active response automatically (the apply does not fail, it warns). Inline blocking was checked on a VMware Ubuntu 22.04 VM (v0.2.1).' }))),
             data: { nf, st },
           };
         },
         verify: (d) => ok(d.nf.available
           ? { ko: 'NFQUEUE 사용 가능: 인라인 IPS를 쓸 수 있는 커널입니다.', en: 'NFQUEUE available: this kernel can run an inline IPS.' }
           : { ko: 'NFQUEUE 없음: 반응형 대응만 가능한 커널이라는 것을 확인했습니다.', en: 'No NFQUEUE: confirmed this kernel can only do reactive response.' }),
-        explain: { ko: '반응형: 첫 요청은 통과, 지연 없음, Suricata가 멈춰도 트래픽 영향 없음. 인라인: 첫 패킷부터 차단, 대신 모든 검사 대상 패킷이 Suricata를 기다리고, 멈추면 `bypass`(fail-open) 여부가 가용성을 결정합니다. 운영에서는 둘을 섞습니다.', en: 'Reactive: the first request passes, no added latency, Suricata stalling never hurts traffic. Inline: blocks from the first packet, but every inspected packet waits for Suricata, and if it stalls `bypass` (fail-open) decides availability. Real deployments mix both.' },
+        explain: { ko: '반응형: 첫 요청은 통과, 지연 없음, Suricata가 멈춰도 트래픽 영향 없음. 인라인: `drop_sids`에 넣은 규칙은 첫 패킷부터 막습니다. 검사하는 패킷은 Suricata를 기다립니다. Suricata가 꺼지면 `bypass`가, 큐가 가득 차면 `fail-open`이 통과시킵니다(기본값). 운영에서는 둘을 섞습니다.', en: 'Reactive: the first request passes, no added latency, Suricata stalling never hurts traffic. Inline: rules in `drop_sids` drop from the first packet. Inspected packets wait for Suricata. If Suricata is off, `bypass` lets packets pass; if the queue is full, `fail-open` does (both on by default). Real deployments mix both.' },
       }),
       cleanupStep,
     ],
@@ -254,13 +254,13 @@ export const SEC_LABS = [
   /* ------------------------------------------------------------------ C2 callback */
   {
     id: 'c2-callback', track: 'secsvc', difficulty: 2, minutes: 9, tone: 'deny',
-    title: { ko: 'C2 콜백 잡기', en: 'Catch the C2 callback' },
+    title: { ko: 'C2 접속 찾아 끊기', en: 'Find and cut the C2 connection' },
     skills: { ko: ['C2', 'DNS 경보', 'TLS SNI 경보', '연결 짝 차단'], en: ['C2', 'DNS alerts', 'TLS SNI alerts', 'cutting one pair'] },
     story: {
-      ko: '회계팀 PC가 이상해요. 밤마다 c2.badcat.example에 접속을 시도한다는 제보가 들어왔습니다. 감염된 PC를 대신해 그 호출을 재현하고, Suricata가 DNS와 TLS 단계에서 무엇을 보는지, FAC가 무엇을 끊는지 확인합니다.',
-      en: 'An accounting PC is acting up: it reportedly tries to reach c2.badcat.example every night. Replay that callback on its behalf, see what Suricata notices at the DNS and TLS stages, and find out what FAC cuts.',
+      ko: '회계팀 PC가 이상해요. 밤마다 c2.badcat.example에 접속을 시도한다는 제보가 들어왔습니다. 감염된 PC를 대신해 그 접속을 재현하고, Suricata가 DNS와 TLS 단계에서 무엇을 보는지, FAC가 무엇을 끊는지 확인합니다.',
+      en: 'An accounting PC is acting up: it reportedly tries to reach c2.badcat.example every night. Replay that connection on its behalf, see what Suricata notices at the DNS and TLS stages, and find out what FAC cuts.',
     },
-    goal: { ko: 'DNS/TLS SNI 경보로 C2 서버를 찾아 감염 PC와의 통신 끊기(fac:ips:cut)', en: 'Spot the C2 server through DNS and TLS SNI alerts and cut the infected PC off from it (fac:ips:cut)' },
+    goal: { ko: 'DNS/TLS SNI 경보로 C2 서버를 찾아 감염 PC와의 통신 끊기(fac:ips:cut)', en: 'Find the C2 server through DNS and TLS SNI alerts and cut the infected PC off from it (fac:ips:cut)' },
     objectives: {
       ko: ['IDS(능동 대응 포함) 켜기', 'C2 이름 질의가 경보만 남기는 것 확인', 'TLS SNI 접속이 PC와 C2 서버 사이의 차단으로 이어지는 것 확인', '다음 비콘이 fac:ips:cut에서 막히고 정상 웹은 되는 것 확인'],
       en: ['Turn on the IDS with active response', 'See the C2 name lookup raise an alert only', 'See the TLS SNI connection cut the PC off from the C2 server', 'See the next beacon drop at fac:ips:cut while normal web works'],
@@ -272,7 +272,7 @@ export const SEC_LABS = [
       idsEnableStep({
         ar: true, threshold: 0,
         title: { ko: 'IDS + 능동 대응 켜기', en: 'IDS + active response on' },
-        body: { ko: 'FAC 로컬 규칙 중 9000010(DNS), 9000011(TLS SNI), 9000012(HTTP Host)가 badcat.example을 노립니다. 9000011과 9000012에는 `fac_action block`이 붙어 있습니다. 이번에는 심각도 임계값을 0(끔)으로 두고 규칙 메타데이터만 차단 신호로 씁니다.', en: 'Among the FAC local rules, 9000010 (DNS), 9000011 (TLS SNI) and 9000012 (HTTP Host) target badcat.example. 9000011 and 9000012 carry `fac_action block`. This time the severity threshold is 0 (off): only the rule metadata triggers a block.' },
+        body: { ko: 'FAC 로컬 규칙 중 9000010(DNS), 9000011(TLS SNI), 9000012(HTTP Host)가 badcat.example을 찾습니다. 9000011과 9000012에는 `fac_action block`이 붙어 있습니다. 이번에는 심각도 임계값을 0(끔)으로 두고 규칙 메타데이터만 차단 신호로 씁니다.', en: 'Among the FAC local rules, 9000010 (DNS), 9000011 (TLS SNI) and 9000012 (HTTP Host) look for badcat.example. 9000011 and 9000012 carry `fac_action block`. This time the severity threshold is 0 (off): only the rule metadata triggers a block.' },
         explain: { ko: 'C2 탐지는 "어디로 가는지"를 보는 이그레스 문제입니다. 감염 PC가 먼저 연결을 여니 방화벽 입장에서는 정상적인 나가는 연결처럼 보입니다.', en: 'C2 detection is an egress problem: the infected PC opens the connection, so to the firewall it looks like a normal outbound connection.' },
       }),
       step({
@@ -288,7 +288,7 @@ export const SEC_LABS = [
           return { view: stack(k.view.result(p), alertList(k, alerts), blockTable(b, k.lang)), data: { p, alerts, b } };
         },
         verify: (d) => (d.p.ok && d.alerts.some((a) => a.sid === 9000010) && !d.b.active.some((x) => x.ip === ATTACKER)
-          ? ok({ ko: `답 ${d.p.dns.answers.join(', ')}, 경보 SID 9000010(심각도 1). 이 규칙에는 fac_action block이 없습니다. DNS 서버를 막으면 모든 이름 해석이 멈추니까요. 그래서 심각도 임계값을 끄고 메타데이터로만 차단하게 했습니다.`, en: `Answer ${d.p.dns.answers.join(', ')}, alert SID 9000010 (severity 1). This rule has no fac_action block: quarantining the DNS server would stop every lookup. That is why the severity threshold is off and only metadata blocks.` })
+          ? ok({ ko: `답 ${d.p.dns.answers.join(', ')}, 경보 SID 9000010(심각도 1). FAC는 DNS 경보로는 아무것도 막지 않습니다. DNS 서버를 막으면 이름 조회가 모두 멈추기 때문입니다.`, en: `Answer ${d.p.dns.answers.join(', ')}, alert SID 9000010 (severity 1). FAC never blocks on a DNS alert, because blocking the DNS server would stop every lookup.` })
           : no({ ko: '경보가 없거나 DNS 서버가 격리되었습니다.', en: 'No alert, or the DNS server got quarantined.' }, { ko: '다시 질의해 보세요.', en: 'Query again.' })),
       }),
       step({
@@ -306,7 +306,7 @@ export const SEC_LABS = [
         verify: (d) => (d.entry && !d.blocks.active.some((x) => x.ip === '192.168.10.10')
           ? ok(!d.entry.client ? { ko: `${d.entry.ip}(C2 서버)가 모두에게 막혔습니다(${d.entry.set}). FAC의 DNS 필터가 켜져 있어서, 이 이름이 정말 이 주소라는 것을 방화벽이 직접 확인했기 때문입니다.`, en: `${d.entry.ip} (the C2 server) is blocked for everybody (${d.entry.set}): FAC’s DNS filter is on, so the firewall itself confirmed that this name really has this address.` } : { ko: `${d.entry.client}(LAN PC)와 ${d.entry.ip}(C2 서버) 사이가 끊겼습니다. 규칙의 \`target:src_ip\`가 PC를 "피해자"로 표시했으므로 상대는 서버입니다. 세트 ${d.entry.set}에는 두 주소가 **짝**으로 들어갑니다.`, en: `${d.entry.client} (the LAN PC) is cut off from ${d.entry.ip} (the C2 server). The rule’s \`target:src_ip\` marks the PC as the victim, so the other side is the server. The set ${d.entry.set} holds the two addresses as a **pair**.` })
           : no({ ko: '차단 항목이 없습니다.', en: 'No block entry.' }, { ko: '다시 접속해 보세요.', en: 'Connect again.' })),
-        explain: { ko: '왜 서버를 모두에게 막지 않을까요? SNI와 Host는 **PC가 적어 보낸 글자**일 뿐입니다. 내부 사용자가 멀쩡한 서버에 접속하면서 악성 이름을 적기만 해도, 서버 주소를 통째로 막으면 회사 전체가 그 서버를 못 씁니다. 그래서 FAC는 경보가 난 PC와 그 서버 사이만 끊습니다. 모두에게 막는 경우는 둘입니다. FAC의 DNS 필터가 그 이름의 주소를 직접 알려 준 적이 있거나, 사람이 위협 센터에서 확인하고 차단할 때입니다.', en: 'Why not block the server for everybody? SNI and Host are only **text the PC wrote**. If an inside user connects to an innocent server and writes a bad name, blocking the address would take that server away from the whole company. So FAC cuts only the PC that raised the alert off from that server. It blocks the server for everybody in two cases: FAC’s own DNS filter handed out this address for that name, or a person checked it and blocked it in the threat centre.' },
+        explain: { ko: '왜 서버를 모두에게 막지 않을까요? SNI와 Host는 **PC가 적어 보낸 글자**일 뿐입니다. 내부 사용자가 정상 서버에 접속하면서 악성 이름을 적기만 해도, 서버 주소를 통째로 막으면 회사 전체가 그 서버를 못 씁니다. 그래서 FAC는 경보가 난 PC와 그 서버 사이만 끊습니다. 모두에게 막는 경우는 둘입니다. FAC의 DNS 필터가 그 이름의 주소를 직접 알려 준 적이 있거나, 사람이 위협 센터에서 확인하고 차단할 때입니다.', en: 'Why not block the server for everybody? SNI and Host are only **text the PC wrote**. If an inside user connects to a normal server and writes a bad name, blocking the address would take that server away from the whole company. So FAC cuts only the PC that raised the alert off from that server. It blocks the server for everybody in two cases: FAC’s own DNS filter handed out this address for that name, or a person checked it and blocked it in the threat centre.' },
       }),
       step({
         title: { ko: '다음 비콘', en: 'The next beacon' },
@@ -331,8 +331,8 @@ export const SEC_LABS = [
     title: { ko: 'DNS 필터: 이름으로 막기', en: 'DNS filtering: block by name' },
     skills: { ko: ['DNS 필터', 'NXDOMAIN', 'DNS 리다이렉트', '허용 목록'], en: ['DNS filter', 'NXDOMAIN', 'DNS redirect', 'allowlist'] },
     story: {
-      ko: '광고와 악성 도메인을 IP로 막으려니 주소가 매일 바뀝니다. 이번엔 방화벽에서 DNS 리졸버(dnsmasq)를 돌려 이름 단계에서 막아 봅니다. 영리한 사용자가 외부 DNS를 직접 지정해 우회하려 한다면? 그것도 시험해 봐요.',
-      en: 'Blocking ads and malware by IP is hopeless: the addresses change daily. This time run a DNS resolver (dnsmasq) on the firewall and block at the name stage. And what if a clever user points at an outside DNS server to get around it? Test that too.',
+      ko: '광고와 악성 도메인을 IP로 막으려니 주소가 매일 바뀝니다. 이번엔 방화벽에서 DNS 리졸버(dnsmasq)를 돌려 이름 단계에서 막아 봅니다. 사용자가 외부 DNS를 직접 지정해 우회하려 한다면? 그것도 시험해 봐요.',
+      en: 'Blocking ads and malware by IP does not work well: the addresses change daily. This time run a DNS resolver (dnsmasq) on the firewall and block at the name stage. And what if a user points at an outside DNS server to get around it? Test that too.',
     },
     goal: { ko: '카테고리 차단(NXDOMAIN), 우회 시도 리다이렉트, 허용 목록 예외를 모두 실측', en: 'Measure category blocking (NXDOMAIN), redirection of a bypass attempt and an allowlist exception' },
     objectives: {
@@ -392,9 +392,9 @@ export const SEC_LABS = [
         guess: { q: { ko: '필터를 우회할 수 있을까요?', en: 'Does this bypass the filter?' }, options: [{ ko: '우회된다 (203.0.113.61)', en: 'Yes (203.0.113.61)' }, { ko: '여전히 NXDOMAIN', en: 'No, still NXDOMAIN' }], answer: 1 },
         tool: 'dns', args: { src: LAN, name: 'ads.tracker.example', server: ATTACKER },
         verify: (p) => (p.dns.rcode === 'NXDOMAIN' && has(p.hits, 'fac:dns:redirect')
-          ? ok({ ko: `NXDOMAIN. **fac:dns:redirect** 카운터 +${p.hits['fac:dns:redirect']}: 방화벽이 53번 패킷을 가로채 자기 리졸버로 돌렸습니다. PC는 203.0.113.50이 답한 줄 압니다.`, en: `NXDOMAIN. **fac:dns:redirect** +${p.hits['fac:dns:redirect']}: the firewall intercepted the port-53 packet and sent it to its own resolver. The PC believes 203.0.113.50 answered.` })
+          ? ok({ ko: `NXDOMAIN. **fac:dns:redirect** 카운터 +${p.hits['fac:dns:redirect']}: 방화벽이 53번 패킷을 자기 리졸버로 돌렸습니다. PC에는 203.0.113.50이 답한 것으로 보입니다.`, en: `NXDOMAIN. **fac:dns:redirect** +${p.hits['fac:dns:redirect']}: the firewall redirected the port-53 packet to its own resolver. To the PC the answer comes from 203.0.113.50.` })
           : no({ ko: `결과 ${p.dns.rcode || p.error}`, en: `Result ${p.dns.rcode || p.error}` }, { ko: '강제 리다이렉트(force_redirect)가 켜져 있어야 합니다.', en: 'force_redirect must be on.' })),
-        explain: { ko: '평문 DNS(53번)는 이렇게 가로챌 수 있지만 DoT(853)와 DoH(443)는 암호화되어 가로챌 수 없습니다. 그래서 FAC는 853을 거부하고 알려진 DoH 서버 주소를 막습니다. 완벽하지 않으니 엔드포인트 정책과 함께 써야 합니다.', en: 'Plain DNS (53) can be intercepted like this, but DoT (853) and DoH (443) are encrypted. FAC therefore rejects 853 and blocks known DoH server addresses. It is not airtight; pair it with endpoint policy.' },
+        explain: { ko: '평문 DNS(53번)는 이렇게 돌릴 수 있지만 DoT(853)와 DoH(443)는 암호화되어 돌릴 수 없습니다. 그래서 FAC는 853을 거부합니다. DoH는 관리자가 `doh_block_ips`에 적은 주소만 막습니다. 기본 목록은 비어 있고 이 실습도 넣지 않습니다. 모두 막지는 못하니 엔드포인트 정책과 함께 써야 합니다.', en: 'Plain DNS (53) can be redirected like this, but DoT (853) and DoH (443) are encrypted. FAC therefore rejects 853. DoH is blocked only for addresses in `doh_block_ips`. That list is empty by default and in this lab. This does not block everything; pair it with endpoint policy.' },
       }),
       step({
         title: { ko: '허용 목록 예외', en: 'An allowlist exception' },
@@ -408,7 +408,7 @@ export const SEC_LABS = [
           return { view: stack(k.view.applied(r), tr.el), data: tst };
         },
         verify: (t) => (t.result.rcode === 'NOERROR' && t.expected.allowed_by
-          ? ok({ ko: `NOERROR ${t.result.answers.join(', ')}. allowed_by = ${t.expected.allowed_by}: 허용 목록이 카테고리 차단보다 먼저 적용됩니다.`, en: `NOERROR ${t.result.answers.join(', ')}. allowed_by = ${t.expected.allowed_by}: the allowlist wins over the category block.` })
+          ? ok({ ko: `NOERROR ${t.result.answers.join(', ')}. allowed_by = ${t.expected.allowed_by}: 허용 목록이 카테고리 차단보다 먼저 적용됩니다.`, en: `NOERROR ${t.result.answers.join(', ')}. allowed_by = ${t.expected.allowed_by}: the allowlist is applied before the category block.` })
           : no({ ko: `결과 ${t.result.rcode}`, en: `Result ${t.result.rcode}` }, { ko: '다시 눌러 보세요.', en: 'Try again.' })),
       }),
       step({
@@ -434,8 +434,8 @@ export const SEC_LABS = [
     title: { ko: '애플리케이션 제어: 동영상 막기', en: 'Application control: block video' },
     skills: { ko: ['앱 식별', '포트 vs DNS vs SNI', '차단 vs 모니터'], en: ['app identification', 'port vs DNS vs SNI', 'block vs monitor'] },
     story: {
-      ko: '업무 시간에 StreamCat 동영상이 회선을 다 먹는다는 불만이 나왔습니다. 그런데 동영상도 웹도 똑같이 443번 포트를 씁니다. 포트로는 구별할 수 없는 두 앱을 FAC가 어떻게 나누는지 직접 확인해요.',
-      en: 'Complaints: StreamCat video eats the whole uplink during work hours. But video and web both use port 443. See how FAC tells apart two apps a port cannot.',
+      ko: '업무 시간에 StreamCat 동영상이 회선을 많이 쓴다는 불만이 나왔습니다. 그런데 동영상도 웹도 똑같이 443번 포트를 씁니다. 포트로는 구별할 수 없는 두 앱을 FAC가 어떻게 나누는지 직접 확인해요.',
+      en: 'Complaints: StreamCat video uses most of the uplink during work hours. But video and web both use port 443. See how FAC tells apart two apps a port cannot.',
     },
     goal: { ko: 'StreamCat만 차단하고 웹은 유지, 모니터 모드에서는 통과하며 집계', en: 'Block only StreamCat while the web keeps working; in monitor mode it passes and is counted' },
     objectives: {
@@ -474,7 +474,7 @@ export const SEC_LABS = [
           ];
           return { view: stack(k.view.compare(rows, [{ ko: '웹 (lab_web)', en: 'Web (lab_web)' }, { ko: 'StreamCat', en: 'StreamCat' }]), kv([['category', sc.category], ['risk', sc.risk], ['port_exclusive', String(sc.port_exclusive)]])), data: sc };
         },
-        verify: (sc) => (sc && sc.domains.length ? ok({ ko: '포트는 같고 이름·SNI·IP가 다릅니다. FAC는 IP 세트, DNS 학습(dnsmasq nftset), Suricata의 SNI/Host 매칭을 겹쳐 씁니다.', en: 'Same port, different name, SNI and IP. FAC layers IP sets, DNS learning (dnsmasq nftset) and Suricata SNI/Host matching.' }) : no({ ko: '카탈로그에 StreamCat이 없습니다.', en: 'StreamCat is missing from the catalogue.' })),
+        verify: (sc) => (sc && sc.domains.length ? ok({ ko: '포트는 같고 이름·SNI·IP가 다릅니다. FAC는 알려진 IP, DNS로 배운 주소, Suricata가 본 SNI와 Host를 함께 씁니다. 우분투 22.04와 24.04의 dnsmasq에는 DNS 학습 기능이 없습니다. 이 실습의 차단 규칙은 알려진 IP(203.0.113.62)로 맞습니다.', en: 'Same port, different name, SNI and IP. FAC uses known IPs, addresses learned from DNS, and the SNI and Host seen by Suricata. dnsmasq on Ubuntu 22.04 and 24.04 lacks DNS learning. In this lab the block matches the known IP (203.0.113.62).' }) : no({ ko: '카탈로그에 StreamCat이 없습니다.', en: 'StreamCat is missing from the catalogue.' })),
       }),
       step({
         title: { ko: 'StreamCat 차단', en: 'Block StreamCat' },
@@ -491,7 +491,7 @@ export const SEC_LABS = [
         verify: (d) => (!d.v.reached && has(d.v.hits, 'fac:app:streamcat') && d.w.ok
           ? ok({ ko: `동영상: ${d.v.error} (${d.v.ms} ms), **fac:app:streamcat** +${d.v.hits['fac:app:streamcat']}. 웹: HTTP ${d.w.http.status}.`, en: `Video: ${d.v.error} (${d.v.ms} ms), **fac:app:streamcat** +${d.v.hits['fac:app:streamcat']}. Web: HTTP ${d.w.http.status}.` })
           : no({ ko: '동영상이 아직 열리거나 웹이 막혔습니다.', en: 'Video still opens or the web is blocked.' }, { ko: '적용 결과를 확인하세요.', en: 'Check the apply result.' })),
-        explain: { ko: '앱 차단은 `reject with icmpx admin-prohibited`라서 앱이 바로 실패를 압니다(사용자에게 "막혔다"를 빨리 알려 줌). 규칙은 forward 맨 위에서 점프하므로 이미 열린 동영상 세션도 끊깁니다.', en: 'App blocks use `reject with icmpx admin-prohibited`, so the app learns at once (users see "blocked" quickly). The rules are jumped to at the top of forward, so a running video session is cut too.' },
+        explain: { ko: '앱 차단은 `reject with icmpx admin-prohibited`라서 새 연결은 바로 실패합니다. 앱 규칙은 established 규칙보다 앞에 있습니다. 그래서 이미 열린 연결도 패킷이 막혀 멈추고, 앱은 조금 뒤에 알 수 있습니다.', en: 'App blocks use `reject with icmpx admin-prohibited`, so a new connection fails at once. App rules come before the established rule, so an open connection stops too because its packets are blocked; the app may notice a little later.' },
       }),
       step({
         title: { ko: '모니터 모드', en: 'Monitor mode' },
@@ -535,7 +535,7 @@ export const SEC_LABS = [
     skills: { ko: ['WireGuard', '암호키 라우팅', 'VPN 존 정책'], en: ['WireGuard', 'cryptokey routing', 'VPN zone policy'] },
     story: {
       ko: '디자이너 냥이가 집(203.0.113.80)에서 사내 PC(192.168.10.10)의 SSH에 접속해야 합니다. 인터넷에 SSH를 열 수는 없죠. WireGuard 터널을 만들고, 터널이 있을 때와 없을 때를 비교해요.',
-      en: 'Designer Nyang must reach SSH on the office PC (192.168.10.10) from home (203.0.113.80). Opening SSH to the Internet is out of the question. Build a WireGuard tunnel and compare life with and without it.',
+      en: 'Designer Nyang must reach SSH on the office PC (192.168.10.10) from home (203.0.113.80). Opening SSH to the Internet is out of the question. Build a WireGuard tunnel and compare the results with and without it.',
     },
     goal: { ko: '터널을 통해 LAN에 도달하고, 서버가 터널 주소를 보며, 끊으면 다시 안 되는 것을 확인', en: 'Reach the LAN through the tunnel, see the server observe the tunnel address, and lose access when it is down' },
     objectives: {
@@ -557,7 +557,7 @@ export const SEC_LABS = [
           return { view: k.view.json(r.result), data: r };
         },
         verify: (r) => (r.missing ? missing('WireGuard') : !r.result.ok
-          ? ok({ ko: `실패: ${r.result.error}. 사설망은 인터넷에서 보이지 않습니다.`, en: `Failed: ${r.result.error}. A private network is invisible from the Internet.` })
+          ? ok({ ko: `실패: ${r.result.error}. 사설망에는 인터넷에서 접속할 수 없습니다.`, en: `Failed: ${r.result.error}. A private network cannot be reached from the Internet.` })
           : no({ ko: '터널 없이 닿았습니다. 이전 실습의 터널이 남아 있을 수 있습니다.', en: 'It reached without a tunnel; a tunnel from earlier may still be up.' }, { ko: '"실습 설정 되돌리기"를 누르세요.', en: 'Press "Reset lab config".' })),
       }),
       step({
@@ -578,7 +578,7 @@ export const SEC_LABS = [
       }),
       step({
         title: { ko: '연결 (핸드셰이크)', en: 'Connect (handshake)' },
-        body: { ko: '집 PC에서 FAC가 만든 클라이언트 설정으로 wg를 올립니다. 첫 패킷이 나가면 핸드셰이크가 일어납니다.', en: 'Bring up wg on the home PC with the client config FAC generated. The first packet triggers the handshake.' },
+        body: { ko: '집 PC에서 FAC가 만든 클라이언트 설정으로 wg를 올립니다. 보낼 패킷이 있으면 핸드셰이크를 합니다. FAC가 만든 설정은 25초마다 확인 패킷을 보냅니다.', en: 'Bring up wg on the home PC with the client config FAC generated. A handshake happens when there is a packet to send. FAC’s client config sends a keepalive every 25 s.' },
         label: { ko: '연결', en: 'Connect' },
         async run(k) {
           const c = await k.eng.vpn.connect();
@@ -590,7 +590,7 @@ export const SEC_LABS = [
             { id: 'road', label: { ko: '집 PC', en: 'Home PC' }, sub: 'wgroad' },
             { id: 'enc', label: { ko: '암호화', en: 'Encrypt' }, sub: { ko: '서버 공개키', en: 'server pubkey' } },
             { id: 'udp', label: 'UDP 51820', sub: '203.0.113.1' },
-            { id: 'dec', label: { ko: '복호화 = 신원', en: 'Decrypt = identity' }, sub: 'wg0' },
+            { id: 'dec', label: { ko: '복호화, 피어 확인', en: 'Decrypt, find peer' }, sub: 'wg0' },
             { id: 'aip', label: 'AllowedIPs', sub: { ko: '출발지 검사', en: 'source check' } },
             { id: 'pol', label: { ko: '정책', en: 'Policy' }, sub: 'VPN → LAN' },
           ], { lang: k.lang, title: { ko: '터널을 지나는 패킷', en: 'A packet through the tunnel' } });
@@ -598,7 +598,7 @@ export const SEC_LABS = [
             { id: 'road', state: 'ok', value: '10.99.0.2 → 192.168.10.10' },
             { id: 'enc', state: 'info', value: 'Noise IK', cap: k.t({ ko: '첫 핸드셰이크: 시작 메시지 148바이트, 응답 92바이트, 1-RTT.', en: 'First handshake: 148-byte initiation, 92-byte response, one round trip.' }) },
             { id: 'udp', state: live.connected ? 'ok' : 'deny', value: live.endpoint || '—' },
-            { id: 'dec', state: live.connected ? 'ok' : null, value: live.handshake_age != null ? `${live.handshake_age}s ago` : '—', cap: k.t({ ko: '어느 피어 키로 풀렸는지가 곧 "누구인지"입니다.', en: 'The peer key that decrypted it says who sent it.' }) },
+            { id: 'dec', state: live.connected ? 'ok' : null, value: live.handshake_age != null ? `${live.handshake_age}s ago` : '—', cap: k.t({ ko: '어느 피어 키로 풀렸는지를 보고 보낸 피어를 알 수 있습니다.', en: 'The peer key that decrypted it says who sent it.' }) },
             { id: 'aip', state: 'ok', value: '10.99.0.2/32 ✓' },
             { id: 'pol', state: 'ok', value: 'fac:pol:41' },
           ]));
@@ -633,7 +633,7 @@ export const SEC_LABS = [
           const r = await k.eng.vpn.probe('tcp', '192.168.10.10', 22);
           return { view: k.view.json(r.result), data: r };
         },
-        verify: (r) => (!r.result.ok ? ok({ ko: `실패: ${r.result.error}. 터널이 곧 출입증입니다.`, en: `Failed: ${r.result.error}. The tunnel is the access badge.` }) : no({ ko: '아직 닿습니다.', en: 'Still reachable.' })),
+        verify: (r) => (!r.result.ok ? ok({ ko: `실패: ${r.result.error}. 터널이 없으면 LAN에 접속할 수 없습니다.`, en: `Failed: ${r.result.error}. Without the tunnel the LAN cannot be reached.` }) : no({ ko: '아직 닿습니다.', en: 'Still reachable.' })),
       }),
       cleanupStep,
     ],
@@ -677,7 +677,7 @@ export const SEC_LABS = [
         verify: (st) => (st.active && st.egress && st.egress.dev === 'ens34'
           ? ok({ ko: `ens34에 HTB 트리 적용 (leaf ${st.leaf}, 분류 ${st.classifier}).`, en: `HTB tree on ens34 (leaf ${st.leaf}, classifier ${st.classifier}).` })
           : no({ ko: 'QoS가 적용되지 않았습니다.', en: 'QoS is not active.' }, { ko: '적용 결과의 qos 단계를 확인하세요.', en: 'Check the qos step of the apply result.' })),
-        explain: { ko: '셰이핑은 **나가는** 큐에서만 직접 됩니다. 다운로드 데이터는 WAN에서 들어와 ens34로 **나가므로** ens34에 걸어야 합니다. fq_codel이 없는 커널이면 FAC는 pfifo로 대신합니다(경고).', en: 'Shaping works on the **outgoing** queue. Download data enters from the WAN and **leaves** through ens34, so that is where it goes. Without fq_codel in the kernel FAC uses pfifo (with a warning).' },
+        explain: { ko: '셰이핑은 **나가는** 큐에서만 직접 됩니다. 다운로드 데이터는 WAN에서 들어와 ens34로 **나가므로** ens34에 걸어야 합니다. fq_codel이 없으면 sfq, 그것도 없으면 pfifo를 씁니다.', en: 'Shaping works on the **outgoing** queue. Download data enters from the WAN and **leaves** through ens34, so that is where it goes. Without fq_codel FAC uses sfq, and without that pfifo.' },
       }),
       step({
         title: { ko: '셰이핑 아래에서 다운로드', en: 'Download under shaping' },
@@ -722,8 +722,8 @@ export const SEC_LABS = [
     title: { ko: '안전한 변경과 자동 롤백', en: 'Safe change and auto-rollback' },
     skills: { ko: ['commit confirmed', '자동 롤백', '변경 검증'], en: ['commit confirmed', 'auto-rollback', 'change verification'] },
     story: {
-      ko: '원격지 방화벽의 라우팅을 바꾸다 실수하면 관리 접속까지 끊겨 차를 몰고 가야 합니다. FAC의 "적용 후 확인"은 정해진 시간 안에 확인하지 않으면 스스로 되돌아갑니다. 일부러 잘못된 경로를 넣어 보고, 손대지 않아도 복구되는지 지켜봐요.',
-      en: 'One routing mistake on a remote firewall and the management session is gone: time to drive there. FAC’s commit-confirmed rolls itself back unless you confirm in time. Push a wrong route on purpose and watch it heal without touching anything.',
+      ko: '원격지 방화벽의 라우팅을 바꾸다 실수하면 관리 접속까지 끊겨 직접 가서 고쳐야 합니다. FAC의 "적용 후 확인"은 정해진 시간 안에 확인하지 않으면 스스로 되돌아갑니다. 일부러 잘못된 경로를 넣어 보고, 자동으로 복구되는지 확인해요.',
+      en: 'One routing mistake on a remote firewall and the management session is cut: someone must go there. FAC’s commit-confirmed rolls itself back unless you confirm in time. Push a wrong route on purpose and see it restored automatically.',
     },
     goal: { ko: '잘못된 경로가 서비스를 깨뜨리고, 확인하지 않으면 자동으로 되돌아가며, 좋은 변경은 연장 후 확정', en: 'A bad route breaks the service and rolls back when unconfirmed; a good change is extended and confirmed' },
     objectives: {
@@ -745,7 +745,7 @@ export const SEC_LABS = [
         title: { ko: '변경 계획 보기', en: 'Look at the change plan' },
         body: { ko: '정적 경로 `203.0.113.0/25 via 172.16.10.10`을 후보 설정에 넣고 `POST /api/net/plan`으로 실행될 명령을 미리 봅니다. 게이트웨이를 잘못 적은 흔한 실수입니다.', en: 'Add the static route `203.0.113.0/25 via 172.16.10.10` to the candidate and preview the commands with `POST /api/net/plan`. A classic wrong-gateway typo.' },
         label: { ko: '경로 추가 + 계획', en: 'Add route + plan' },
-        guess: { q: { ko: '이 경로를 적용하면?', en: 'If this route is applied…' }, options: [{ ko: '아무 영향 없다 (게이트웨이도 연결된 서브넷)', en: 'Nothing happens (the gateway is on a connected subnet)' }, { ko: 'LAN에서 인터넷 절반(.0-.127)이 끊긴다', en: 'LAN loses half the Internet (.0-.127)' }], answer: 1 },
+        guess: { q: { ko: '이 경로를 적용하면?', en: 'If this route is applied…' }, options: [{ ko: '아무 영향 없다 (게이트웨이도 연결된 서브넷)', en: 'Nothing happens (the gateway is on a connected subnet)' }, { ko: 'LAN에서 203.0.113.0~127로 가는 연결이 끊긴다', en: 'LAN loses 203.0.113.0–127' }], answer: 1 },
         async run(k) {
           await k.eng.setSection('routes', (_r, cfg) => { cfg.routes = (cfg.routes || []).filter((x) => x.description !== EDU_TAG).concat([{ destination: '203.0.113.0/25', gateway: '172.16.10.10', interface: null, metric: 100, description: EDU_TAG, enabled: true }]); });
           const plan = await k.eng.netPlan();
@@ -757,7 +757,7 @@ export const SEC_LABS = [
       }),
       step({
         title: { ko: '20초 확인 시간으로 적용', en: 'Apply with a 20 s confirm window' },
-        body: { ko: '`POST /api/apply {confirm_timeout: 20}`. 적용은 즉시 되지만 20초 안에 확인하지 않으면 모든 엔진이 이전 상태로 돌아갑니다. 적용 직후 기술 검증(`/api/net/verify`)과 서비스 점검을 함께 합니다.', en: '`POST /api/apply {confirm_timeout: 20}`. It takes effect at once, but unless confirmed within 20 s every engine reverts. Right after, run the technical check (`/api/net/verify`) and the service check.' },
+        body: { ko: '`POST /api/apply {confirm_timeout: 20}`. 적용은 즉시 되지만 20초 안에 확인하지 않으면 이번에 바뀐 엔진이 모두 이전 상태로 돌아갑니다. 적용 직후 기술 검증(`/api/net/verify`)과 서비스 점검을 함께 합니다.', en: '`POST /api/apply {confirm_timeout: 20}`. It takes effect at once, but unless confirmed within 20 s every engine changed by this apply reverts. Right after, run the technical check (`/api/net/verify`) and the service check.' },
         label: { ko: '확인 대기 적용 + 점검', en: 'Apply pending + check' },
         async run(k) {
           const r = await k.eng.confirm.apply(20, 'edu bad route');
@@ -774,7 +774,7 @@ export const SEC_LABS = [
       }),
       step({
         title: { ko: '아무것도 하지 않기', en: 'Do nothing' },
-        body: { ko: '원격지라 접속이 끊겼다고 상상하세요. 확인 버튼을 누를 수 없습니다. 타이머가 끝날 때까지 기다린 뒤 서비스를 다시 점검합니다.', en: 'Imagine the remote session just died: you cannot press confirm. Wait for the timer to run out, then check the service again.' },
+        body: { ko: '원격지라 접속이 끊겼다고 상상하세요. 확인 버튼을 누를 수 없습니다. 타이머가 끝날 때까지 기다린 뒤 서비스를 다시 점검합니다.', en: 'Imagine the remote session was cut: you cannot press confirm. Wait for the timer to run out, then check the service again.' },
         label: { ko: '기다렸다가 점검', en: 'Wait, then check' },
         guess: { q: { ko: '타이머가 끝나면?', en: 'When the timer runs out…' }, options: [{ ko: '잘못된 경로가 그대로 남는다', en: 'the bad route stays' }, { ko: '자동으로 이전 상태로 돌아간다', en: 'everything reverts automatically' }], answer: 1 },
         async run(k) {
@@ -810,7 +810,7 @@ export const SEC_LABS = [
       }),
       step({
         title: { ko: '확정', en: 'Confirm' },
-        body: { ko: '점검이 끝났으니 `POST /api/confirm`으로 확정합니다. 이제 실행 중 설정과 리비전이 됩니다.', en: 'Checks done: confirm with `POST /api/confirm`. It becomes the running config and a revision.' },
+        body: { ko: '점검이 끝났으니 `POST /api/confirm`으로 확정합니다. 이제 실행 중 설정과 리비전이 됩니다. 커널의 규칙이 적용한 것과 다르면 FAC는 확정을 거부하고 타이머는 계속 갑니다.', en: 'Checks done: confirm with `POST /api/confirm`. It becomes the running config and a revision. If the rules in the kernel differ from what was applied, FAC refuses to confirm and the timer keeps running.' },
         label: { ko: '확정', en: 'Confirm' },
         async run(k) {
           const r = await k.eng.confirm.commit();
@@ -869,7 +869,7 @@ export const SEC_LABS = [
         title: { ko: '요약 읽기', en: 'Read the summary' },
         body: { ko: '`GET /api/reports/summary?period=1h`: 합계, 심각도별 경보, 상위 서명·공격자·차단 대상.', en: '`GET /api/reports/summary?period=1h`: totals, alerts by severity, top signatures, attackers and blocked hosts.' },
         label: { ko: '요약 가져오기', en: 'Fetch the summary' },
-        guess: { q: { ko: '"상위 공격자" 1위는?', en: 'Who tops "top attackers"?' }, options: [{ ko: '203.0.113.50 (웹 공격)', en: '203.0.113.50 (web attack)' }, { ko: '192.168.10.10 (감염 PC)', en: '192.168.10.10 (infected PC)' }, { ko: '알 수 없다', en: 'Cannot tell' }], answer: 0 },
+        guess: { q: { ko: '감염된 PC 192.168.10.10이 "상위 공격자" 목록에 나올 수 있을까요?', en: 'Can the infected PC 192.168.10.10 appear in the "top attackers" list?' }, options: [{ ko: '예', en: 'Yes' }, { ko: '아니요', en: 'No' }], answer: 0 },
         async run(k) {
           const s2 = await k.eng.report.summary('1h');
           const top = (s2.top || {});
@@ -880,7 +880,7 @@ export const SEC_LABS = [
         verify: (s2) => (s2.totals.alerts > 0 && (s2.top.signatures || []).length
           ? ok({ ko: `1시간 동안 경보 ${s2.totals.alerts}개, 차단 ${s2.totals.blocks}개. 1위 서명: ${s2.top.signatures[0].key}.`, en: `${s2.totals.alerts} alerts and ${s2.totals.blocks} blocks in the hour. Top signature: ${s2.top.signatures[0].key}.` })
           : no({ ko: '요약에 경보가 없습니다.', en: 'No alerts in the summary.' })),
-        explain: { ko: '"상위 공격자"는 alert.source(규칙의 target으로 정한 공격자 쪽)를 셉니다. C2 경보에서는 감염 PC가 피해자이고 C2 서버가 상대편이라는 점을 기억하세요.', en: '"Top attackers" counts alert.source, the attacker side the rule’s target keyword defines. In the C2 alert the infected PC is the victim and the C2 server the other side.' },
+        explain: { ko: '"상위 공격자"는 경보를 낸 패킷의 출발지(src)를 셉니다. 그래서 C2 경보에서는 감염된 PC가 목록에 나옵니다.', en: '"Top attackers" counts the source (src) of the packet that raised the alert, so for the C2 alert the infected PC is listed.' },
       }),
       step({
         title: { ko: '인쇄용 보고서', en: 'Printable report' },
