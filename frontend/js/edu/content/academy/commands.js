@@ -1,0 +1,60 @@
+/* What every command on the unit pages does, in one line, and what its options mean. One place for all units: the page looks a
+ * command up here, and tests/test_content.py checks that no measured command is without its line. [pattern, {ko, en}], first match. */
+export const DOES = [
+  [/^iptables-legacy -V/, { ko: '옛 커널 방식(xtables)을 쓰는 iptables의 버전을 봅니다.', en: 'Shows the version of the iptables that uses the old kernel interface (xtables).' }],
+  [/^iptables -V/, { ko: '지금 `iptables`라고 치면 어느 방식이 실행되는지 봅니다.', en: 'Shows which variant runs when you type `iptables`.' }],
+  [/^update-alternatives --display/, { ko: '`iptables`라는 이름이 어느 프로그램에 연결되어 있는지 봅니다. 바꾸지는 않습니다.', en: 'Shows which program the name `iptables` points to. It changes nothing.' }],
+  [/^iptables-translate/, { ko: 'iptables 문법을 nft 문법으로 바꿔서 보여 주기만 합니다. 규칙은 넣지 않습니다.', en: 'Only prints the nft form of an iptables command. No rule is added.' }],
+  [/^iptables-nft -A/, { ko: 'iptables 문법으로 규칙 하나를 nf_tables에 넣습니다.', en: 'Adds one rule to nf_tables, written in iptables syntax.' }],
+  [/^iptables-legacy -A/, { ko: '같은 규칙을 옛 방식(xtables)에 넣습니다.', en: 'Adds a rule to the old interface (xtables).' }],
+  [/^iptables -S/, { ko: '`iptables`가 보여 주는 규칙입니다. 이 환경의 `iptables`는 iptables-nft입니다.', en: 'The rules `iptables` shows. In this environment `iptables` is iptables-nft.' }],
+  [/^iptables-nft -S/, { ko: 'nf_tables에 iptables 문법으로 넣은 규칙을 봅니다.', en: 'Lists the rules that were put into nf_tables in iptables syntax.' }],
+  [/^iptables-legacy -S/, { ko: '옛 방식(xtables)에 들어 있는 규칙을 봅니다.', en: 'Lists the rules in the old interface (xtables).' }],
+  [/^nft list ruleset/, { ko: 'nf_tables에 있는 모든 표와 규칙을 봅니다.', en: 'Lists every table and rule in nf_tables.' }],
+  [/^nft list tables/, { ko: 'nf_tables에 있는 표의 이름만 봅니다.', en: 'Lists only the names of the tables in nf_tables.' }],
+  [/^nft list table inet fac/, { ko: 'FAC가 만든 표 하나만 봅니다.', en: 'Shows only the table that FAC made.' }],
+  [/^nft list chain inet fac forward/, { ko: 'FAC의 forward 체인에 있는 규칙을 순서대로 봅니다.', en: 'Shows the rules of FAC’s forward chain in order.' }],
+  [/^nft list chain inet fac app_control/, { ko: 'FAC의 앱 제어 체인을 봅니다.', en: 'Shows FAC’s app control chain.' }],
+  [/^nft list chain/, { ko: '체인 하나의 규칙만 봅니다.', en: 'Shows the rules of one chain.' }],
+  [/^nft -a list table/, { ko: '표를 보면서 규칙마다 번호(handle)도 함께 봅니다.', en: 'Shows a table together with the number (handle) of every rule.' }],
+  [/^nft delete rule .* handle/, { ko: '번호(handle)로 규칙 하나를 지웁니다.', en: 'Deletes one rule by its number (handle).' }],
+  [/^nft add table/, { ko: '빈 표를 만듭니다.', en: 'Creates an empty table.' }],
+  [/^nft 'add chain .*hook/, { ko: '훅에 연결된 체인(base chain)을 만듭니다.', en: 'Creates a chain attached to a hook (base chain).' }],
+  [/^nft 'add chain/, { ko: '훅에 연결되지 않은 체인(regular chain)을 만듭니다. 다른 체인이 불러야 쓰입니다.', en: 'Creates a chain without a hook (regular chain). It runs only when another chain calls it.' }],
+  [/^nft 'add set/, { ko: '값을 여러 개 담는 집합(set)을 만듭니다.', en: 'Creates a set, which holds many values.' }],
+  [/^nft 'add element/, { ko: '집합에 값을 넣습니다.', en: 'Puts values into the set.' }],
+  [/^nft add rule .*nftrace/, { ko: '이 패킷이 어느 체인을 지나는지 기록하게 합니다.', en: 'Asks the kernel to record which chains this packet meets.' }],
+  [/^nft add rule .* drop$/, { ko: '맞는 패킷을 버리는 규칙을 넣습니다.', en: 'Adds a rule that drops matching packets.' }],
+  [/^nft add rule .* accept$/, { ko: '맞는 패킷을 허용하는 규칙을 넣습니다.', en: 'Adds a rule that accepts matching packets.' }],
+  [/^nft add rule .* jump/, { ko: '맞는 패킷을 다른 체인으로 보내는 규칙을 넣습니다.', en: 'Adds a rule that sends matching packets to another chain.' }],
+  [/^nft monitor trace/, { ko: '패킷이 지나간 체인과 판정을 커널이 직접 알려 줍니다.', en: 'The kernel itself reports the chains a packet met and the verdicts.' }],
+  [/\| nft -f -$/, { ko: '여러 명령을 파일 하나처럼 한꺼번에 넣습니다.', en: 'Loads several commands at once, like one file.' }],
+  [/^curl .*http:\/\/203\.0\.113\.1/, { ko: '인터넷 쪽에서 방화벽의 공인 주소로 웹 접속을 합니다. 2초 안에 답이 없으면 그만둡니다.', en: 'Connects from the Internet side to the firewall’s public address. Gives up after 2 seconds.' }],
+  [/^curl /, { ko: '서버에 실제로 접속해 봅니다. 2초 안에 답이 없으면 그만둡니다.', en: 'Really connects to the server. Gives up after 2 seconds without an answer.' }],
+  [/^conntrack -L/, { ko: '방화벽이 기록한 연결 목록에서 이 연결만 찾아 봅니다.', en: 'Looks for this connection in the firewall’s list of connections.' }],
+  [/^ip route replace default/, { ko: 'PC의 기본 게이트웨이를 바꿉니다.', en: 'Changes the PC’s default gateway.' }],
+  [/^ip route get/, { ko: '이 주소로 갈 때 어느 길을 쓰는지 커널에 묻습니다.', en: 'Asks the kernel which route it uses for this address.' }],
+  [/^ip neigh/, { ko: '같은 망에 있는 장비의 MAC 주소를 알아냈는지 봅니다.', en: 'Shows whether the MAC address of a neighbour on the same network was found.' }],
+];
+
+/* [pattern of the command, [[part, meaning], …]]: all that match are shown */
+export const OPTIONS = [
+  [/^iptables\S* .*-A/, [['-A FORWARD', { ko: 'FORWARD 체인의 맨 뒤에 더하기(append)', en: 'append to the FORWARD chain' }]]],
+  [/^iptables\S* .*-p tcp/, [['-p tcp', { ko: '프로토콜은 TCP', en: 'protocol TCP' }]]],
+  [/^iptables\S* .*--dport/, [['--dport', { ko: '목적지 포트', en: 'destination port' }]]],
+  [/^iptables\S* .*-j/, [['-j', { ko: '맞으면 할 일(DROP, ACCEPT, MASQUERADE)', en: 'what to do on a match (DROP, ACCEPT, MASQUERADE)' }]]],
+  [/^iptables\S* .*-t nat/, [['-t nat', { ko: 'nat 표에', en: 'in the nat table' }]]],
+  [/^iptables\S* .*-o /, [['-o ens33', { ko: 'ens33으로 나갈 때', en: 'when it leaves through ens33' }]]],
+  [/^iptables\S* .*-m conntrack/, [['-m conntrack --ctstate', { ko: '연결 상태로 비교', en: 'compare the connection state' }]]],
+  [/^iptables\S* .*-S/, [['-S', { ko: '규칙을 넣을 때 쓴 문법 그대로 보기', en: 'print rules in the syntax they are added with' }]]],
+  [/^nft 'add chain .*hook/, [['type filter', { ko: '걸러 내는 체인', en: 'a chain that filters' }], ['hook', { ko: '커널의 어느 자리에서 검사할지', en: 'where in the kernel it checks' }], ['priority', { ko: '같은 훅에서의 차례. 작은 숫자가 먼저', en: 'the turn at the same hook; lower numbers first' }]]],
+  [/^nft add rule .*counter/, [['counter', { ko: '맞은 패킷 수를 셈', en: 'count matching packets' }]]],
+  [/^nft -a/, [['-a', { ko: '규칙 번호(handle)도 보기', en: 'show rule numbers (handles) too' }]]],
+  [/nft -f -/, [['-f -', { ko: '파일 대신 앞 명령의 출력을 읽기', en: 'read the output of the command before, instead of a file' }]]],
+  [/^curl /, [['-s -S', { ko: '진행 표시는 숨기고 오류는 보이기', en: 'hide the progress, show errors' }], ['-m 2', { ko: '최대 2초', en: 'at most 2 seconds' }]]],
+  [/^conntrack -L/, [['-L', { ko: '목록 보기', en: 'list' }], ['-p tcp', { ko: 'TCP만', en: 'only TCP' }]]],
+  [/^conntrack .*--orig-dst/, [['--orig-dst', { ko: '처음 보낸 패킷의 목적지', en: 'destination of the first packet' }]]],
+];
+
+export const doesOf = (cmd) => (DOES.find(([re]) => re.test(cmd)) || [])[1];
+export const optionsOf = (cmd) => OPTIONS.filter(([re]) => re.test(cmd)).flatMap(([, o]) => o);

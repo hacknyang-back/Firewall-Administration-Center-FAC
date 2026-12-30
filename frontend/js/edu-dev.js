@@ -1,6 +1,7 @@
 // Edu dev harness (edu-dev.html): a minimal stand-in for the admin shell.
 import { eduApi as api, target } from '/js/api.js';
 import { renderEasyCenter } from '/js/edu/easy.js';
+import { renderAcademy } from '/js/edu/academy.js';
 import { renderLearningCenter } from '/js/edu/learning.js';
 import { h } from '/js/edu/dom.js';
 
@@ -18,7 +19,7 @@ async function route() {
   document.documentElement.lang = lang;
   const ctx = { api, target, t: (k) => k, lang, h, navigate, toast, params: parts.slice(1) };
   const el = document.getElementById('view');
-  if (page === 'learn') await renderLearningCenter(el, ctx); else await renderEasyCenter(el, ctx);
+  if (page === 'academy') await renderAcademy(el, ctx); else if (page === 'learn') await renderLearningCenter(el, ctx); else await renderEasyCenter(el, ctx);
   window.scrollTo(0, 0);
 }
 document.getElementById('lang').onclick = (e) => { lang = lang === 'ko' ? 'en' : 'ko'; localStorage.setItem('fac.lang', lang); e.target.textContent = lang === 'ko' ? 'EN' : 'KO'; route(); };

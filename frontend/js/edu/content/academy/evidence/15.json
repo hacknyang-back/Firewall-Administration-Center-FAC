@@ -1,0 +1,610 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "15",
+ "examples": {
+  "15-01": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 33966, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 80",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=33966 dport=80 packets=5 bytes=344 src=203.0.113.50 dst=203.0.113.1 sport=80 dport=33966 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\tchain forward {\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 1 bytes 60 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "a_sim": "accept",
+    "a_real": "pass",
+    "a_rules": [
+     "fac:nat:200",
+     "fac:pol:10"
+    ]
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.50:80",
+      "sim": {
+       "verdict": "accept",
+       "reason": "allowed"
+      },
+      "real": {
+       "pass": true,
+       "rc": 0,
+       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 33966, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}"
+      },
+      "hits": {
+       "fac:sys:est": 9,
+       "fac:pol:10": 1,
+       "fac:nat:200": 1
+      },
+      "sessions": 1
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-02": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:22/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 22",
+     "out": "",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\tchain forward {\n\t\tcounter packets 2 bytes 120 drop comment \"fac:sys:fwd-default\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "a_sim": "drop",
+    "a_real": "blocked",
+    "a_rules": [
+     "fac:sys:fwd-default"
+    ]
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.50:22",
+      "sim": {
+       "verdict": "drop",
+       "reason": "no policy matched -> default DROP"
+      },
+      "real": {
+       "pass": false,
+       "rc": 28,
+       "said": "curl: (28) Connection timed out after 2001 milliseconds"
+      },
+      "hits": {
+       "fac:sys:fwd-default": 2
+      },
+      "sessions": 0
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-03": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 80",
+     "out": "",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 59670, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 80",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=59670 dport=80 packets=5 bytes=344 src=203.0.113.50 dst=203.0.113.1 sport=80 dport=59670 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "top_sim": "drop",
+    "top_real": "blocked",
+    "top_rules": [
+     "fac:pol:5"
+    ],
+    "below_sim": "accept",
+    "below_real": "pass",
+    "below_rules": [
+     "fac:nat:200",
+     "fac:pol:10"
+    ]
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.50:80",
+      "sim": {
+       "verdict": "drop",
+       "reason": "policy 5 'deny-web' matched -> DROP"
+      },
+      "real": {
+       "pass": false,
+       "rc": 28,
+       "said": "curl: (28) Connection timed out after 2001 milliseconds"
+      },
+      "hits": {
+       "fac:pol:5": 2
+      },
+      "sessions": 0
+     },
+     {
+      "to": "192.168.10.10 -> 203.0.113.50:80",
+      "sim": {
+       "verdict": "accept",
+       "reason": "allowed"
+      },
+      "real": {
+       "pass": true,
+       "rc": 0,
+       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 59670, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}"
+      },
+      "hits": {
+       "fac:sys:est": 9,
+       "fac:pol:10": 1,
+       "fac:nat:200": 1
+      },
+      "sessions": 1
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-04": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.63:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.63 --dport 80",
+     "out": "",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.64:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 51252, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.64\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.64 --dport 80",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.64 sport=51252 dport=80 packets=5 bytes=344 src=203.0.113.64 dst=203.0.113.1 sport=80 dport=51252 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\tchain forward {\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 ip daddr 203.0.113.60/30 tcp dport 80 counter packets 2 bytes 120 drop comment \"fac:pol:5\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 1 bytes 60 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "inside_sim": "drop",
+    "inside_real": "blocked",
+    "inside_rules": [
+     "fac:pol:5"
+    ],
+    "outside_sim": "accept",
+    "outside_real": "pass",
+    "outside_rules": [
+     "fac:nat:200",
+     "fac:pol:10"
+    ]
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.63:80",
+      "sim": {
+       "verdict": "drop",
+       "reason": "policy 5 'deny-web' matched -> DROP"
+      },
+      "real": {
+       "pass": false,
+       "rc": 28,
+       "said": "curl: (28) Connection timed out after 2000 milliseconds"
+      },
+      "hits": {
+       "fac:pol:5": 2
+      },
+      "sessions": 0
+     },
+     {
+      "to": "192.168.10.10 -> 203.0.113.64:80",
+      "sim": {
+       "verdict": "accept",
+       "reason": "allowed"
+      },
+      "real": {
+       "pass": true,
+       "rc": 0,
+       "said": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 51252, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.64\", \"user_agent\": \"curl/7.81.0\"}"
+      },
+      "hits": {
+       "fac:sys:est": 9,
+       "fac:pol:10": 1,
+       "fac:nat:200": 1
+      },
+      "sessions": 1
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-05": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 47738, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.1 --dport 80",
+     "out": "tcp      6 119 TIME_WAIT src=203.0.113.50 dst=203.0.113.1 sport=47738 dport=80 packets=5 bytes=343 src=172.16.10.10 dst=203.0.113.50 sport=8080 dport=47738 packets=5 bytes=573 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\tchain forward {\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 1 bytes 60 accept comment \"fac:pol:30\"\n\tchain prerouting {\n\t\tmeta nfproto ipv4 iifname \"ens33\" tcp dport 80 counter packets 1 bytes 60 dnat ip to 172.16.10.10:8080 comment \"fac:nat:100\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "a_sim": "accept",
+    "a_real": "pass",
+    "a_rules": [
+     "fac:nat:100",
+     "fac:pol:30"
+    ]
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "203.0.113.50 -> 203.0.113.1:80",
+      "sim": {
+       "verdict": "accept",
+       "reason": "allowed"
+      },
+      "real": {
+       "pass": true,
+       "rc": 0,
+       "said": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 47738, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}"
+      },
+      "hits": {
+       "fac:sys:est": 9,
+       "fac:pol:30": 1,
+       "fac:nat:100": 1
+      },
+      "sessions": 1
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-06": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --dport 9000",
+     "out": "tcp      6 431999 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=54236 dport=9000 packets=4 bytes=223 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=54236 packets=3 bytes=171 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:9000/",
+     "out": "curl: (28) Connection timed out after 2002 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 9000",
+     "out": "tcp      6 431997 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=54236 dport=9000 packets=6 bytes=333 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=54236 packets=4 bytes=229 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "first": "answer",
+    "after": "answer",
+    "new_sim": "drop",
+    "new_real": "blocked",
+    "new_rules": [
+     "fac:sys:fwd-default"
+    ]
+   },
+   "data": {
+    "open": {
+     "before": "answer: before",
+     "after": "answer: after",
+     "est_packets": 3
+    },
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.50:9000",
+      "sim": {
+       "verdict": "drop",
+       "reason": "no policy matched -> default DROP"
+      },
+      "real": {
+       "pass": false,
+       "rc": 28,
+       "said": "curl: (28) Connection timed out after 2002 milliseconds"
+      },
+      "hits": {
+       "fac:sys:fwd-default": 2
+      },
+      "sessions": 1
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-07": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.62:443/",
+     "out": "curl: (7) Failed to connect to 203.0.113.62 port 443 after 0 ms: No route to host",
+     "rc": 7
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.62 --dport 443",
+     "out": "",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac app_control",
+     "out": "\tchain app_control {\n\t\tip daddr @app_streamcat_s4 counter packets 1 bytes 60 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tip daddr @app_streamcat_4 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tip saddr . ip daddr . meta l4proto . th dport @app_streamcat_c4 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tip6 daddr @app_streamcat_6 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tip6 saddr . ip6 daddr . meta l4proto . th dport @app_streamcat_c6 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "a_sim": "accept",
+    "a_real": "blocked",
+    "a_rules": [
+     "fac:app:streamcat"
+    ],
+    "a_not_evaluated": [
+     "app_control"
+    ]
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.62:443",
+      "sim": {
+       "verdict": "accept",
+       "reason": "allowed",
+       "not_evaluated": [
+        "app_control"
+       ]
+      },
+      "real": {
+       "pass": false,
+       "rc": 7,
+       "said": "curl: (7) Failed to connect to 203.0.113.62 port 443 after 0 ms: No route to host"
+      },
+      "hits": {
+       "fac:app:streamcat": 1
+      },
+      "sessions": 0
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "15-08": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip route replace default via 192.168.10.254",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --orig-dst 203.0.113.50 --dport 80",
+     "out": "",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ip route get 203.0.113.50",
+     "out": "203.0.113.50 via 192.168.10.254 dev eth0 src 192.168.10.10 uid 0 \n    cache ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ip neigh",
+     "out": "192.168.10.254 dev eth0  INCOMPLETE",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ip route replace default via 192.168.10.1",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 59678, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "a_sim": "accept",
+    "a_real": "blocked",
+    "a_rules": [],
+    "nothing_counted": true,
+    "repaired": "pass"
+   },
+   "data": {
+    "cases": [
+     {
+      "to": "192.168.10.10 -> 203.0.113.50:80",
+      "sim": {
+       "verdict": "accept",
+       "reason": "allowed"
+      },
+      "real": {
+       "pass": false,
+       "rc": 28,
+       "said": "curl: (28) Connection timed out after 2001 milliseconds"
+      },
+      "hits": {},
+      "sessions": 0
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

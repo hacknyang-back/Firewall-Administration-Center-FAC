@@ -1,0 +1,797 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "05",
+ "examples": {
+  "05-01": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "result": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-02": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table ip a {\n\t\ttype filter hook forward priority filter; policy accept;\n\t\ttcp dport 80 counter packets 5 bytes 344 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "result": "pass",
+    "a_counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-03": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table ip b",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip b through { type filter hook forward priority 10; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip b through tcp dport 80 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table ip a {\n\t\ttype filter hook forward priority filter; policy accept;\n\t\ttcp dport 80 counter packets 2 bytes 120 accept\ntable ip b {\n\t\ttype filter hook forward priority filter + 10; policy accept;\n\t\ttcp dport 80 counter packets 2 bytes 120 drop",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "result": "blocked",
+    "a_counted": true,
+    "b_counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-04": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip b",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip b through { type filter hook forward priority -10; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip b through tcp dport 80 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table ip b {\n\t\ttype filter hook forward priority filter - 10; policy accept;\n\t\ttcp dport 80 counter packets 2 bytes 120 drop\ntable ip a {\n\t\ttype filter hook forward priority filter; policy accept;\n\t\ttcp dport 80 counter packets 0 bytes 0 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "result": "blocked",
+    "b_counted": true,
+    "a_counted": false
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-05": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip see",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see pre { type filter hook prerouting priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see inp { type filter hook input priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see out { type filter hook output priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see post { type filter hook postrouting priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see pre tcp dport { 22, 80 } meta nftrace set 1",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see out tcp dport 80 meta nftrace set 1",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see inp tcp dport 22 accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see through tcp dport 80 accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft monitor trace",
+     "out": "ip see pre packet: iif \"ens34\" ip saddr 192.168.10.10 ip daddr 203.0.113.50 ip ttl 64 tcp sport 50914 tcp dport 80 tcp flags == syn \nip see pre rule tcp dport { 22, 80 } meta nftrace set 1 (verdict continue)\nip see pre policy accept \nip see through packet: iif \"ens34\" oif \"ens33\" ip saddr 192.168.10.10 ip daddr 203.0.113.50 ip ttl 63 tcp sport 50914 tcp dport 80 tcp flags == syn \nip see through rule tcp dport 80 accept (verdict accept)\nip see post packet: iif \"ens34\" oif \"ens33\" ip saddr 192.168.10.10 ip daddr 203.0.113.50 ip ttl 63 tcp sport 50914 tcp dport 80 tcp flags == syn \nip see post policy accept ",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "chains": [
+     "pre",
+     "through",
+     "post"
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-06": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip see",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see pre { type filter hook prerouting priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see inp { type filter hook input priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see out { type filter hook output priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see post { type filter hook postrouting priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see pre tcp dport { 22, 80 } meta nftrace set 1",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see out tcp dport 80 meta nftrace set 1",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see inp tcp dport 22 accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see through tcp dport 80 accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://192.168.10.1:22/",
+     "out": "curl: (7) Failed to connect to 192.168.10.1 port 22 after 0 ms: Connection refused",
+     "rc": 7
+    },
+    {
+     "at": "fw",
+     "cmd": "nft monitor trace",
+     "out": "ip see pre packet: iif \"ens34\" ip saddr 192.168.10.10 ip daddr 192.168.10.1 ip ttl 64 tcp sport 39500 tcp dport 22 tcp flags == syn \nip see pre rule tcp dport { 22, 80 } meta nftrace set 1 (verdict continue)\nip see pre policy accept \nip see inp packet: iif \"ens34\" ip saddr 192.168.10.10 ip daddr 192.168.10.1 ip ttl 64 tcp sport 39500 tcp dport 22 tcp flags == syn \nip see inp rule tcp dport 22 accept (verdict accept)",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "chains": [
+     "pre",
+     "inp"
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-07": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip see",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see pre { type filter hook prerouting priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see inp { type filter hook input priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see out { type filter hook output priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip see post { type filter hook postrouting priority 0; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see pre tcp dport { 22, 80 } meta nftrace set 1",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see out tcp dport 80 meta nftrace set 1",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see inp tcp dport 22 accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip see through tcp dport 80 accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"203.0.113.1\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft monitor trace",
+     "out": "ip see out packet: oif \"ens33\" ip saddr 203.0.113.1 ip daddr 203.0.113.50 ip ttl 64 tcp sport 56760 tcp dport 80 tcp flags == syn \nip see out rule tcp dport 80 meta nftrace set 1 (verdict continue)\nip see out policy accept \nip see post packet: oif \"ens33\" ip saddr 203.0.113.1 ip daddr 203.0.113.50 ip ttl 64 tcp sport 56760 tcp dport 80 tcp flags == syn \nip see post policy accept ",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "chains": [
+     "out",
+     "post"
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-08": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a inp { type filter hook input priority 0; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a inp tcp dport 80 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://192.168.10.1/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    }
+   ],
+   "facts": {
+    "through": "pass",
+    "to_firewall": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-09": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a web'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add set ip a closed { type inet_service; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add element ip a closed { 22, 80 }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip protocol tcp jump web",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a web tcp dport @closed counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a web tcp dport 8080 drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:443/",
+     "out": "{\"server\": \"web\", \"port\": 443, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft -a list table ip a",
+     "out": "table ip a { # handle 1\n\tset closed { # handle 3\n\t\ttype inet_service\n\t\telements = { 22, 80 }\n\t}\n\n\tchain through { # handle 1\n\t\ttype filter hook forward priority filter; policy accept;\n\t\tip protocol tcp jump web # handle 4\n\t}\n\n\tchain web { # handle 2\n\t\ttcp dport @closed counter packets 2 bytes 120 drop # handle 5\n\t\ttcp dport 8080 drop # handle 6\n\t}\n}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft delete rule ip a web handle 6",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a web",
+     "out": "table ip a {\n\tchain web {\n\t\ttcp dport @closed counter packets 2 bytes 120 drop\n\t}\n}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "http": "blocked",
+    "https": "pass",
+    "in_set": true,
+    "handle_deleted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-10": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "printf 'add table ip a\\nadd chain ip a through\\nadd rule ip a through tcp dport 99999 drop\\n' | nft -f -",
+     "out": "/dev/stdin:3:33-37: Error: Service out of range\nadd rule ip a through tcp dport 99999 drop\n                                ^^^^^",
+     "rc": 1
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list tables",
+     "out": "",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "rc": 1,
+    "left_over": false
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-11": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\ttype filter hook input priority filter; policy drop;\n\t\ttype filter hook forward priority filter; policy drop;\n\t\ttype filter hook output priority filter; policy accept;\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n\t\ttype nat hook postrouting priority srcnat; policy accept;",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "table inet fac {\n\tchain forward {\n\t\ttype filter hook forward priority filter; policy drop;\n\t\tip saddr @fac_block4 counter packets 0 bytes 0 drop comment \"fac:ips:block-src\"\n\t\tip daddr @fac_block4 counter packets 0 bytes 0 drop comment \"fac:ips:block-dst\"\n\t\tip saddr . ip daddr @fac_cut4 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tip daddr . ip saddr @fac_cut4 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tip6 saddr @fac_block6 counter packets 0 bytes 0 drop comment \"fac:ips:block-src\"\n\t\tip6 daddr @fac_block6 counter packets 0 bytes 0 drop comment \"fac:ips:block-dst\"\n\t\tip6 saddr . ip6 daddr @fac_cut6 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tip6 daddr . ip6 saddr @fac_cut6 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tct state established,related counter packets 0 bytes 0 accept comment \"fac:sys:est\"\n\t\tct state invalid counter packets 0 bytes 0 drop comment \"fac:sys:invalid\"\n\t\tct state new tcp flags != syn / fin,syn,rst,ack counter packets 0 bytes 0 drop comment \"fac:sys:no-syn\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 tcp dport { 22, 80, 8080 } counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 limit rate 10/second burst 20 packets log prefix \"FAC:P30:A LAB \" comment \"fac:log:30\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" limit rate 10/second burst 20 packets log prefix \"FAC:P90:D LAB \" comment \"fac:log:90\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 0 bytes 0 drop comment \"fac:pol:90\"\n\t\tlimit rate 10/second burst 20 packets log prefix \"FAC:FWD:D LAB \" comment \"fac:log:fwd-default\"\n\t\tcounter packets 0 bytes 0 drop comment \"fac:sys:fwd-default\"\n\t}\n}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "hooks": [
+     "input",
+     "forward",
+     "output",
+     "prerouting",
+     "postrouting"
+    ],
+    "before_est": 8,
+    "order": [
+     "fac:ips:block-src",
+     "fac:ips:block-dst",
+     "fac:ips:cut",
+     "fac:sys:est",
+     "fac:sys:invalid",
+     "fac:sys:no-syn",
+     "fac:pol:10",
+     "fac:pol:20",
+     "fac:pol:30",
+     "fac:pol:90",
+     "fac:sys:fwd-default"
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "05-12": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\tchain forward {\n\t\ttype filter hook forward priority filter; policy drop;\n\t\tct direction original jump app_control comment \"fac:app:jump\"\n\t\tiifname { \"ens34\", \"ens35\" } tcp dport 853 counter packets 0 bytes 0 reject with tcp reset comment \"fac:dns:dot-block\"\n\t\tiifname { \"ens34\", \"ens35\" } udp dport 853 counter packets 0 bytes 0 reject comment \"fac:dns:doq-block\"\n\t\tip saddr @fac_block4 counter packets 0 bytes 0 drop comment \"fac:ips:block-src\"\n\t\tip daddr @fac_block4 counter packets 0 bytes 0 drop comment \"fac:ips:block-dst\"\n\t\tip saddr . ip daddr @fac_cut4 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tip daddr . ip saddr @fac_cut4 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tip6 saddr @fac_block6 counter packets 0 bytes 0 drop comment \"fac:ips:block-src\"\n\t\tip6 daddr @fac_block6 counter packets 0 bytes 0 drop comment \"fac:ips:block-dst\"\n\t\tip6 saddr . ip6 daddr @fac_cut6 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tip6 daddr . ip6 saddr @fac_cut6 counter packets 0 bytes 0 drop comment \"fac:ips:cut\"\n\t\tct state established,related counter packets 0 bytes 0 accept comment \"fac:sys:est\"\n\t\tct state invalid counter packets 0 bytes 0 drop comment \"fac:sys:invalid\"\n\t\tct state new tcp flags != syn / fin,syn,rst,ack counter packets 0 bytes 0 drop comment \"fac:sys:no-syn\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 tcp dport { 22, 80, 8080 } counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 limit rate 10/second burst 20 packets log prefix \"FAC:P30:A LAB \" comment \"fac:log:30\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" limit rate 10/second burst 20 packets log prefix \"FAC:P90:D LAB \" comment \"fac:log:90\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 0 bytes 0 drop comment \"fac:pol:90\"\n\t\tlimit rate 10/second burst 20 packets log prefix \"FAC:FWD:D LAB \" comment \"fac:log:fwd-default\"\n\t\tcounter packets 0 bytes 0 drop comment \"fac:sys:fwd-default\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "head": [
+     "fac:app:jump",
+     "fac:dns:dot-block",
+     "fac:dns:doq-block",
+     "fac:ips:block-src"
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

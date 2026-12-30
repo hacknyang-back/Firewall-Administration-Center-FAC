@@ -42,7 +42,7 @@ LABS = [
     "first-ping", "default-deny", "policy-order", "masquerade", "port-forward",
     "dns-policy", "http-vhost", "ip-vs-name", "tls-sni", "egress-c2",
     "dmz-least-priv", "shadow-hunt", "udp-state", "bulk-baseline", "find-the-rule", "broken-office",
-    "first-policy", "zone-isolation", "drop-vs-reject", "stateful", "sim-vs-real",
+    "first-policy", "zone-isolation", "drop-vs-reject", "stateful", "sim-vs-real", "two-tables",
 ]
 
 
@@ -204,3 +204,30 @@ def test_a_failed_capture_is_shown_as_a_failure(server, browser):
     st = _press(pg, 2)
     assert "permission denied" in st.locator(".edu-error").inner_text() and st.locator(".edu-verdict.is-ok").count() == 0
     ctx.close()
+
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 7])
+def test_academy_unit_15_sends_the_same_packet_now(server, browser, n):
+    """The course's comparison: what the Lab answers now is what is stored, and no practice draft stays behind."""
+    pg = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    pg.add_init_script("localStorage.setItem('fac.lang', 'ko')")
+    pg.goto(server + "/#/academy/15")
+    pg.locator(".ac-tabs button").nth(n - 1).click()
+    pg.locator("input[name$='-res']").first.check()
+    pg.locator("input[name$='-why']").first.check()
+    pg.locator(".ac-col.is-mine .is-primary").click()
+    cols = pg.locator(".ac-four .ac-verdict")
+    stored = cols.all_inner_texts()
+    rules = set(re.findall(r"fac:(?:pol|nat|app|sys:fwd)[^ ]*", pg.locator(".ac-col.is-evid").inner_text()))
+    pg.locator(".ac-after button", has_text="지금 Lab에서").click()
+    build = pg.locator(".ac-after button", has_text="실습망 만들기")
+    live = pg.locator(".ac-col.is-evid .ac-src", has_text="지금 Lab에서 읽은 결과")
+    build.or_(live).first.wait_for(timeout=60000)
+    if build.count():
+        build.click()
+        live.wait_for(timeout=90000)
+    assert cols.all_inner_texts() == stored
+    assert set(re.findall(r"fac:(?:pol|nat|app|sys:fwd)[^ ]*", pg.locator(".ac-col.is-evid").inner_text())) == rules
+    assert _get(server, "/config/draft")["active"] is False
+    pg.context.close()

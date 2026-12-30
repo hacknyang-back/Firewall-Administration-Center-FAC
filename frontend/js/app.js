@@ -33,6 +33,7 @@ const NAV = [
 ];
 const ROUTES = {};
 NAV.forEach(([group, items]) => items.forEach(([path, ic, mod, fn]) => { ROUTES[path] = { path, ic, mod, fn, group }; }));
+ROUTES.academy = { path: 'academy', edu: './edu/academy.js', fn: 'renderAcademy', group: 'edu' };
 ROUTES.easy = { path: 'easy', edu: './edu/easy.js', fn: 'renderEasyCenter', group: 'edu' };
 ROUTES.learn = { path: 'learn', edu: './edu/learning.js', fn: 'renderLearningCenter', group: 'edu' };
 
@@ -68,7 +69,7 @@ export function facAdapter(main, actions = []) {
   return {
     brand: { family: 'HackNyang', name: 'FAC Aegis', href: '#/dashboard', mascot: { src: CAT, alt: t('app.name') } },
     nav: [
-      { id: 'edu', label: t('nav.edu'), icon: navIcon(SECTION_ICON.edu), items: [item('easy', 'easy'), item('learn', 'learn')] },
+      { id: 'edu', label: t('nav.edu'), icon: navIcon(SECTION_ICON.edu), items: [item('academy', 'academy'), item('easy', 'easy'), item('learn', 'learn')] },
       ...NAV.map(([g, items]) => ({ id: g, label: t('nav.' + g), icon: navIcon(SECTION_ICON[g]), items: items.map(([p, ic]) => item(p, ic)) })),
     ],
     search: { label: t('cmdk.placeholder'), shortcut: 'k', onOpen: openPalette },
@@ -295,7 +296,7 @@ async function route() {
 function openPalette() {
   if (document.querySelector('.cmdk')) return;
   const items = [...NAV.flatMap(([g, list]) => list.map(([p, ic]) => ({ p, ic, label: t('page.' + p), group: t('nav.' + g) }))),
-    { p: 'easy', ic: 'easy', label: t('page.easy'), group: t('nav.edu') }, { p: 'learn', ic: 'learn', label: t('page.learn'), group: t('nav.edu') }];
+    { p: 'academy', ic: 'academy', label: t('page.academy'), group: t('nav.edu') }, { p: 'easy', ic: 'easy', label: t('page.easy'), group: t('nav.edu') }, { p: 'learn', ic: 'learn', label: t('page.learn'), group: t('nav.edu') }];
   let hl = 0, shown = items;
   const input = h('input', { type: 'search', placeholder: t('cmdk.placeholder'), 'aria-label': t('cmdk.placeholder'), autocomplete: 'off' });
   const list = h('ul', { role: 'listbox' });

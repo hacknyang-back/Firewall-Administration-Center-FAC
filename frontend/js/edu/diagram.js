@@ -3,12 +3,14 @@
  * spec = {
  *   w, h,                                   // viewBox
  *   boxes: [{ id, x, y, w, h, label, sub, kind, tone }],   // label/sub: string | {ko,en}
- *   lines: [[x1, y1, x2, y2, 'dash'?]],
+ *   lines: [[x1, y1, x2, y2, 'dash'?, id?]],        // frame.on: [ids] lights lines
  *   frames: [{ cap, pkt: {x, y, text, tone} | null, hl: [ids], deny: [ids], ok: [ids],
  *              subs: { id: text }, marks: [{ x, y, text, tone }] }],
  * }
  *   table: { title, cols: [..] }            // optional side panel (state table, header fields...)
  *   frame.table: { rows: [[..]], hl: [rowIdx], changed: [[r, c]], note }   // panel content for this frame
+ *   notes: [[x, y, text]]                   // fixed small text
+ *   pick: true                              // a map: every frame has a name; its button, or the box with `go: frame`, shows it
  * Controls: restart / previous / play-pause / next, a scrubber (range input),
  * keyboard (←/→ step, Space play/pause, Home/End) and clickable frame dots.
  * The packet glides between frames with a CSS transition (disabled for
@@ -21,7 +23,9 @@ const CW = 6.7; // approx. mono glyph width at 11px
 export function diagramPlayer(spec, lang) {
   const t = (o) => L(o, lang);
   const svg = s('svg.edu-dg', { viewBox: `0 0 ${spec.w} ${spec.h}`, role: 'img', 'aria-label': t(spec.title || UI.diagram) });
-  (spec.lines || []).forEach(([x1, y1, x2, y2, st]) => svg.appendChild(s('line.edu-dg-line', { x1, y1, x2, y2, class: st === 'dash' ? 'is-dash' : '' })));
+  const lineEls = {};
+  (spec.lines || []).forEach(([x1, y1, x2, y2, st, id]) => { const el = s('line.edu-dg-line', { x1, y1, x2, y2, class: st === 'dash' ? 'is-dash' : '' }); if (id) lineEls[id] = el; svg.appendChild(el); });
+  (spec.notes || []).forEach(([x, y, text]) => svg.appendChild(s('text.edu-dg-sub', { x, y }, t(text))));
   const boxEls = {}, subEls = {}, baseSub = {};
   for (const b of spec.boxes || []) {
     const hasSub = b.sub != null;
@@ -32,6 +36,7 @@ export function diagramPlayer(spec, lang) {
       const st = s('text.edu-dg-sub', { x: b.kind === 'row' ? 12 : b.w / 2, y: b.h / 2 + 13, 'text-anchor': b.kind === 'row' ? 'start' : 'middle' }, t(b.sub));
       g.appendChild(st); subEls[b.id] = st; baseSub[b.id] = b.sub;
     }
+    if (b.go != null) { g.classList.add('is-pick'); g.addEventListener('click', () => { stop(); go(b.go); }); }
     boxEls[b.id] = g; svg.appendChild(g);
   }
   const marks = s('g.edu-dg-marks');
@@ -45,7 +50,7 @@ export function diagramPlayer(spec, lang) {
   const scrub = h('input.edu-dg-scrub', { type: 'range', min: 0, max: spec.frames.length - 1, value: 0, step: 1, 'aria-label': t({ ko: '장면 이동', en: 'Scrub frames' }),
     oninput: () => { stop(); go(+scrub.value); } });
   const counter = h('span.edu-dg-count');
-  const dots = h('div.edu-dg-dots', spec.frames.map((_, i) => h('button', { 'aria-label': `${i + 1}`, onclick: () => { stop(); go(i); } })));
+  const dots = h('div', { class: spec.pick ? 'edu-dg-picks' : 'edu-dg-dots' }, spec.frames.map((f, i) => h('button', { class: spec.pick ? 'edu-chip-btn' : '', 'aria-label': spec.pick ? null : `${i + 1}`, onclick: () => { stop(); go(i); } }, spec.pick ? t(f.name) : null)));
   let i = 0, timer = null;
 
   function go(n) {
@@ -56,6 +61,7 @@ export function diagramPlayer(spec, lang) {
       g.classList.toggle('is-deny', (f.deny || []).includes(id));
       g.classList.toggle('is-ok', (f.ok || []).includes(id));
     }
+    for (const [id, el] of Object.entries(lineEls)) el.classList.toggle('is-on', (f.on || []).includes(id));
     for (const [id, el] of Object.entries(subEls)) {
       const v = f.subs && f.subs[id] != null ? f.subs[id] : baseSub[id];
       el.textContent = t(v);
@@ -75,7 +81,7 @@ export function diagramPlayer(spec, lang) {
       s('text', { 'text-anchor': m.anchor || 'middle' }, t(m.text)))));
     cap.replaceChildren(...rich(t(f.cap)));
     counter.textContent = `${i + 1} / ${spec.frames.length}`;
-    [...dots.children].forEach((d, k) => d.classList.toggle('is-on', k === i));
+    [...dots.children].forEach((d, k) => { d.classList.toggle('is-on', k === i); if (spec.pick) d.setAttribute('aria-pressed', String(k === i)); });
     prevB.disabled = i === 0; nextB.disabled = i === spec.frames.length - 1;
     scrub.value = String(i);
     if (tbl) renderTable(f.table || {});
@@ -105,7 +111,7 @@ export function diagramPlayer(spec, lang) {
   const el = h('figure.edu-dg-wrap', { tabindex: '0', 'aria-label': t(spec.title || UI.diagram), class: tbl ? 'has-table' : '' },
     h('div.edu-dg-body', h('div.edu-dg-stage', svg), tbl),
     h('figcaption.edu-dg-panel',
-      h('div.edu-dg-ctrl', restartB, prevB, playB, nextB, counter, scrub, dots),
+      spec.pick ? dots : h('div.edu-dg-ctrl', restartB, prevB, playB, nextB, counter, scrub, dots),
       cap));
   el.addEventListener('keydown', (e) => {
     if (e.target === scrub) return;
@@ -116,5 +122,17 @@ export function diagramPlayer(spec, lang) {
     if (e.key === ' ' && e.target === el) { e.preventDefault(); timer ? stop() : play(); }
   });
   go(0);
-  return { el, stop };
+  return { el, stop, next: () => { stop(); go(i + 1); }, prev: () => { stop(); go(i - 1); } };
+}
+
+/** several diagrams behind one row of buttons (e.g. the three packet paths). items: [{ label, spec }] */
+export function diagramTabs(items, lang) {
+  const players = items.map((x) => diagramPlayer(x.spec, lang));
+  const btns = items.map((x, n) => h('button.edu-chip-btn', { role: 'tab', onclick: () => show(n) }, L(x.label, lang)));
+  const stage = h('div');
+  const el = h('div.edu-dg-tabs', h('div.edu-dg-tablist', { role: 'tablist' }, btns), stage);
+  let on = 0;
+  function show(n) { players[on].stop(); on = n; btns.forEach((b, k) => { b.classList.toggle('is-on', k === n); b.setAttribute('aria-selected', String(k === n)); }); stage.replaceChildren(players[n].el); }
+  show(0);
+  return { el, stop: () => players.forEach((p) => p.stop()), next: () => players[on].next(), prev: () => players[on].prev() };
 }

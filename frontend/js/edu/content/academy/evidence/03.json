@@ -1,0 +1,310 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "03",
+ "examples": {
+  "03-01": {
+   "kind": "ok",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "iptables -V",
+     "out": "iptables v1.8.7 (nf_tables)",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-legacy -V",
+     "out": "iptables v1.8.7 (legacy)",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "update-alternatives --display iptables",
+     "out": "  link currently points to /usr/sbin/iptables-nft\n/usr/sbin/iptables-legacy - priority 10\n/usr/sbin/iptables-nft - priority 20",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "iptables_backend": "nf_tables",
+    "legacy_backend": "legacy",
+    "default": "iptables-nft"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "03-02": {
+   "kind": "ok",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "iptables-nft -A FORWARD -p tcp --dport 22 -j DROP",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables -S FORWARD",
+     "out": "-P FORWARD ACCEPT\n-A FORWARD -p tcp -m tcp --dport 22 -j DROP",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table ip filter {\n\tchain FORWARD {\n\t\ttype filter hook forward priority filter; policy accept;\n\t\tmeta l4proto tcp tcp dport 22 counter packets 0 bytes 0 drop\n\t}\n}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "same_rule_in_nft": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "03-03": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-legacy -A FORWARD -p tcp --dport 80 -j DROP",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-legacy -S FORWARD",
+     "out": "-P FORWARD ACCEPT\n-A FORWARD -p tcp -m tcp --dport 80 -j DROP",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "before": "pass",
+    "after": "blocked",
+    "nft_shows_nothing": true,
+    "legacy_shows_it": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "03-04": {
+   "kind": "ok",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "iptables-translate -A FORWARD -p tcp --dport 22 -j DROP",
+     "out": "nft add rule ip filter FORWARD tcp dport 22 counter drop",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-translate -t nat -A POSTROUTING -o ens33 -j MASQUERADE",
+     "out": "nft add rule ip nat POSTROUTING oifname \"ens33\" counter masquerade ",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-translate -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
+     "out": "nft add rule ip filter FORWARD ct state related,established counter accept",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "rule": "tcp dport 22 counter drop",
+    "nat": "counter masquerade",
+    "state": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "03-05": {
+   "kind": "ok",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "iptables-nft -A FORWARD -p tcp --dport 22 -j DROP",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-legacy -A FORWARD -p tcp --dport 23 -j DROP",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table inet mine",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet mine through { type filter hook forward priority 0; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet mine through tcp dport 25 drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table ip filter {\n\tchain FORWARD {\n\t\ttype filter hook forward priority filter; policy accept;\n\t\tmeta l4proto tcp tcp dport 22 counter packets 0 bytes 0 drop\n\t}\n}\ntable inet mine {\n\tchain through {\n\t\ttype filter hook forward priority filter; policy accept;\n\t\ttcp dport 25 drop\n\t}\n}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-nft -S",
+     "out": "-P INPUT ACCEPT\n-P FORWARD ACCEPT\n-P OUTPUT ACCEPT\n-A FORWARD -p tcp -m tcp --dport 22 -j DROP\n# Warning: iptables-legacy tables present, use iptables-legacy to see them",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-legacy -S",
+     "out": "-P INPUT ACCEPT\n-P FORWARD ACCEPT\n-P OUTPUT ACCEPT\n-A FORWARD -p tcp -m tcp --dport 23 -j DROP",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "nft_ruleset": [
+     22,
+     25
+    ],
+    "iptables_nft": [
+     22
+    ],
+    "iptables_legacy": [
+     23
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "03-06": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft list tables",
+     "out": "table inet fac",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "table inet fac {\n\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n\tchain forward {\n\t\ttype filter hook forward priority filter; policy drop;\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\tchain output {\n\t\ttype filter hook output priority filter; policy accept;\n\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n\t\tmeta nfproto ipv4 iifname \"ens33\" tcp dport 80 counter packets 0 bytes 0 dnat ip to 172.16.10.10:8080 comment \"fac:nat:100\"\n\tchain postrouting {\n\t\ttype nat hook postrouting priority srcnat; policy accept;\n\t\toifname \"ens33\" ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } counter packets 0 bytes 0 masquerade comment \"fac:nat:200\"",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "iptables-nft -S",
+     "out": "-P INPUT ACCEPT\n-P FORWARD ACCEPT\n-P OUTPUT ACCEPT",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "tables": [
+     "inet fac"
+    ],
+    "policy10": true,
+    "iptables_shows_fac": false
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "03-07": {
+   "kind": "fail",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "Error: No such file or directory\nlist table inet fac\n                ^^^",
+     "rc": 1
+    }
+   ],
+   "facts": {
+    "rc": 1
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}
