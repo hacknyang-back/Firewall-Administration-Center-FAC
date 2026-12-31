@@ -380,7 +380,7 @@ def test_academy_results_hold_nothing_of_the_machine_they_were_measured_on():
     """The repository is public: only the addresses of the exercise networks, no home, no user or host name."""
     import ipaddress
     ok = [ipaddress.ip_network(n) for n in ("192.168.10.0/24", "203.0.113.0/24", "198.51.100.0/24", "192.0.2.0/24", "172.16.10.0/24", "127.0.0.0/8", "0.0.0.0/32",
-                                                "10.0.0.0/32", "172.16.0.0/32", "192.168.0.0/32")]       # the last three: names of the private ranges
+                                                "10.99.0.0/24", "10.0.0.0/32", "172.16.0.0/32", "192.168.0.0/32")]       # 10.99.0: the VPN of the Practice Lab; the last three: names of the private ranges
     for f in (ACADEMY / "evidence").glob("*.json"):
         text = f.read_text(encoding="utf-8")
         for a in set(re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", text)):
@@ -407,3 +407,32 @@ def test_academy_never_uses_the_answer_sheet():
     for d, pat in ((ROOT / "frontend" / "js", "*.js"), (ROOT / "backend" / "fac", "*.py")):
         for f in d.rglob(pat):
             assert "oracle.py" not in f.read_text(encoding="utf-8") and "import oracle" not in f.read_text(encoding="utf-8"), f
+
+
+def test_measured_numbers_in_the_text_of_unit_13_are_the_stored_ones():
+    """The unit talks about its own measurements. After a new measurement the sentences have to follow."""
+    text = (ACADEMY / "u13.js").read_text(encoding="utf-8")
+    data = {k: v.get("data") for k, v in json.loads((ACADEMY / "evidence/13.json").read_text(encoding="utf-8"))["examples"].items()}
+    speeds = data["13-01"]["mbps"]["during"] + [data["13-04"]["mbps"][k] for k in ("backup alone", "work", "backup")] + [data["13-05"]["mbps"]]
+    for n in speeds:
+        assert f"{n:.2f}" in text, n
+    for ident, said in (("13-02", 800), ("13-03", 3)):
+        assert abs(data[ident]["avg_ms"] - said) < said * 0.1, (ident, data[ident]["avg_ms"])
+
+
+def test_a_command_shown_twice_says_what_changed_in_between(academy):
+    """The same command with another result, and the step that made the difference is not on the page: a line over it has to say it."""
+    bad = []
+    for u, page in academy["units"].items():
+        f = ACADEMY / f"evidence/{u}.json"
+        steps = {k: v["steps"] for k, v in json.loads(f.read_text(encoding="utf-8"))["examples"].items()} if f.exists() else {}
+        for _, b in _walk(page):
+            if not isinstance(b, dict) or b.get("ex") not in steps or not b.get("only"):
+                continue
+            last = {}
+            for n in b["only"]:
+                cmd = steps[b["ex"]][n]["cmd"]
+                if cmd in last and set(range(last[cmd], n)) - set(b["only"]) and not any(str(k) in b.get("when", {}) for k in range(last[cmd] + 1, n + 1)):
+                    bad.append((b["ex"], n))
+                last[cmd] = n
+    assert bad == []

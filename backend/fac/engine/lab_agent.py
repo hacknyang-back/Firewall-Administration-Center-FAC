@@ -60,6 +60,7 @@ def _handle_tcp(c, addr, name, port):
                          "user_agent": hdr.get("user-agent")})
             if path.startswith("/bulk"):
                 body = b"x" * (4 * 1024 * 1024)
+                c.settimeout(30)        # the 0.4 s above are for reading; sendall() would give up in the middle of a slow (shaped) download
                 c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "
                           + str(len(body)).encode() + b"\r\nConnection: close\r\n\r\n" + body)
                 return

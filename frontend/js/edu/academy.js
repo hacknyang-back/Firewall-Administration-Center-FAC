@@ -210,6 +210,7 @@ function termStep(s, b, c) {
   const some = hit.length ? hit : lines;                         // a filter meant for another step must not turn a result into "no output"
   const cut = some.length < lines.length;
   return h('div.ac-step',
+    s.when ? h('p.ac-when', rich(t(s.when))) : null,
     h('p.ac-does', h('b', t(S.does)), ' ', ...rich(t(doesOf(s.cmd)))),
     h('div.edu-term.ac-term',
       h('div.ac-cmd', h('span.edu-term-ps', `${t(AT[s.at])}#`), h('code', s.cmd), copyBtn(s.cmd, c)),
@@ -218,12 +219,12 @@ function termStep(s, b, c) {
     cut ? h('details.ac-mini', h('summary', t(S.full)), h('pre.edu-code', draw(lines))) : null);
 }
 
-/** one measured example. b: { ex, h?, says, tone?, show?, hl?, only? (indexes of the steps to show) } */
+/** one measured example. b: { ex, h?, says, tone?, show?, hl?, only? (indexes of the steps to show), when? { index: text over that step } } */
 function command(b, c) {
   const { t, ev } = c;
   const x = ev && ev[b.ex];
   if (!x) return h('p.edu-callout.is-warn', `${t(S.lost)} (${b.ex})`);
-  const shown = x.steps.filter((s, n) => !s.fold && (!b.only || b.only.includes(n)));
+  const shown = x.steps.map((s, n) => (b.when && b.when[n] ? { ...s, when: b.when[n] } : s)).filter((s, n) => !s.fold && (!b.only || b.only.includes(n)));
   const prep = x.steps.filter((s, n) => s.fold || (b.only && !b.only.includes(n)));
   const seen = new Set();
   const opts = shown.flatMap((s) => optionsOf(s.cmd)).filter(([k]) => !seen.has(k) && seen.add(k));

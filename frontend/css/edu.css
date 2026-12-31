@@ -899,6 +899,7 @@ select.edu-input { font-family: var(--font-ui); font-weight: 500; min-width: 0; 
 .ac-ex h3 { font-size: 15px; }
 .ac-ex.is-ok .ac-mark { color: var(--ok); } .ac-ex.is-bad .ac-mark { color: var(--deny); }
 .ac-step { display: grid; gap: 4px; min-width: 0; }
+.ac-when { font-weight: 650; font-size: 14px; }
 .ac-does { font-size: 13.5px; color: var(--text-2); } .ac-does b { color: var(--text); font-weight: 650; }
 .ac-term { border-radius: 9px; }
 .ac-cmd { display: flex; align-items: flex-start; gap: 0; padding: 7px 10px; background: rgba(255, 255, 255, .05); }

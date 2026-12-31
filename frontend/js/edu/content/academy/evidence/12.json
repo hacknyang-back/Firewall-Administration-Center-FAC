@@ -1,0 +1,273 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "12",
+ "examples": {
+  "12-01": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "road",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "nc: connect to 192.168.10.10 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "fw",
+     "cmd": "wg show wg0",
+     "out": "interface: wg0\n  listening port: 51820\n  endpoint: 203.0.113.80:51336\n  allowed ips: 10.99.0.2/32\n  latest handshake: 3 seconds ago\n  transfer: 372 B received, 92 B sent",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tcounter packets 2 bytes 120 drop comment \"fac:sys:fwd-default\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "handshake": true,
+    "inside": "blocked"
+   },
+   "data": {
+    "wireguard": "kernel"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "12-02": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "road",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "Connection to 192.168.10.10 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "wg show wg0",
+     "out": "interface: wg0\n  listening port: 51820\n  endpoint: 203.0.113.80:55249\n  allowed ips: 10.99.0.2/32\n  latest handshake: 1 second ago\n  transfer: 628 B received, 476 B sent",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "road",
+     "cmd": "nc -v -z -w 2 192.168.10.10 80",
+     "out": "nc: connect to 192.168.10.10 port 80 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"wg0\" oifname \"ens34\" tcp dport 22 counter packets 1 bytes 60 accept comment \"fac:pol:5\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "handshake": true,
+    "ssh": "pass",
+    "web": "blocked",
+    "counted": true
+   },
+   "data": {
+    "wireguard": "kernel"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "12-03": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "road",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "Connection to 192.168.10.10 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -t -c 4 -i ens33 'udp port 51820'",
+     "out": "IP 203.0.113.80.36025 > 203.0.113.1.51820: UDP, length 96\nIP 203.0.113.1.51820 > 203.0.113.80.36025: UDP, length 96\nIP 203.0.113.80.36025 > 203.0.113.1.51820: UDP, length 96\nIP 203.0.113.80.36025 > 203.0.113.1.51820: UDP, length 96",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -t -c 3 -i wg0 'tcp port 22'",
+     "out": "IP 10.99.0.2.48220 > 192.168.10.10.22: Flags [S], seq 39357492, win 64860, length 0\nIP 192.168.10.10.22 > 10.99.0.2.48220: Flags [S.], seq 4147913855, ack 39357493, win 65160, length 0\nIP 10.99.0.2.48220 > 192.168.10.10.22: Flags [.], ack 1, win 507, length 0",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "outside_udp": true,
+    "outside_reads_inside": false,
+    "inside_plain": true
+   },
+   "data": {
+    "wireguard": "kernel"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "12-04": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "road",
+     "cmd": "ip route",
+     "out": "default via 203.0.113.50 dev eth0 \n10.99.0.0/24 dev wgroad proto 251 scope link \n172.16.10.0/24 dev wgroad proto 251 scope link \n192.168.10.0/24 dev wgroad proto 251 scope link \n203.0.113.0/24 dev eth0 proto kernel scope link src 203.0.113.80 ",
+     "rc": 0
+    },
+    {
+     "at": "road",
+     "cmd": "ip route get 192.168.10.10",
+     "out": "192.168.10.10 dev wgroad src 10.99.0.2 uid 0 \n    cache ",
+     "rc": 0
+    },
+    {
+     "at": "road",
+     "cmd": "ip route get 203.0.113.60",
+     "out": "203.0.113.60 dev eth0 src 203.0.113.80 uid 0 \n    cache ",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "office": "wgroad",
+    "internet": "eth0"
+   },
+   "data": {
+    "wireguard": "kernel"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "12-05": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "wg show wg0",
+     "out": "  allowed ips: 10.99.0.2/32",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "road",
+     "cmd": "ping -c 1 -W 1 -I 10.99.0.2 192.168.10.10",
+     "out": "PING 192.168.10.10 (192.168.10.10) from 10.99.0.2 : 56(84) bytes of data.\n64 bytes from 192.168.10.10: icmp_seq=1 ttl=63 time=0.432 ms\n1 packets transmitted, 1 received, 0% packet loss, time 0ms",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "road",
+     "cmd": "ip addr add 10.99.0.77/32 dev wgroad",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "road",
+     "cmd": "ping -c 1 -W 1 -I 10.99.0.77 192.168.10.10",
+     "out": "PING 192.168.10.10 (192.168.10.10) from 10.99.0.77 : 56(84) bytes of data.\n1 packets transmitted, 0 received, 100% packet loss, time 0ms",
+     "rc": 1,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "own": "pass",
+    "other": "blocked",
+    "policy_saw_it": false
+   },
+   "data": {
+    "wireguard": "kernel"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "12-06": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "road",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "nc: connect to 192.168.10.10 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "road",
+     "cmd": "wg show wgroad",
+     "out": "interface: wgroad\n  listening port: 55342\n  endpoint: 203.0.113.1:51820\n  allowed ips: 10.99.0.0/24, 192.168.10.0/24, 172.16.10.0/24\n  transfer: 0 B received, 148 B sent",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "wg show wg0",
+     "out": "interface: wg0\n  listening port: 51820",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "handshake": false,
+    "inside": "blocked"
+   },
+   "data": {
+    "wireguard": "kernel"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

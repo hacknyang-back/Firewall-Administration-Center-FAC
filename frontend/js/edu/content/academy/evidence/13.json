@@ -1,0 +1,299 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "13",
+ "examples": {
+  "13-01": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' http://203.0.113.60:80/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "3651.19 Mbit/s",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tc class show dev ens34",
+     "out": "class htb 1:99 parent 1:1 leaf 99: prio 7 rate 1Mbit ceil 10Mbit burst 1600b cburst 1600b \nclass htb 1:1 root rate 10Mbit ceil 10Mbit burst 1600b cburst 1600b \nclass htb 1:a parent 1:1 leaf a: prio 4 rate 6Mbit ceil 10Mbit burst 1600b cburst 1600b ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' http://203.0.113.60:80/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "9.55 Mbit/s",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tc -s qdisc show dev ens34",
+     "out": "qdisc htb 1: root refcnt 129 r2q 10 default 0x99 direct_packets_stat 1 direct_qlen 1000\n Sent 13158015 bytes 8707 pkt (dropped 126, overlimits 4455 requeues 0) \nqdisc fq_codel a: parent 1:a limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 \n Sent 13157775 bytes 8705 pkt (dropped 126, overlimits 0 requeues 0) \nqdisc fq_codel 99: parent 1:99 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 \n Sent 150 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) ",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' http://203.0.113.60:80/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "9284.57 Mbit/s",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "before": true,
+    "during": true,
+    "after": true
+   },
+   "data": {
+    "mbps": {
+     "before": 3651.19,
+     "during": [
+      9.55,
+      9.57,
+      9.57
+     ],
+     "after": 9284.57
+    }
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "13-02": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "tc qdisc show dev ens34",
+     "out": "qdisc htb 1: root refcnt 129 r2q 10 default 0x99 direct_packets_stat 0 direct_qlen 1000\nqdisc pfifo a: parent 1:a limit 1000p\nqdisc pfifo 99: parent 1:99 limit 1000p",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -q -c 10 -i 0.2 203.0.113.60",
+     "out": "10 packets transmitted, 10 received, 0% packet loss, time 1834ms\nrtt min/avg/max/mdev = 180.508/800.728/1038.056/295.892 ms, pipe 6",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "waits": true
+   },
+   "data": {
+    "avg_ms": 800.728
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "13-03": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "tc qdisc show dev ens34",
+     "out": "qdisc htb 1: root refcnt 129 r2q 10 default 0x99 direct_packets_stat 0 direct_qlen 1000\nqdisc fq_codel a: parent 1:a limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 \nqdisc fq_codel 99: parent 1:99 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -q -c 10 -i 0.2 203.0.113.60",
+     "out": "10 packets transmitted, 10 received, 0% packet loss, time 1808ms\nrtt min/avg/max/mdev = 0.539/2.886/5.162/1.436 ms",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "waits": false
+   },
+   "data": {
+    "avg_ms": 2.886
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "13-04": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "tc class show dev ens34",
+     "out": "class htb 1:99 parent 1:1 leaf 99: prio 7 rate 1Mbit ceil 10Mbit burst 1600b cburst 1600b \nclass htb 1:1 root rate 10Mbit ceil 10Mbit burst 1600b cburst 1600b \nclass htb 1:a parent 1:1 leaf a: prio 1 rate 8Mbit ceil 10Mbit burst 1600b cburst 1600b \nclass htb 1:b parent 1:1 leaf b: prio 5 rate 1Mbit ceil 10Mbit burst 1600b cburst 1600b ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' -m 3 http://203.0.113.60:443/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "9.54 Mbit/s",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' -m 3 http://203.0.113.60:80/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "8.57 Mbit/s",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' -m 3 http://203.0.113.60:443/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "0.95 Mbit/s",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "important": "more",
+    "sum_is_limit": true
+   },
+   "data": {
+    "mbps": {
+     "backup alone": 9.54,
+     "work": 8.57,
+     "backup": 0.95
+    }
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "13-05": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "tc qdisc add dev ens33 handle ffff: ingress",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tc filter add dev ens33 parent ffff: matchall action police rate 10mbit burst 100k conform-exceed drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' http://203.0.113.60:80/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "4.03 Mbit/s",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tc -s filter show dev ens33 parent ffff:",
+     "out": "\taction order 1:  police 0x1 rate 10Mbit burst 100Kb mtu 2Kb action drop overhead 0b \n\tSent 5343615 bytes 3649 pkt (dropped 159, overlimits 159 requeues 0) ",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "limited": true,
+    "dropped": true
+   },
+   "data": {
+    "mbps": 4.03
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "13-06": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "tc qdisc show",
+     "out": "qdisc htb 1: dev ens33 root refcnt 129 r2q 10 default 0x99 direct_packets_stat 0 direct_qlen 1000\nqdisc fq_codel 99: dev ens33 parent 1:99 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 \nqdisc ingress ffff: dev ens33 parent ffff:fff1 ---------------- \nqdisc htb 1: dev ifbens33 root refcnt 2 r2q 10 default 0x99 direct_packets_stat 0 direct_qlen 32\nqdisc fq_codel 99: dev ifbens33 parent 1:99 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 ",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null -w '%{speed_download}' http://203.0.113.60:80/bulk | awk '{printf \"%.2f Mbit/s\\n\", $1*8/1000000}'",
+     "out": "9.57 Mbit/s",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "limited": true,
+    "ifb": true
+   },
+   "data": {
+    "mbps": 9.57
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "13-07": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -o /dev/null http://203.0.113.60/",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -v -t -c 1 -i ens34 'src port 80'",
+     "out": "IP (tos 0xb8, ttl 63, id 0, offset 0, flags [DF], proto TCP (6), length 60) 203.0.113.60.80 > 192.168.10.10.59716: Flags [S.], seq 2870469359, ack 1882510346, win 65160, length 0",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "marked": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}
