@@ -6,7 +6,7 @@
 
 | 구분 | 상태 |
 | --- | --- |
-| **v0.7.0** | 소유자가 화면을 보고 발행을 승인함(2026-12-31). 발행했는지는 [릴리스 목록](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases)이 기준 |
+| **v0.7.0** | [정식 릴리스](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.7.0) 발행 (2026-12-31). 공개된 파일을 새로 받아 확인함 |
 | 교육 과정 19단원, 저장한 예제 118개, 실습 31개, 자동 시험 | 통과 ([VERIFICATION.md](VERIFICATION.md#v070-검증-2026-12-31)) |
 | 정답지 채점, 공격 채점, 깨 보기 | 모두 0 |
 | 진짜 호스트: 새 설치, 적용과 자동 복구, 강제 종료, 올리기, 제거 | 일회용 우분투 22.04와 24.04에서 확인 |
