@@ -73,6 +73,8 @@ export function decisive(hits) {
 
 const toolProto = { icmp: 'icmp', ping: 'icmp', tcp: 'tcp', udp: 'udp', http: 'tcp', tls: 'tcp', bulk: 'tcp', dns: 'udp' };
 
+let turn = Promise.resolve();            // the last withTempConfig of this tab
+
 export function makeKit(ctx, opts = {}) {
   const { api, lang } = ctx;
   const t = (o) => L(o, lang);
@@ -101,6 +103,14 @@ export function makeKit(ctx, opts = {}) {
     const site = siteOfIp(p.dst, p.port);
     const to = p.reply && p.reply.server ? p.reply.server : nodeOfIp(p.dst);
     k.topo.animate({ from: p.src, to, site, ok: p.reached, passed: p.reached || !!p.ct, label, replyLabel, rule: p.rule });
+  }
+
+  /** the lab two-tables puts in a table that stands for another program. Left half way, it would block packets here and nobody would know why */
+  let swept = labId === 'two-tables';
+  async function alone(again) {
+    if (swept && !again) return;
+    swept = true;
+    await api.del('/lab/other-table').catch(() => null);
   }
 
   const k = {
@@ -210,8 +220,15 @@ export function makeKit(ctx, opts = {}) {
     },
     /** edit the candidate config, then apply it to the lab */
     async change(fn) { await fn(k.cfg); return k.apply(); },
-    /** change config temporarily: always restores the exact previous candidate and re-applies it */
-    async withTempConfig(mutate, fn) {
+    /** change config temporarily: always restores the exact previous candidate and re-applies it. One at a time, also across pages:
+     *  a second one would take the temporary configuration of the first one for the real one */
+    withTempConfig(mutate, fn) {
+      const mine = turn.then(() => k.tempConfig(mutate, fn));
+      turn = mine.catch(() => null);
+      return mine;
+    },
+    async tempConfig(mutate, fn) {
+      await alone(true);
       const open = (await api.get('/config/draft')).active;
       const before = await k.config();
       const own = !store.get('eng.' + labId);
@@ -265,6 +282,7 @@ export function makeKit(ctx, opts = {}) {
     async probe(src, proto, dst, port) {
       const body = { src, proto, dst };
       if (proto !== 'icmp') body.port = port;
+      await alone();
       const p = norm(proto === 'icmp' ? 'icmp' : proto, await api.post('/lab/probe', body), { src, proto, dst, port });
       const lbl = proto === 'icmp' ? `icmp → ${dst}` : `${proto} → ${dst}:${port}`;
       const rl = p.reply && p.reply.seen_src ? (lang === 'ko' ? `응답 (서버가 본 출발지 ${p.reply.seen_src})` : `reply (server saw ${p.reply.seen_src})`) : (lang === 'ko' ? '응답' : 'reply');
@@ -274,24 +292,28 @@ export function makeKit(ctx, opts = {}) {
     async http(src, ip, o = {}) {
       const port = o.port || 80;
       const body = { src, ip, port, path: o.path || '/', host: o.host || undefined, user_agent: o.ua || undefined };
+      await alone();
       const p = norm('http', await api.post('/lab/http', body), { src, dst: ip, port, host: o.host || ip, path: body.path });
       p.http = { status: p.res.status, host: p.reply && p.reply.host, path: p.reply && p.reply.path, ua: p.reply && p.reply.user_agent, sentHost: o.host || ip };
       animate(p, `GET ${o.host || ip}${body.path}`, p.http.status ? `HTTP ${p.http.status}` : '');
       return p;
     },
     async dns(src, name, server = LAB_DNS) {
+      await alone();
       const p = norm('dns', await api.post('/lab/dns', { src, name, server }), { src, dst: server, port: 53, name });
       p.dns = { name, rcode: p.res.rcode, answers: p.res.answers || [], blocked: !!p.res.blocked, server };
       animate(p, `dns ${name}?`, p.dns.answers[0] ? `A ${p.dns.answers[0]}` : (p.dns.rcode || ''));
       return p;
     },
     async tls(src, ip, sni, port = 443) {
+      await alone();
       const p = norm('tls', await api.post('/lab/tls', { src, ip, sni, port }), { src, dst: ip, port, sni });
       p.tls = { sni, connected: !!p.res.connected, handshake: p.res.handshake };
       animate(p, `ClientHello SNI=${sni}`, lang === 'ko' ? '연결됨' : 'connected');
       return p;
     },
     async bulk(src, ip, seconds = 3, port = 80) {
+      await alone();
       const p = norm('bulk', await api.post('/lab/bulk', { src, ip, port, seconds }), { src, dst: ip, port });
       p.bulk = { bytes: p.res.bytes || 0, seconds: p.res.seconds, mbps: p.res.mbps };
       animate(p, `GET /bulk (${seconds}s)`, p.bulk.mbps ? `${p.bulk.mbps} Mbit/s` : '');

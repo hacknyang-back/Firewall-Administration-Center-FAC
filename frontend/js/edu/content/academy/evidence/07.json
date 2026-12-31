@@ -284,7 +284,12 @@
     }
    ],
    "facts": {
-    "keys": 7
+    "syn_sent": 120,
+    "established": 432000,
+    "time_wait": 120,
+    "udp": 30,
+    "udp_stream": 120,
+    "icmp": 30
    },
    "on": {
     "date": "2026-12-31",

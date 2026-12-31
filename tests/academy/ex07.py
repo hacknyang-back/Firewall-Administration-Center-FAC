@@ -99,12 +99,13 @@ def udp(e):
     e.fact(udp_unreplied="[UNREPLIED]" in a, udp_replied="answer" in b and "[UNREPLIED]" not in c and "dport=5353" in c)
 
 
-@example("07-05", keys=7)
+@example("07-05", syn_sent=120, established=432000, time_wait=120, udp=30, udp_stream=120, icmp=30)
 def timeouts(e):
     """The timeouts of this kernel, read, not remembered."""
     k = "nf_conntrack_"
     out = e.run("sysctl " + " ".join(f"net.netfilter.{k}{n}" for n in ("tcp_timeout_syn_sent", "tcp_timeout_established", "tcp_timeout_time_wait", "udp_timeout", "udp_timeout_stream", "icmp_timeout", "max"))).out
-    e.fact(keys=len([x for x in out.strip().split("\n") if " = " in x]))
+    v = {x.split(" = ")[0].split(k)[1].replace("tcp_timeout_", "").replace("_timeout", ""): int(x.split(" = ")[1]) for x in out.strip().split("\n") if " = " in x}
+    e.fact(**{n: v.get(n) for n in ("syn_sent", "established", "time_wait", "udp", "udp_stream", "icmp")})        # "max" depends on the memory of the machine
 
 
 @example("07-06", kind="answer", before="answer", after="answer", new="blocked", killed="no answer")

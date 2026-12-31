@@ -54,7 +54,7 @@ export default {
   ],
   mistake: {
     h: { ko: '`nft list ruleset`이 비어 있으니 방화벽이 없다고 말하기', en: 'Saying "no firewall" because `nft list ruleset` is empty' },
-    p: { ko: '옛 규칙은 `iptables-legacy -S`에서만 보입니다. `iptables-nft -S`는 "iptables-legacy tables present"라는 경고를 보여 줍니다. 이 경고를 보면 옛 저장소도 확인합니다.', en: 'Old rules show only in `iptables-legacy -S`. `iptables-nft -S` prints the warning "iptables-legacy tables present". When you see it, check the old store too.' },
+    p: { ko: '옛 규칙은 `iptables-legacy -S`에서만 보입니다. NAT 규칙은 `iptables-legacy -t nat -S`, IPv6 규칙은 `ip6tables-legacy -S`로 따로 봅니다. `iptables-nft -S`는 "iptables-legacy tables present"라는 경고를 보여 줍니다. 이 경고를 보면 옛 저장소도 확인합니다.', en: 'Old rules show only in `iptables-legacy -S`; NAT rules need `iptables-legacy -t nat -S`, IPv6 rules `ip6tables-legacy -S`. `iptables-nft -S` prints the warning "iptables-legacy tables present". When you see it, check the old store too.' },
   },
   tryit: [
     { q: { ko: '80번 접속이 막힙니다. 서버는 정상이고 `nft list ruleset`은 비어 있습니다. 다음에 볼 것은?', en: 'Port 80 is blocked. The server is fine and `nft list ruleset` is empty. What do you look at next?' }, options: [{ ko: '`iptables-legacy -S`', en: '`iptables-legacy -S`' }, { ko: '`nft list ruleset`을 한 번 더', en: '`nft list ruleset` again' }, { ko: '볼 것이 없다. 방화벽 탓이 아니다', en: 'Nothing. It is not the firewall' }], answer: 0, why: { ko: '옛 저장소의 규칙은 nft에 보이지 않지만 패킷은 막습니다.', en: 'nft does not show the rules of the old store, but they block packets.' }, proof: '03-03' },

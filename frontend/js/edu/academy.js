@@ -125,7 +125,7 @@ function unitPage(root, c, u) {
 function presenter(root, { t }) {
   let on = null;
   const key = (e) => {
-    if (!on || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!on || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[aria-modal="true"]')) return;      // a dialog above it (search) keeps its keys
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     if (e.key === 'ArrowRight' && on.fig) { e.preventDefault(); e.stopPropagation(); on.fig.next(); }
     if (e.key === 'ArrowLeft' && on.fig) { e.preventDefault(); e.stopPropagation(); on.fig.prev(); }

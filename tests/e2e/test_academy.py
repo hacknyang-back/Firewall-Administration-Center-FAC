@@ -121,6 +121,20 @@ def test_large_view_steps_and_ends(visit, unit):
     assert not p.locator(".ac-present").count() and p.locator(".ac-unit").is_visible()
 
 
+def test_large_view_leaves_the_keys_to_the_search(visit):
+    p = visit("#/academy/03")
+    p.locator(".ac-bigbtn").first.click()
+    fig = p.locator(".ac-present .edu-dg-cap").first
+    before = fig.inner_text()
+    p.keyboard.press("Control+k")
+    p.locator(".cmdk input").fill("nat")
+    p.keyboard.press("ArrowRight")
+    assert fig.inner_text() == before
+    p.keyboard.press("Escape")
+    p.locator(".cmdk").wait_for(state="detached")
+    assert p.locator(".ac-present").is_visible()
+
+
 def test_large_view_does_not_cover_the_pending_change(visit):
     """The banner of a pending change (time left, confirm) is a sibling above the page inside <main>, not under the large view."""
     p = visit("#/academy/03")

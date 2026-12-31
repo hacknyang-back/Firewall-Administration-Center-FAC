@@ -262,7 +262,7 @@ def measure(ids: list[str]) -> tuple[dict[str, dict], list[str]]:
                 bad.append(f"{i}: {wrong}")
                 for s in e.steps:
                     print(f"    [{s['at']}] $ {s['cmd']}  -> {s['rc']}\n{s['out']}", file=sys.stderr)
-            done[i] = {"kind": x.kind, "env": x.env, "vary": x.vary, "steps": e.steps, "facts": e.facts,
+            done[i] = {"kind": x.kind, "env": x.env, "vary": x.vary, "steps": e.steps, "facts": json.loads(private(json.dumps(e.facts, ensure_ascii=False))),
                        **({"data": json.loads(private(json.dumps(e.data, ensure_ascii=False)))} if e.data else {})}
         except Exception as err:        # one broken example must not hide the others
             bad.append(f"{i}: {type(err).__name__}: {err}")
@@ -291,6 +291,9 @@ def main(argv: list[str]) -> int:
     for f in sorted(Path(__file__).parent.glob("ex[0-9]*.py")):
         importlib.import_module(f.stem)
     ids = [i for i in EXAMPLES if not units or i.split("-")[0] in units or i in units]
+    if not ids:
+        print(f"no example is called {' '.join(units)} (units are written with two digits: 03)")
+        return 2
     done, bad = measure(ids)
     groups: dict[str, dict] = {}
     for i, r in sorted(done.items()):

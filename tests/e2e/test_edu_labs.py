@@ -239,3 +239,77 @@ def test_academy_unit_15_leaves_no_draft_of_its_own(server, browser):
     urllib.request.urlopen(urllib.request.Request(server + "/api/config/draft", method="DELETE", headers={"X-FAC-Request": "1"}), timeout=20)
     test_academy_unit_15_sends_the_same_packet_now(server, browser, 3)
     assert _get(server, "/config/draft")["active"] is False
+
+
+def _post(server, path, body=b"{}"):
+    return urllib.request.urlopen(urllib.request.Request(server + "/api" + path, method="POST", data=body, headers={"X-FAC-Request": "1", "Content-Type": "application/json"}), timeout=60)
+
+
+def _predict(pg, n):
+    pg.locator(".ac-tabs button").nth(n - 1).click()
+    pg.locator("input[name$='-res']").first.check()
+    pg.locator("input[name$='-why']").first.check()
+    pg.locator(".ac-col.is-mine .is-primary").click()
+
+
+def _unit15(server, browser):
+    _post(server, "/lab/create")
+    pg = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    pg.add_init_script("localStorage.setItem('fac.lang', 'ko')")
+    pg.goto(server + "/#/academy/15")
+    return pg
+
+
+def test_academy_unit_15_sends_one_packet_at_a_time(server, browser):
+    """Two sends at once changed the same practice configuration: the second one told the student a wrong result."""
+    before = _get(server, "/config/draft")["active"]
+    pg = _unit15(server, browser)
+    _predict(pg, 3)
+    _predict(pg, 4)
+    stored = pg.locator(".ac-four .ac-verdict").all_inner_texts()
+    pg.locator(".ac-tabs button").nth(2).click()
+    pg.locator(".ac-after .ac-send").click()
+    pg.locator(".ac-tabs button").nth(3).click()
+    send = pg.locator(".ac-after .ac-send")
+    assert send.is_disabled()
+    send.and_(pg.locator(":enabled")).wait_for(timeout=60000)
+    assert _get(server, "/config/draft")["active"] is before
+    send.click()
+    pg.locator(".ac-col.is-evid .ac-src", has_text="지금 Lab에서 읽은 결과").wait_for(timeout=60000)
+    assert pg.locator(".ac-four .ac-verdict").all_inner_texts() == stored
+    assert _get(server, "/config/draft")["active"] is before
+    pg.context.close()
+
+
+def test_a_table_left_by_the_lab_two_tables_does_not_change_other_results(server, browser):
+    _post(server, "/lab/create")
+    _post(server, "/lab/other-table", b'{"preset": "drop-after", "target": "lab"}')
+    assert _get(server, "/lab/other-table")["rules"]
+    test_academy_unit_15_sends_the_same_packet_now(server, browser, 1)
+    assert not _get(server, "/lab/other-table")["rules"]
+
+
+def test_academy_unit_15_switches_every_engine_off(server, browser):
+    import json
+    pg = _unit15(server, browser)
+    sent = []
+
+    def config(route):
+        if route.request.method == "PUT":
+            sent.append(route.request.post_data_json)
+            return route.continue_()
+        r = route.fetch()
+        body = r.json()
+        for e in ("ips", "dns_filter", "app_control", "qos", "wireguard"):
+            body[e]["enabled"] = True
+        route.fulfill(response=r, body=json.dumps(body))
+
+    pg.route("**/api/config", config)
+    pg.route("**/api/apply", lambda r: r.fulfill(json={"ok": False, "error": "stop here"}))      # only what the page asks for matters
+    _predict(pg, 1)
+    pg.locator(".ac-after .ac-send").click()
+    pg.locator(".ac-after .is-warn").wait_for(timeout=30000)
+    assert sent and not [e for e in ("ips", "dns_filter", "app_control", "qos", "wireguard") if sent[0][e]["enabled"]]
+    pg.unroute_all()
+    pg.context.close()
+    urllib.request.urlopen(urllib.request.Request(server + "/api/config/draft", method="DELETE", headers={"X-FAC-Request": "1"}), timeout=20)

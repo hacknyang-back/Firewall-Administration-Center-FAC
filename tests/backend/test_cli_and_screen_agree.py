@@ -58,15 +58,16 @@ def test_routes(c):
     cli = json.loads(at("fac-fw", "ip", "-j", "route"))
     shown = c.get("/api/routes?target=lab").json()
     shown = shown["routes"] if isinstance(shown, dict) else shown
-    assert {(r["dst"], r["dev"]) for r in cli} <= {(r.get("dst"), r.get("dev")) for r in shown}
+    assert cli and {(r["dst"], r["dev"]) for r in cli} == {(r.get("dst"), r.get("dev")) for r in shown if ":" not in str(r.get("dst"))}
 
 
 def test_interfaces(c):
     cli = {x["ifname"]: {f'{a["local"]}/{a["prefixlen"]}' for a in x["addr_info"] if a["family"] == "inet"} for x in json.loads(at("fac-fw", "ip", "-j", "addr")) if x["ifname"].startswith("ens")}
-    text = json.dumps(c.get("/api/interfaces?target=lab").json())
+    shown = c.get("/api/interfaces?target=lab").json()
+    shown = {x.get("name") or x.get("ifname"): json.dumps(x) for x in (shown["interfaces"] if isinstance(shown, dict) else shown)}
     assert set(cli) == {"ens33", "ens34", "ens35"}
     for name, addrs in cli.items():
-        assert f'"{name}"' in text and all(a in text or a.split("/")[0] in text for a in addrs), name
+        assert addrs and all(f'"{a}"' in shown[name] or f'"{a.split("/")[0]}"' in shown[name] for a in addrs), name
 
 
 def test_ruleset(c):

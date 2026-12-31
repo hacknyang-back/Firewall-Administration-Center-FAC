@@ -25,7 +25,7 @@ export const LEVELS = [
 
 export const BADGES = [
   { id: 'first-packet', icon: 'pkt', title: { ko: '첫 패킷', en: 'First packet' }, desc: { ko: '실습 1 완료', en: 'Finish lab 1' }, test: (s) => s.complete.has('first-ping') },
-  ...LAB_TRACKS.map((tr) => ({ id: 'track-' + tr.id, icon: 'track', title: tr.title, desc: { ko: `"${tr.title.ko}" 트랙 전부 완료`, en: `Finish every "${tr.title.en}" lab` }, test: (s) => LABS.filter((l) => l.track === tr.id).every((l) => s.complete.has(l.id)) })),
+  ...LAB_TRACKS.map((tr) => ({ id: 'track-' + tr.id, icon: 'track', title: tr.title, desc: { ko: `"${tr.title.ko}" 트랙 전부 완료`, en: `Finish every "${tr.title.en}" lab` }, test: (s) => LABS.filter((l) => l.track === tr.id && !l.sinceBadges).every((l) => s.complete.has(l.id)) })),
   { id: 'oracle', icon: 'eye', title: { ko: '예언자', en: 'Oracle' }, desc: { ko: '예측 10번 적중', en: '10 correct predictions' }, test: (s) => s.predRight >= 10 },
   { id: 'tidy', icon: 'broom', title: { ko: '깔끔쟁이', en: 'Tidy admin' }, desc: { ko: '복구 단계 3번 완료', en: 'Complete 3 restore steps' }, test: (s) => s.cleanups >= 3 },
   { id: 'detective', icon: 'mag', title: { ko: '명탐정', en: 'Detective' }, desc: { ko: '도전 과제 "고장 난 사무실" 해결', en: 'Solve the "broken office" challenge' }, test: (s) => s.complete.has('broken-office') },

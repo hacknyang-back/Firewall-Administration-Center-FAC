@@ -39,7 +39,8 @@ export const ACADEMY_LABS = [
       en: 'FAC’s policy accepts, and still the connection fails. Other programs such as UFW or Docker can have rules on the same machine. We add the table of "another program" to the lab firewall and find out from the counters which table dropped the packet.',
     },
     goal: { ko: '두 표의 카운터를 읽고, 패킷을 막은 표를 말할 수 있다', en: 'Read the counters of both tables and name the one that dropped the packet' },
-    lessons: ['netfilter', 'policy'], track: 'trouble', path: { nodes: ['fac-lan', 'fac-wan'] },
+    lessons: ['netfilter', 'policy'], track: 'trouble', sinceBadges: true,      /* came after the badge of this track: who has it keeps it */
+    path: { nodes: ['fac-lan', 'fac-wan'] },
     objectives: {
       ko: ['FAC가 허용한 패킷이 다른 표에서 막히는 것 확인', 'priority가 작은 체인이 먼저임을 카운터로 확인', 'accept는 그 체인만 통과, drop은 끝이라고 설명'],
       en: ['See a packet that FAC accepted dropped by another table', 'See from the counters that the lower priority runs first', 'Explain: accept passes one chain, drop ends everything'],

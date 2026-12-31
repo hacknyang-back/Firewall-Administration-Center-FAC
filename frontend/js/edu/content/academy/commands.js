@@ -6,7 +6,7 @@ export const DOES = [
   [/^update-alternatives --display/, { ko: '`iptables`라는 이름이 어느 프로그램에 연결되어 있는지 봅니다. 바꾸지는 않습니다.', en: 'Shows which program the name `iptables` points to. It changes nothing.' }],
   [/^iptables-translate/, { ko: 'iptables 문법을 nft 문법으로 바꿔서 보여 주기만 합니다. 규칙은 넣지 않습니다.', en: 'Only prints the nft form of an iptables command. No rule is added.' }],
   [/^iptables-nft -A/, { ko: 'iptables 문법으로 규칙 하나를 nf_tables에 넣습니다.', en: 'Adds one rule to nf_tables, written in iptables syntax.' }],
-  [/^iptables-legacy -A/, { ko: '같은 규칙을 옛 방식(xtables)에 넣습니다.', en: 'Adds a rule to the old interface (xtables).' }],
+  [/^iptables-legacy -A/, { ko: '규칙 하나를 옛 방식(xtables)에 넣습니다.', en: 'Adds a rule to the old interface (xtables).' }],
   [/^iptables -S/, { ko: '`iptables`가 보여 주는 규칙입니다. 이 환경의 `iptables`는 iptables-nft입니다.', en: 'The rules `iptables` shows. In this environment `iptables` is iptables-nft.' }],
   [/^iptables-nft -S/, { ko: 'nf_tables에 iptables 문법으로 넣은 규칙을 봅니다.', en: 'Lists the rules that were put into nf_tables in iptables syntax.' }],
   [/^iptables-legacy -S/, { ko: '옛 방식(xtables)에 들어 있는 규칙을 봅니다.', en: 'Lists the rules in the old interface (xtables).' }],
@@ -32,6 +32,7 @@ export const DOES = [
   [/^nft add rule .* counter$/, { ko: '맞는 패킷을 세기만 하는 규칙을 넣습니다. 막거나 허용하지 않습니다.', en: 'Adds a rule that only counts matching packets. It neither blocks nor allows.' }],
   [/^nft monitor trace/, { ko: '패킷이 지나간 체인과 판정을 커널이 직접 알려 줍니다.', en: 'The kernel itself reports the chains a packet met and the verdicts.' }],
   [/\| nft -f -$/, { ko: '여러 명령을 파일 하나처럼 한꺼번에 넣습니다.', en: 'Loads several commands at once, like one file.' }],
+  [/^curl .*--local-port .*203\.0\.113\.1:80/, { ko: '출발지 포트를 51500으로 정해서 인터넷 쪽에서 방화벽의 공인 주소 80번에 접속합니다.', en: 'Connects from the Internet side to port 80 of the firewall’s public address, with source port 51500.' }],
   [/^curl .*--local-port/, { ko: '출발지 포트를 직접 정해서 인터넷 쪽에서 LAN PC의 22번에 접속해 봅니다.', en: 'Tries port 22 of the LAN PC from the Internet side, with a source port of our choice.' }],
   [/^curl .*--resolve .*https:/, { ko: '같은 페이지를 HTTPS로 요청합니다.', en: 'Requests the same page over HTTPS.' }],
   [/^curl .*--resolve/, { ko: '`bank.example`의 한 페이지를 HTTP로 요청합니다.', en: 'Requests one page of `bank.example` over HTTP.' }],
@@ -64,6 +65,7 @@ export const DOES = [
   [/^tcpdump .*-i ens34 'tcp port 80'/, { ko: 'LAN 쪽 인터페이스에 웹 패킷이 들어오는지 봅니다.', en: 'Watches whether web packets arrive on the LAN interface.' }],
   [/^wg show/, { ko: 'WireGuard의 상대(피어), 마지막 핸드셰이크, 주고받은 양을 봅니다.', en: 'Shows the WireGuard peers, the last handshake and how much was sent and received.' }],
   [/^nc -v -z .*203\.0\.113\.50 22$/, { ko: '인터넷 서버의 22번(SSH)에 접속되는지만 확인합니다.', en: 'Only checks whether port 22 (SSH) of the Internet server can be reached.' }],
+  [/^nc -v -z .*203\.0\.113\.1 22$/, { ko: '인터넷 쪽에서 방화벽 자신의 22번(SSH)에 접속되는지 확인합니다.', en: 'Checks from the Internet side whether port 22 (SSH) of the firewall itself can be reached.' }],
   [/^nc -v -z .* 22$/, { ko: '안쪽 장비의 22번(SSH)에 접속되는지만 확인합니다.', en: 'Only checks whether port 22 (SSH) of the inside machine can be reached.' }],
   [/^nc -v -z/, { ko: '이 포트에 접속되는지만 확인하고 바로 끊습니다.', en: 'Only checks whether this port can be reached, then closes.' }],
   [/^tcpdump .*51820/, { ko: '인터넷 쪽에서 터널 패킷을 봅니다.', en: 'Shows the packets of the tunnel on the Internet side.' }],
@@ -87,7 +89,7 @@ export const DOES = [
   [/^ip link set .* mtu/, { ko: '이 인터페이스로 한 번에 보낼 수 있는 크기(MTU)를 바꿉니다.', en: 'Changes the largest packet this interface can send (MTU).' }],
   [/^nft delete table/, { ko: '표 하나를 규칙과 함께 지웁니다.', en: 'Deletes one table with its rules.' }],
   [/^nft list table/, { ko: '표 하나의 규칙만 봅니다.', en: 'Shows the rules of one table.' }],
-  [/^curl .*\[2001/, { ko: '같은 서버에 IPv6 주소로 접속해 봅니다. 2초 안에 답이 없으면 그만둡니다.', en: 'Connects to the same server by its IPv6 address. Gives up after 2 seconds without an answer.' }],
+  [/^curl .*\[2001/, { ko: '같은 서버에 IPv6 주소로 접속해 봅니다. `-m`에 적은 초 안에 답이 없으면 그만둡니다.', en: 'Connects to the same server by its IPv6 address. Gives up after the seconds given with `-m`.' }],
   [/^ip -4 -br addr/, { ko: '인터페이스마다 IPv4 주소를 한 줄씩 봅니다.', en: 'Shows the IPv4 addresses, one line per interface.' }],
   [/^ip route$/, { ko: '라우팅 표를 봅니다. 어느 주소로 갈 때 어느 인터페이스를 쓰는지 적혀 있습니다.', en: 'Shows the routing table: which interface is used for which addresses.' }],
   [/^ip route add default/, { ko: '다른 경로가 맞지 않을 때 쓸 기본 경로를 넣습니다.', en: 'Adds the default route, used when no other route matches.' }],
@@ -98,23 +100,24 @@ export const DOES = [
   [/^sysctl -w net.ipv4.ip_forward/, { ko: '이 컴퓨터가 남의 패킷을 전달할지 정합니다. 0은 안 함, 1은 함.', en: 'Forwarding of packets: 0 off, 1 on.' }],
   [/^ss -tln/, { ko: '이 컴퓨터에서 접속을 기다리는 TCP 포트를 봅니다.', en: 'Lists the TCP ports waiting for connections on this computer.' }],
   [/^ss -tn/, { ko: '지금 열려 있는 TCP 연결을 봅니다.', en: 'Lists the TCP connections that are open now.' }],
-  [/^curl .*http:\/\/203\.0\.113\.1/, { ko: '인터넷 쪽에서 방화벽의 공인 주소로 웹 접속을 합니다. 2초 안에 답이 없으면 그만둡니다.', en: 'Connects from the Internet side to the firewall’s public address. Gives up after 2 seconds.' }],
-  [/^curl /, { ko: '서버에 실제로 접속해 봅니다. 2초 안에 답이 없으면 그만둡니다.', en: 'Really connects to the server. Gives up after 2 seconds without an answer.' }],
+  [/^curl .*http:\/\/203\.0\.113\.1/, { ko: '인터넷 쪽에서 방화벽의 공인 주소로 웹 접속을 합니다. `-m`에 적은 초 안에 답이 없으면 그만둡니다.', en: 'Connects from the Internet side to the firewall’s public address. Gives up after 2 seconds.' }],
+  [/^curl /, { ko: '서버에 실제로 접속해 봅니다. `-m`에 적은 초 안에 답이 없으면 그만둡니다.', en: 'Really connects to the server. Gives up after the seconds given with `-m`.' }],
   [/^conntrack -E/, { ko: '연결 기록이 생기고 바뀌는 순간을 하나씩 적습니다.', en: 'Prints every change of the connection record as it happens.' }],
   [/^conntrack -D/, { ko: '조건에 맞는 연결 기록을 지웁니다.', en: 'Deletes the connection records that match.' }],
   [/^nc -u|\| nc -u/, { ko: 'UDP로 한 줄을 보내고 1초 동안 답을 기다립니다.', en: 'Sends one line over UDP and waits a second for an answer.' }],
   [/^nc /, { ko: '서버에 연결해 둔 채로 한 줄씩 보냅니다. 서버는 받은 줄을 그대로 돌려줍니다. 결과에는 돌아온 줄만 있습니다.', en: 'Keeps one connection open and sends lines. The server sends each line back; only what came back is shown.' }],
   [/^sysctl net.netfilter/, { ko: 'conntrack이 기록을 남겨 두는 시간과 최대 개수를 커널에서 읽습니다.', en: 'Reads from the kernel how long conntrack keeps records and how many.' }],
   [/^python3 -c .*SOCK_DGRAM/, { ko: '닫혀 있는 UDP 포트로 보내고 돌아오는 것을 기다립니다.', en: 'Sends to a closed UDP port and waits for what comes back.' }],
+  [/^conntrack -L -p tcp$/, { ko: '방화벽이 기록한 TCP 연결을 모두 봅니다.', en: 'Lists all TCP connections the firewall has recorded.' }],
   [/^conntrack -L/, { ko: '방화벽이 기록한 연결 목록에서 이 연결만 찾아 봅니다.', en: 'Looks for this connection in the firewall’s list of connections.' }],
   [/^ip route replace default/, { ko: 'PC의 기본 게이트웨이를 바꿉니다.', en: 'Changes the PC’s default gateway.' }],
   [/^ip route get/, { ko: '이 주소로 갈 때 어느 길을 쓰는지 커널에 묻습니다.', en: 'Asks the kernel which route it uses for this address.' }],
   [/^ip neigh/, { ko: '같은 망에 있는 장비의 MAC 주소를 알아냈는지 봅니다.', en: 'Shows whether the MAC address of a neighbour on the same network was found.' }],
 ];
 
-/* [pattern of the command, [[part, meaning], …]]: all that match are shown */
+/* [pattern of the command, [[part, meaning], …]]. A part is shown only if it stands in the command; a RegExp shows what it matched. */
 export const OPTIONS = [
-  [/^iptables\S* .*-A/, [['-A FORWARD', { ko: 'FORWARD 체인의 맨 뒤에 더하기(append)', en: 'append to the FORWARD chain' }]]],
+  [/^iptables\S* .*-A/, [[/-A \w+/, { ko: '이 체인의 맨 뒤에 더하기(append)', en: 'append to this chain' }]]],
   [/^iptables\S* .*-p tcp/, [['-p tcp', { ko: '프로토콜은 TCP', en: 'protocol TCP' }]]],
   [/^iptables\S* .*--dport/, [['--dport', { ko: '목적지 포트', en: 'destination port' }]]],
   [/^iptables\S* .*-j/, [['-j', { ko: '맞으면 할 일(DROP, ACCEPT, MASQUERADE)', en: 'what to do on a match (DROP, ACCEPT, MASQUERADE)' }]]],
@@ -122,30 +125,35 @@ export const OPTIONS = [
   [/^iptables\S* .*-o /, [['-o ens33', { ko: 'ens33으로 나갈 때', en: 'when it leaves through ens33' }]]],
   [/^iptables\S* .*-m conntrack/, [['-m conntrack --ctstate', { ko: '연결 상태로 비교', en: 'compare the connection state' }]]],
   [/^iptables\S* .*-S/, [['-S', { ko: '규칙을 넣을 때 쓴 문법 그대로 보기', en: 'print rules in the syntax they are added with' }]]],
-  [/^nft 'add chain .*hook/, [['type filter', { ko: '걸러 내는 체인', en: 'a chain that filters' }], ['hook', { ko: '커널의 어느 자리에서 검사할지', en: 'where in the kernel it checks' }], ['priority', { ko: '같은 훅에서의 차례. 작은 숫자가 먼저', en: 'the turn at the same hook; lower numbers first' }]]],
+  [/^nft 'add chain .*hook/, [['type filter', { ko: '걸러 내는 체인', en: 'a chain that filters' }], ['type nat', { ko: '주소를 바꾸는 체인', en: 'a chain that changes addresses' }], ['hook', { ko: '커널의 어느 자리에서 검사할지', en: 'where in the kernel it checks' }], ['priority', { ko: '같은 훅에서의 차례. 작은 숫자가 먼저', en: 'the turn at the same hook; lower numbers first' }]]],
   [/^nft add rule .*counter/, [['counter', { ko: '맞은 패킷 수를 셈', en: 'count matching packets' }]]],
   [/^nft -a/, [['-a', { ko: '규칙 번호(handle)도 보기', en: 'show rule numbers (handles) too' }]]],
   [/nft -f -/, [['-f -', { ko: '파일 대신 앞 명령의 출력을 읽기', en: 'read the output of the command before, instead of a file' }]]],
-  [/^curl /, [['-s -S', { ko: '진행 표시는 숨기고 오류는 보이기', en: 'hide the progress, show errors' }], ['-m 2', { ko: '최대 2초', en: 'at most 2 seconds' }]]],
+  [/^curl /, [['-s -S', { ko: '진행 표시는 숨기고 오류는 보이기', en: 'hide the progress, show errors' }], [/-m \d+/, { ko: '최대 시간(초). 넘으면 멈춤', en: 'the longest time in seconds; then it stops' }]]],
   [/^curl .*--local-port/, [['--local-port', { ko: '내 쪽(출발지) 포트를 정함', en: 'sets my own (source) port' }]]],
   [/^ip -4 -br/, [['-4', { ko: 'IPv4만', en: 'only IPv4' }], ['-br', { ko: '짧게(brief)', en: 'brief' }]]],
-  [/^ping /, [['-c 1', { ko: '한 번만', en: 'once' }], ['-W 1', { ko: '1초 기다림', en: 'wait 1 second' }]]],
-  [/^curl .*\/bulk/, [['-o /dev/null', { ko: '받은 파일은 버리기', en: 'throw the file away' }], ['-w', { ko: '끝나고 속도 출력', en: 'print the speed at the end' }], ['-m 3', { ko: '3초 뒤 멈추기', en: 'stop after 3 seconds' }]]],
+  [/^ping /, [[/-c \d+/, { ko: '보낼 횟수', en: 'how many to send' }], [/-W \d+/, { ko: '답을 기다릴 시간(초)', en: 'seconds to wait for an answer' }], [/-i [\d.]+/, { ko: '보내는 간격(초)', en: 'seconds between two pings' }], ['-q', { ko: '요약만 보기', en: 'only the summary' }]]],
+  [/^curl .*\/bulk/, [['-o /dev/null', { ko: '받은 파일은 버리기', en: 'throw the file away' }], ['-w', { ko: '끝나고 속도 출력', en: 'print the speed at the end' }]]],
   [/^curl .*--resolve/, [['--resolve', { ko: 'DNS 대신 이 주소를 씀', en: 'use this address instead of DNS' }], ['-k', { ko: '시험용 인증서 허용', en: 'accept the test certificate' }]]],
   [/^curl .*-H 'Host/, [['-H', { ko: 'HTTP 헤더 적기', en: 'set an HTTP header' }]]],
   [/^tcpdump .*-r /, [['-r', { ko: '저장한 파일 읽기', en: 'read a saved file' }], ['-A', { ko: '내용을 글자로 보기', en: 'show the content as text' }]]],
   [/^curl .* -A /, [['-A', { ko: '프로그램 이름(User-Agent)', en: 'name of the program (User-Agent)' }]]],
-  [/^dig /, [['@192.168.10.1', { ko: '물어볼 DNS 서버', en: 'the DNS server to ask' }], ['+time +tries', { ko: '기다릴 시간과 횟수', en: 'how long and how often to wait' }]]],
+  [/^dig /, [[/@[\d.]+/, { ko: '물어볼 DNS 서버', en: 'the DNS server to ask' }], [/\+time=\d+ \+tries=\d+/, { ko: '기다릴 시간과 횟수', en: 'how long and how often to wait' }]]],
   [/openssl s_client/, [['-connect', { ko: '접속할 주소와 포트', en: 'address and port' }], ['-servername', { ko: 'SNI에 적을 이름', en: 'name to put into SNI' }]]],
   [/^ping .*-s /, [['-s', { ko: '보낼 크기(바이트)', en: 'size to send (bytes)' }]]],
   [/^ping .*-M do/, [['-M do', { ko: '나누지 말고 보내기', en: 'do not split the packet' }]]],
   [/^ping .*-t/, [['-t', { ko: 'TTL. 라우터를 지날 때마다 1씩 줄고 0이 되면 버려짐', en: 'TTL; each router lowers it by 1, at 0 the packet is dropped' }]]],
-  [/^tcpdump/, [['-n', { ko: '이름으로 바꾸지 않고 번호로', en: 'numbers, not names' }], ['-v', { ko: 'TTL까지 자세히', en: 'details such as TTL' }], ['-c', { ko: '이만큼만 받고 끝내기', en: 'stop after this many packets' }], ['-i', { ko: '볼 인터페이스', en: 'interface to watch' }]]],
-  [/^ss /, [['-t', { ko: 'TCP', en: 'TCP' }], ['-l', { ko: '접속을 기다리는 것만', en: 'only waiting (listening) ones' }], ['-n', { ko: '번호로', en: 'numbers' }]]],
-  [/^conntrack -[ED]/, [['-E / -D', { ko: '바뀌는 것 보기(event) / 지우기(delete)', en: 'watch events / delete' }]]],
-  [/^conntrack -L/, [['-L', { ko: '목록 보기', en: 'list' }], ['-p tcp', { ko: 'TCP만', en: 'only TCP' }]]],
+  [/^tcpdump/, [['-n', { ko: '이름으로 바꾸지 않고 번호로', en: 'numbers, not names' }], ['-v', { ko: 'TTL까지 자세히', en: 'details such as TTL' }], [/-c \d+/, { ko: '이만큼만 받고 끝내기', en: 'stop after this many packets' }], ['-i', { ko: '볼 인터페이스', en: 'interface to watch' }]]],
+  [/^ss /, [['-t', { ko: 'TCP', en: 'TCP' }, /-\w*t/], ['-l', { ko: '접속을 기다리는 것만', en: 'only waiting (listening) ones' }, /-\w*l/], ['-n', { ko: '번호로', en: 'numbers' }, /-\w*n/]]],
+  [/^conntrack -[ED]/, [['-E', { ko: '바뀌는 것 보기(event)', en: 'watch events' }], ['-D', { ko: '지우기(delete)', en: 'delete' }]]],
+  [/^conntrack -L/, [['-L', { ko: '목록 보기', en: 'list' }], [/-p \w+/, { ko: '이 프로토콜만', en: 'only this protocol' }]]],
   [/^conntrack .*--orig-dst/, [['--orig-dst', { ko: '처음 보낸 패킷의 목적지', en: 'destination of the first packet' }]]],
 ];
 
 export const doesOf = (cmd) => (DOES.find(([re]) => re.test(cmd)) || [])[1];
-export const optionsOf = (cmd) => OPTIONS.filter(([re]) => re.test(cmd)).flatMap(([, o]) => o);
+const partOf = (cmd, [part, text, where]) => {
+  const inside = ` ${cmd} `, at = where || part;
+  if (at instanceof RegExp) { const m = inside.match(at); return m && [where ? part : m[0], text]; }
+  return inside.includes(` ${part}`) || inside.includes(`{ ${part}`) ? [part, text] : null;
+};
+export const optionsOf = (cmd) => OPTIONS.filter(([re]) => re.test(cmd)).flatMap(([, o]) => o.map((x) => partOf(cmd, x)).filter(Boolean));

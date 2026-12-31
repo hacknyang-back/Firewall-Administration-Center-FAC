@@ -103,7 +103,7 @@ export const NEW_LESSONS = [
     quiz: [
       { q: { ko: '루트부터 위임을 따라가 최종 답을 찾아 주는 것은?', en: 'What follows referrals from the root to find the final answer?' }, options: [{ ko: '스텁 리졸버', en: 'The stub resolver' }, { ko: '재귀 리졸버', en: 'A recursive resolver' }, { ko: '권한 서버', en: 'The authoritative server' }], answer: 1, why: { ko: 'RFC 1034 §4.3.1: 재귀 서비스를 제공하는 리졸버가 위임을 따라갑니다.', en: 'RFC 1034 §4.3.1: the resolver offering recursive service follows the referrals.' } },
       { q: { ko: 'NXDOMAIN 답도 캐시될까?', en: 'Is an NXDOMAIN answer cached?' }, options: [{ ko: '예, 부정 캐시', en: 'Yes, negative caching' }, { ko: '아니오, 매번 다시 묻는다', en: 'No, it always asks again' }], answer: 0, why: { ko: 'RFC 2308이 부정 응답 캐시를 정의합니다(SOA 기반 TTL).', en: 'RFC 2308 defines negative caching (TTL from the SOA).' } },
-      { q: { ko: 'FAC의 DNS 필터를 켰을 때 우회할 수 있는 방법은?', en: 'With FAC’s DNS filter on, what gets around it?' }, options: [{ ko: '목록에 없는 DoH 서버 사용', en: 'A DoH server not on the list' }, { ko: '외부 53번에 직접 질의', en: 'Asking an outside server on port 53' }, { ko: '캐시 TTL 기다리기', en: 'Waiting for the cache TTL' }], answer: 0, why: { ko: '53번은 FAC가 자기 리졸버로 돌리고, TTL이 지나도 같은 필터를 거칩니다.', en: 'FAC redirects port 53 to its own resolver, and after the TTL the same filter applies.' } },
+      { q: { ko: 'FAC의 DNS 필터를 켰을 때 우회할 수 있는 방법은?', en: 'With FAC’s DNS filter on, what gets around it?' }, options: [{ ko: '외부 53번에 직접 질의', en: 'Asking an outside server on port 53' }, { ko: '캐시 TTL 기다리기', en: 'Waiting for the cache TTL' }, { ko: '목록에 없는 DoH 서버 사용', en: 'A DoH server not on the list' }], answer: 2, why: { ko: '53번은 FAC가 자기 리졸버로 돌리고, TTL이 지나도 같은 필터를 거칩니다.', en: 'FAC redirects port 53 to its own resolver, and after the TTL the same filter applies.' } },
     ],
     refs: [
       { title: 'RFC 1034 — Domain Names: Concepts and Facilities', url: 'https://www.rfc-editor.org/rfc/rfc1034' },
@@ -315,7 +315,7 @@ export const UPGRADES = {
       { rows: [['SYN', 'SYN-SENT', 'LISTEN', 'SYN_SENT'], ['SYN-ACK', 'SYN-SENT', 'SYN-RECEIVED', 'SYN_RECV']], changed: [[1, 2], [1, 3]] },
       { rows: [['SYN', 'SYN-SENT', 'LISTEN', 'SYN_SENT'], ['SYN-ACK', 'SYN-SENT', 'SYN-RECEIVED', 'SYN_RECV'], ['ACK', 'ESTABLISHED', 'ESTABLISHED', 'ESTABLISHED [ASSURED]']], ok: [2], changed: [[2, 1], [2, 2], [2, 3]] },
       { rows: [['…', '', '', ''], ['ACK', 'ESTABLISHED', 'ESTABLISHED', 'ESTABLISHED'], ['FIN', 'FIN-WAIT-1', 'ESTABLISHED', 'FIN_WAIT']], changed: [[2, 1], [2, 3]] },
-      { rows: [['…', '', '', ''], ['FIN', 'FIN-WAIT-1', 'ESTABLISHED', 'FIN_WAIT'], ['FIN/ACK', 'TIME-WAIT', 'CLOSED', 'TIME_WAIT (120 s)']], changed: [[2, 1], [2, 2], [2, 3]], note: { ko: '실습 1에서 본 TIME_WAIT는 이 줄의 conntrack 칸입니다.', en: 'The TIME_WAIT you saw in lab 1 is the conntrack column of this row.' } },
+      { rows: [['…', '', '', ''], ['FIN', 'FIN-WAIT-1', 'ESTABLISHED', 'FIN_WAIT'], ['FIN/ACK', 'TIME-WAIT', 'CLOSED', 'TIME_WAIT (120 s)']], changed: [[2, 1], [2, 2], [2, 3]], note: { ko: 'conntrack 목록에 보이는 TIME_WAIT가 이 줄의 conntrack 칸입니다.', en: 'The TIME_WAIT you see in a conntrack list is the conntrack column of this row.' } },
     ],
   },
   conntrack: {

@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -280,12 +281,12 @@ const A = process.argv[1], at = (f) => import(A + '/' + f);
 const { PARTS, UNITS, ROLES } = await at('index.js'), { doesOf, optionsOf } = await at('commands.js'), { SCORE } = await at('score.js'), { CASES } = await at('cases.js');
 const { LESSONS } = await import(A + '/../lessons.js'), { LABS } = await import(A + '/../labs.js'), { GLOSSARY } = await import(A + '/../glossary.js');
 const { readFileSync } = await import('node:fs');
-const units = {}, does = {};
+const units = {}, does = {}, opts = {};
 for (const u of UNITS.filter((x) => x.ready)) {
   units[u.id] = (await at(`u${u.id}.js`)).default;
-  if (u.evidence) for (const [id, x] of Object.entries(JSON.parse(readFileSync(`${A}/evidence/${u.id}.json`)).examples)) for (const s of x.steps) does[id + ' ' + s.cmd] = doesOf(s.cmd) || null;
+  if (u.evidence) for (const [id, x] of Object.entries(JSON.parse(readFileSync(`${A}/evidence/${u.id}.json`)).examples)) for (const s of x.steps) { does[id + ' ' + s.cmd] = doesOf(s.cmd) || null; opts[s.cmd] = optionsOf(s.cmd).map(([k]) => k); }
 }
-console.log(JSON.stringify({ PARTS, UNITS, ROLES, SCORE, CASES, units, does, lessons: LESSONS.map((x) => x.id), labs: LABS.map((x) => x.id), terms: GLOSSARY.map((x) => x.id) }));
+console.log(JSON.stringify({ PARTS, UNITS, ROLES, SCORE, CASES, units, does, opts, lessons: LESSONS.map((x) => x.id), labs: LABS.map((x) => x.id), terms: GLOSSARY.map((x) => x.id) }));
 """
 
 
@@ -323,6 +324,16 @@ def test_academy_links_exist(academy):
             for s in academy["units"][u["id"]]["screens"]:
                 assert f"'{s['page']}'" in routes, s["page"]
                 assert f"'page.{s['page']}'" in (ROOT / "frontend/js/strings.js").read_text(encoding="utf-8"), s["page"]      # else the raw key is shown
+
+
+def test_the_options_explained_are_in_the_command(academy):
+    """a general list explained ``-W 1`` under a ping without it: only what stands in the command is shown"""
+    for cmd, keys in academy["opts"].items():
+        flags = set(re.findall(r"(?<!\S)-(\w)", cmd)) | {c for x in re.findall(r"(?<!\S)-(\w+)", cmd) for c in x}
+        for k in keys:
+            assert k in cmd or (re.fullmatch(r"-\w", k) and k[1] in flags), (cmd, k)
+    assert academy["opts"]["ss -tn"] == ["-t", "-n"]
+    assert "-c 10" in academy["opts"]["ping -q -c 10 -i 0.2 203.0.113.60"]
 
 
 def test_every_lesson_and_lab_belongs_to_a_unit_and_the_map_says_so(academy):
@@ -391,6 +402,8 @@ def test_academy_shows_only_measured_results(academy):
 def test_academy_results_hold_nothing_of_the_machine_they_were_measured_on():
     """The repository is public: only the addresses of the exercise networks, no home, no user or host name."""
     import ipaddress
+    sys.path.insert(0, str(ROOT / "tests" / "academy"))
+    from evidence import private
     ok = [ipaddress.ip_network(n) for n in ("192.168.10.0/24", "203.0.113.0/24", "198.51.100.0/24", "192.0.2.0/24", "172.16.10.0/24", "127.0.0.0/8", "0.0.0.0/32",
                                                 "10.99.0.0/24", "10.0.0.0/32", "172.16.0.0/32", "192.168.0.0/32")]       # 10.99.0: the VPN of the Practice Lab; the last three: names of the private ranges
     for f in (ACADEMY / "evidence").glob("*.json"):
@@ -402,6 +415,7 @@ def test_academy_results_hold_nothing_of_the_machine_they_were_measured_on():
                 continue
             assert any(ip in n for n in ok), (f.name, a)
         assert "/home/" not in text and "/tmp/" not in text, f.name
+        assert private(text) == text, f.name                  # no user, host or folder name of the machine this runs on
 
 
 def test_academy_scorecard_is_the_measured_one(academy):
@@ -448,3 +462,17 @@ def test_a_command_shown_twice_says_what_changed_in_between(academy):
                     bad.append((b["ex"], n))
                 last[cmd] = n
     assert bad == []
+
+
+def test_what_students_already_have_stays(academy):
+    """Stored in the browser: the number of the chosen answer and the finished labs. A new lab must not take a badge away."""
+    js = """
+const C = process.argv[1], { LESSONS } = await import(C + '/lessons.js');
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const { BADGES } = await import(C + '/../progress.js'), { LABS } = await import(C + '/labs.js');
+const old = new Set(LABS.map((l) => l.id).filter((id) => id !== 'two-tables'));
+console.log(JSON.stringify({ dns: LESSONS.find((l) => l.id === 'dns-deep').quiz[2].answer, lost: BADGES.filter((b) => b.id.startsWith('track-') && !b.test({ complete: old })).map((b) => b.id) }));
+"""
+    r = subprocess.run([NODE, "--input-type=module", "-e", js, "--", str(CONTENT)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"dns": 2, "lost": []}

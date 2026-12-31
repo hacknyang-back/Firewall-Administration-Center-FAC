@@ -5,7 +5,7 @@
  *   score     the grading of docs/verification/v0.6.0/score.json
  *   swap, ask  the order of policies (unit 06), in academy-policy.js */
 import { h, rich } from './dom.js';
-import { makeKit, baselineOk } from './kit.js';
+import { makeKit, baselineOk, ENGINE_SECTIONS } from './kit.js';
 import { BASELINE } from './content/baseline.js';
 import { CASES } from './content/academy/cases.js';
 import { SCORE } from './content/academy/score.js';
@@ -60,6 +60,7 @@ function compare(c, b) {
   const tabs = h('div.ac-tabs', { role: 'tablist' });
   const stage = h('div.ac-case');
   const root = h('div.ac-compare', tabs, stage);
+  let busy = false;
   let live = 0;                                                  // a late answer of the Lab belongs to the case it was asked for
   const btns = CASES.map((k, n) => h('button.edu-chip-btn', { type: 'button', role: 'tab', onclick: () => show(n) }, `${n + 1}. ${t(k.title)}`));
   tabs.append(...btns);
@@ -104,18 +105,26 @@ function compare(c, b) {
   function after(n, k, p, r, now) {
     const right = (p.res === 0) === r.pass, both = right && p.why === k.answer;
     const say = h('div', { 'aria-live': 'polite' });
-    const go = k.live ? h('button.edu-btn', { type: 'button', onclick: () => sendNow(n, k, go, say) }, t(W.run)) : null;
+    const go = k.live ? h('button.edu-btn.ac-send', { type: 'button', disabled: busy, onclick: () => sendNow(n, k, say) }, t(busy ? W.busy : W.run)) : null;
     return h('div.ac-after', h('p.ac-p', h('b', t(both ? W.good : right ? W.half : W.bad)), ' ', r.pass !== (r.sim.verdict === 'accept') ? h('b', t(W.differ) + ' ') : null, ...rich(t(k.learn))),
       h('div.ac-row', go, now ? h('button.edu-btn.is-ghost', { type: 'button', onclick: () => show(n) }, t(W.back)) : null, k.stored ? h('p.edu-muted', t(W.notNow) + t(k.stored)) : null), say);
   }
 
-  async function sendNow(n, k, go, say) {
+  /* one at a time: a second send would change the configuration under the first one, and both would show a wrong result */
+  function setBusy(on) {
+    busy = on;
+    const b = root.querySelector('.ac-send');            // the button of the case that is open now
+    if (b) { b.disabled = on; b.textContent = t(on ? W.busy : W.run); }
+  }
+
+  async function sendNow(n, k, say) {
+    if (busy) return;
     const kit = makeKit(c.ctx, { labId: 'academy-15' });
     const mark = live;
-    go.disabled = true; go.textContent = t(W.busy); say.replaceChildren();
+    setBusy(true); say.replaceChildren();
     try {
       if (!(await kit.labStatus()).up) {
-        const make = h('button.edu-btn.is-primary', { type: 'button', onclick: async () => { make.disabled = true; try { await kit.createLab(); await sendNow(n, k, go, say); } catch (e) { say.replaceChildren(h('p.edu-callout.is-warn', String(e.message || e))); } } }, t(W.build));
+        const make = h('button.edu-btn.is-primary', { type: 'button', onclick: async () => { make.disabled = true; setBusy(true); try { await kit.createLab(); setBusy(false); await sendNow(n, k, say); } catch (e) { setBusy(false); say.replaceChildren(h('p.edu-callout.is-warn', String(e.message || e))); } } }, t(W.build));
         say.replaceChildren(h('div.edu-callout', h('p', t(W.noLab)), make));
         return;
       }
@@ -123,7 +132,7 @@ function compare(c, b) {
         const now = await kk.config();
         if (!baselineOk(now)) await kk.api.put('/config', { ...now, ...BASELINE });
         const base = await kk.config();
-        for (const e of ['app_control', 'dns_filter', 'ids', 'qos', 'vpn']) if (base[e] && base[e].enabled) base[e].enabled = false;
+        for (const e of ENGINE_SECTIONS) if (base[e] && base[e].enabled) base[e].enabled = false;
         await kk.api.put('/config', base);
         if (k.live.change) await k.live.change(cfg, kk);
       }, async () => {
@@ -137,7 +146,7 @@ function compare(c, b) {
       if (mark === live && root.isConnected) show(n, r);
     } catch (e) {
       say.replaceChildren(h('p.edu-callout.is-warn', String((e && e.message) || e)));
-    } finally { go.disabled = false; go.textContent = t(W.run); }
+    } finally { setBusy(false); }
   }
   show(0);
   return root;

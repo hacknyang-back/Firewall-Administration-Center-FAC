@@ -8,7 +8,7 @@ const WAY = {
   frames: [
     { hl: ['pc', 'dns', 'fw', 'net', 'srv'], cap: D('다섯 곳 가운데 **어디서 멈춰도** 사용자에게는 똑같이 "인터넷이 안 됩니다"로 보입니다.', 'Whichever of the five stops it, the user sees the same: "the Internet does not work".') },
     { hl: ['fw'], cap: D('방화벽이 막았다고 말하려면 **그 규칙의 카운터가 올랐거나 로그가 있어야** 합니다.', 'To say that the firewall blocked it you need **the counter of that rule, or a log line**.') },
-    { deny: ['pc'], cap: D('카운터가 하나도 오르지 않았다면 패킷이 방화벽까지 오지 않은 것입니다. PC의 게이트웨이와 경로를 봅니다.', 'If no counter moved, the packet never came to the firewall. Look at the gateway and the route of the PC.') },
+    { deny: ['pc'], cap: D('카운터가 하나도 오르지 않았다면 패킷이 FAC의 규칙까지 오지 않은 것입니다. PC의 게이트웨이와 경로를 먼저 보고, 방화벽에서 캡처합니다. 패킷이 왔다면 IP 전달과 다른 표를 봅니다.', 'If no counter moved, the packet never came to FAC’s rules. Look at the PC’s gateway and route first, then capture on the firewall. If the packet did arrive, check IP forwarding and other tables.') },
     { ok: ['fw'], deny: ['srv'], cap: D('허용 카운터가 올랐는데 접속이 안 되면 그 뒤를 봅니다. 서버의 포트, 돌아오는 길입니다.', 'If the allow rule counted and it still fails, look behind it: the port on the server, the way back.') },
   ],
 };
@@ -26,7 +26,7 @@ export default {
       row(D('정책', 'Policy'), 'nft list table inet fac', D('허용 정책의 카운터가 오름', 'the allow policy counts'), D('차단 규칙이나 `fac:sys:fwd-default`가 올랐다면 방화벽이 막은 것입니다. 순서와 빠진 정책을 봅니다.', 'If a block rule or `fac:sys:fwd-default` counted, the firewall blocked it. Check the order and look for a missing policy.')),
       row('NAT', 'conntrack -L -d 203.0.113.60', D('답장 쪽 주소가 방화벽의 바깥 주소', 'the reply goes to the outside address'), D('사설 주소 그대로 나가면 답이 돌아오지 못합니다. SNAT(masquerade)의 나가는 인터페이스를 봅니다.', 'If the private address leaves unchanged, no answer returns. Check the outgoing interface of SNAT (masquerade).')),
       row(D('연결 추적', 'Connection tracking'), 'conntrack -L', D('`ESTABLISHED`', '`ESTABLISHED`'), D('`SYN_SENT`와 `[UNREPLIED]`는 보냈지만 답이 없다는 뜻입니다. 서버와 돌아오는 경로를 봅니다.', '`SYN_SENT` and `[UNREPLIED]`: it was sent and nothing came back. Look at the server and the route back.')),
-      row(D('서버', 'Server'), 'ss -tln', D('그 포트에서 `LISTEN`', '`LISTEN` on this port'), D('바로 `Connection refused`가 오면 서버까지 갔지만 그 포트에 프로그램이 없는 것입니다.', '`Connection refused` at once: it reached the server, but no program listens on the port.'))],
+      row(D('서버', 'Server'), 'ss -tln', D('그 포트에서 `LISTEN`', '`LISTEN` on this port'), D('바로 `Connection refused`가 오면 대개 서버까지 갔지만 그 포트에 프로그램이 없는 것입니다. 방화벽의 reject도 같게 보일 수 있으니 허용 정책의 카운터도 봅니다.', '`Connection refused` at once usually means it reached the server and no program listens there. A firewall’s reject can look the same, so check the counter of the allow policy too.'))],
       after: D('순서는 고정이 아닙니다. 한 사람만 안 되면 PC부터, 모두 안 되면 방화벽과 회선부터, 한 사이트만 안 되면 DNS와 서버부터 봅니다.', 'The order is not fixed. One person: start at the PC. Everybody: start at the firewall and the line. One site: start at DNS and the server.') },
     { t: 'pair', h: D('똑같이 실패했지만 까닭이 다르다', 'Both fail, for different reasons'), of: [
       { ex: '16-04', tone: 'bad', only: [0, 1], h: D('방화벽이 막음: 조용하다가 시간 초과', 'Blocked by the firewall: silence, then a timeout'), says: D('기본 차단 규칙의 카운터가 올랐습니다. 이 포트를 허용하는 정책이 없습니다.', 'The default block counted. No policy allows this port.') },
