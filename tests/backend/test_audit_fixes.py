@@ -1,4 +1,5 @@
 """Regression tests for defects found in the functional audit (docs/verification/REMEDIATION_REPORT.md)."""
+import os
 import time
 
 from fac.engine import analytics, system
@@ -135,13 +136,14 @@ def test_ruleset_viewer_sees_no_difference_when_only_nft_printing_differs(tmp_pa
 
     from fac.compiler.nft import compile_config
     from fac.defaults import default_config
-    if not shutil.which("node"):
+    node = os.environ.get("FAC_TEST_NODE") or shutil.which("node")
+    if not node:
         pytest.skip("node not installed")
     root = Path(__file__).resolve().parents[2]
     fx = root / "tests/backend/fixtures"
     cand = tmp_path / "cand.nft"
     cand.write_text(compile_config(default_config()).script)
-    run = lambda c: subprocess.run(["node", str(fx / "ruleset_diff.mjs"), str(fx / "kernel_ruleset_default_nft102.nft"), str(c)],
+    run = lambda c: subprocess.run([node, str(fx / "ruleset_diff.mjs"), str(fx / "kernel_ruleset_default_nft102.nft"), str(c)],
                                    cwd=root, capture_output=True, text=True, check=True).stdout
     assert run(cand).strip().endswith("differences: 0")
     cand.write_text(cand.read_text().replace('comment "fac:pol:90"', 'comment "fac:pol:90"\n\t\tip saddr 1.2.3.4 drop comment "fac:pol:91"'))

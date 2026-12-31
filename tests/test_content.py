@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -22,7 +23,7 @@ REFS = json.loads((CONTENT / "references.json").read_text(encoding="utf-8"))
 LESSONS_JS = "\n".join((CONTENT / f).read_text(encoding="utf-8") for f in ("lessons.js", "lessons-v2.js", "lessons-v3.js"))
 LABS_JS = "\n".join((CONTENT / f).read_text(encoding="utf-8") for f in ("labs.js", "labs-app.js", "labs-ops.js", "labs-sec.js", "labs-academy.js"))
 GLOSSARY_JS = (CONTENT / "glossary.js").read_text(encoding="utf-8")
-NODE = shutil.which("node")  # full path now: importing fac sets a fixed PATH
+NODE = os.environ.get("FAC_TEST_NODE") or shutil.which("node")  # see conftest.py
 
 OFFICIAL_HOSTS = (
     "www.rfc-editor.org", "man7.org", "wiki.nftables.org", "www.netfilter.org", "conntrack-tools.netfilter.org",
@@ -322,6 +323,16 @@ def test_academy_links_exist(academy):
             for s in academy["units"][u["id"]]["screens"]:
                 assert f"'{s['page']}'" in routes, s["page"]
                 assert f"'page.{s['page']}'" in (ROOT / "frontend/js/strings.js").read_text(encoding="utf-8"), s["page"]      # else the raw key is shown
+
+
+def test_every_lesson_and_lab_belongs_to_a_unit_and_the_map_says_so(academy):
+    text = (ROOT / "docs/education/CONTENT_MAPPING.md").read_text(encoding="utf-8")
+    for key in ("lessons", "labs"):
+        for x in academy[key]:
+            units = [u["id"] for u in academy["UNITS"] if x in u.get(key, [])]
+            assert units, f"{key} {x}: no unit leads there"
+            row = re.search(rf"^\| `{x}` \|.*$", text.split("## 실습")[key == "labs"], re.M)
+            assert row and row.group(0).split("|")[3].split() == units, f"docs/education/CONTENT_MAPPING.md: {x} is in {units}"
 
 
 def test_academy_is_written_in_korean_and_english(academy):

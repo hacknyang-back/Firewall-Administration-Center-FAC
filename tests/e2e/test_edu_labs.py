@@ -209,7 +209,9 @@ def test_a_failed_capture_is_shown_as_a_failure(server, browser):
 
 @pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 7])
 def test_academy_unit_15_sends_the_same_packet_now(server, browser, n):
-    """The course's comparison: what the Lab answers now is what is stored, and no practice draft stays behind."""
+    """The course's comparison: what the Lab answers now is what is stored, and the practice draft is as it was before:
+    none if there was none, and an unfinished lab (the tests above leave one) keeps its own."""
+    before = _get(server, "/config/draft")["active"]
     pg = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
     pg.add_init_script("localStorage.setItem('fac.lang', 'ko')")
     pg.goto(server + "/#/academy/15")
@@ -229,5 +231,11 @@ def test_academy_unit_15_sends_the_same_packet_now(server, browser, n):
         live.wait_for(timeout=90000)
     assert cols.all_inner_texts() == stored
     assert set(re.findall(r"fac:(?:pol|nat|app|sys:fwd)[^ ]*", pg.locator(".ac-col.is-evid").inner_text())) == rules
-    assert _get(server, "/config/draft")["active"] is False
+    assert _get(server, "/config/draft")["active"] is before
     pg.context.close()
+
+
+def test_academy_unit_15_leaves_no_draft_of_its_own(server, browser):
+    urllib.request.urlopen(urllib.request.Request(server + "/api/config/draft", method="DELETE", headers={"X-FAC-Request": "1"}), timeout=20)
+    test_academy_unit_15_sends_the_same_packet_now(server, browser, 3)
+    assert _get(server, "/config/draft")["active"] is False

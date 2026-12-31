@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 # Tests log in with a known password; production has no default (random first password).
 os.environ.setdefault("FAC_ADMIN_PASSWORD", "hacknyang")
+# Found before FAC is imported: FAC sets a fixed PATH, and a test that does not find node would be skipped without a word.
+os.environ.setdefault("FAC_TEST_NODE", shutil.which("node") or "")
 # Tests create and destroy a Lab of their own. "fac" is the Lab of a FAC that may be running here (a class).
 if os.environ.get("FAC_LAB_PREFIX", "fac") == "fac":
     os.environ["FAC_LAB_PREFIX"] = "fact"

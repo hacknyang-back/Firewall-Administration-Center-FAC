@@ -100,7 +100,7 @@ def test_adapter_valid_and_modes_applied(browser, server):
         for page in ("easy", "learn", "dashboard", "boarding", "policies", "nat", "sessions", "threats", "ids", "vpn", "qos",
                      "simulator", "capture", "cli", "ruleset", "configuration", "engines", "admin", "trust", "about", "lab", "topology"):
             assert page in ids, page
-        assert len(ids) == len(set(ids)) == 33   # 31 console pages + Easy Center + Learning Center
+        assert len(ids) == len(set(ids)) == 34   # 31 console pages + Easy Center + Learning Center + Firewall Academy
         assert pg.locator(".hn-nav a[data-id='dashboard']").get_attribute("aria-current") == "page"
         assert not pg.problems, pg.problems
         ctx.close()
