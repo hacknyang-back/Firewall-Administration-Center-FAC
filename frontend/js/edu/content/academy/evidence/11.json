@@ -1,0 +1,292 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "11",
+ "examples": {
+  "11-01": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 www.example.com @192.168.10.1",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 29212\nwww.example.com.\t60\tIN\tA\t203.0.113.60",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 ads.tracker.example @192.168.10.1",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 38527",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 ads.tracker.example @203.0.113.50",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 35191",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname { \"ens34\", \"ens35\" } meta l4proto { tcp, udp } th dport 53 counter packets 3 bytes 260 redirect to :53 comment \"fac:dns:redirect\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "normal": "NOERROR",
+    "ad": "NXDOMAIN",
+    "outside": "NXDOMAIN",
+    "redirected": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "11-02": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: blog.example' http://203.0.113.60/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 47300, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"blog.example\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: shop.example' http://203.0.113.60/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 47314, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"shop.example\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: blog.example' http://203.0.113.60/",
+     "out": "curl: (28) Connection timed out after 2002 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: shop.example' http://203.0.113.60/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    }
+   ],
+   "facts": {
+    "blocked_site": "blocked",
+    "neighbour": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "11-03": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 www.example.com @192.168.10.1",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 9943",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: www.example.com' http://203.0.113.60/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 49836, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"www.example.com\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "by_name": "NXDOMAIN",
+    "by_address": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "11-04": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 3 -o /dev/null --resolve bank.example:80:203.0.113.50 http://bank.example/my-account",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 3 -k -o /dev/null --resolve bank.example:8443:203.0.113.50 https://bank.example:8443/my-account",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -A -r all.pcap 'tcp port 80' 2>/dev/null | grep -a -o -E 'bank.example|/my-account' | sort | uniq -c",
+     "out": "      2 /my-account\n      1 bank.example",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -A -r all.pcap 'tcp port 8443' 2>/dev/null | grep -a -o -E 'bank.example|/my-account' | sort | uniq -c",
+     "out": "      1 bank.example",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "http_name": true,
+    "http_page": true,
+    "tls_name": true,
+    "tls_page": false
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "11-05": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: video.streamcat.example' http://203.0.113.62/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 40872, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"video.streamcat.example\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: www.example.com' http://203.0.113.60/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 49848, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"www.example.com\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"ens34\" ip daddr @app_streamcat_s4 counter packets 5 bytes 355 comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip daddr @app_streamcat_4 counter packets 0 bytes 0 comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip saddr . ip daddr . meta l4proto . th dport @app_streamcat_c4 counter packets 0 bytes 0 comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip6 daddr @app_streamcat_6 counter packets 0 bytes 0 comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip6 saddr . ip6 daddr . meta l4proto . th dport @app_streamcat_c6 counter packets 0 bytes 0 comment \"fac:app:streamcat\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "video": "pass",
+    "web": "pass",
+    "counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "11-06": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: video.streamcat.example' http://203.0.113.62/",
+     "out": "curl: (7) Failed to connect to 203.0.113.62 port 80 after 0 ms: No route to host",
+     "rc": 7
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 -H 'Host: www.example.com' http://203.0.113.60/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 49864, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"www.example.com\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"ens34\" ip daddr @app_streamcat_s4 counter packets 1 bytes 60 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip daddr @app_streamcat_4 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip saddr . ip daddr . meta l4proto . th dport @app_streamcat_c4 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip6 daddr @app_streamcat_6 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"\n\t\tiifname \"ens34\" ip6 saddr . ip6 daddr . meta l4proto . th dport @app_streamcat_c6 counter packets 0 bytes 0 reject with icmpx admin-prohibited comment \"fac:app:streamcat\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "video": "blocked",
+    "web": "pass",
+    "counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "11-07": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:443/",
+     "out": "{\"server\": \"web\", \"port\": 443, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "echo | timeout 2 openssl s_client -connect 203.0.113.50:443 -servername www.example.com",
+     "out": "CONNECTED(00000003)",
+     "rc": 1,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "ndpiReader -i 443.pcap -v 1",
+     "out": "\tHTTP                 packets: 10            bytes: 874           flows: 1            \n\tTLS                  packets: 10            bytes: 1111          flows: 1            \n\tKnown Protocol on Non Standard Port          1 [33.3 %]",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "http_on_443": "HTTP",
+    "tls": "TLS"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}
