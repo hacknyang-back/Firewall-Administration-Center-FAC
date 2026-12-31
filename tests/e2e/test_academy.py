@@ -189,3 +189,50 @@ def test_a_filter_never_hides_a_whole_result(visit):
     """`show` picks lines of a long listing. A step it does not match keeps its output: "no output" would be a false result."""
     p = visit("#/academy/06")
     assert "timed out" in p.locator("#ex-06-04 .ac-out").first.inner_text()
+
+
+def test_unit_14_policy_first_answer_after(visit):
+    """The model answer opens only after all four fields are chosen, says what differs, and nothing is sent."""
+    p = visit("#/academy/14")
+    sent = []
+    p.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
+    row = p.locator(".ac-plan > li").first
+    go, out = row.locator("button"), row.locator(".ac-plan-out")
+    assert go.is_disabled() and not out.is_visible()
+    for n, v in enumerate(["LAN", "WAN", "any", "accept"]):
+        row.locator("select").nth(n).select_option(v)
+    go.click()
+    assert "다른 칸: 서비스" in out.inner_text() and "LAN → WAN" in out.inner_text()
+    row.locator("select").nth(2).select_option("web")
+    assert not out.is_visible()                                          # a changed answer closes the old verdict
+    go.click()
+    assert "모범 답과 같습니다" in out.inner_text()
+    assert "실습망에 없는 존" not in out.inner_text()
+    assert not sent
+
+
+def test_unit_16_checklist_names_the_next_step(visit):
+    p = visit("#/academy/16")
+    out = p.locator(".ac-triage-out")
+    p.locator(".ac-triage tbody tr").nth(1).locator("button").nth(1).click()
+    assert "게이트웨이" in out.inner_text()
+    p.locator(".ac-triage > .edu-btn").click()
+    for n in range(7):
+        p.locator(".ac-triage tbody tr").nth(n).locator("button").first.click()
+    assert "모두 정상" in out.inner_text()
+
+
+def test_unit_19_prediction_before_the_result(visit):
+    """The results are the stored ones; they appear only when all eight are predicted."""
+    p = visit("#/academy/19")
+    rows, go = p.locator(".ac-predict tbody tr"), p.locator(".ac-predict > .edu-btn")
+    assert rows.count() == 8
+    for n in range(7):
+        rows.nth(n).locator("button").first.click()
+    assert go.is_disabled() and p.locator(".ac-predict .ac-verdict").count() == 0
+    rows.nth(7).locator("button").first.click()
+    go.click()
+    facts = json.loads((ROOT / "frontend/js/edu/content/academy/evidence/19.json").read_text())["examples"]["19-01"]["facts"]
+    shown = ["pass" if "지나감" in x else "blocked" for x in p.locator(".ac-predict .ac-verdict").all_inner_texts()]
+    assert shown == [facts[k] for k in ("web", "dns", "other_dns", "public_web", "to_firewall", "admin_ssh", "staff_ssh", "dmz_to_lan")]
+    assert "예상과 다름" in rows.nth(7).inner_text()

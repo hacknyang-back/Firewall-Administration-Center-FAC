@@ -1,0 +1,296 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "17",
+ "examples": {
+  "17-01": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table inet host_fw",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet host_fw input { type filter hook input priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet host_fw input tcp dport 8080 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table ip published",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip published pre { type nat hook prerouting priority -100; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip published pre iifname ens33 tcp dport 8080 counter dnat to 192.168.10.10:80",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:8080/",
+     "out": "{\"server\": \"pc\", \"port\": 80, \"seen_src\": \"203.0.113.50\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table inet host_fw {\n\t\ttcp dport 8080 counter packets 0 bytes 0 drop\ntable ip published {\n\t\tiifname \"ens33\" tcp dport 8080 counter packets 1 bytes 60 dnat to 192.168.10.10:80",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "outside": "pass",
+    "input_rule_saw": 0
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "17-02": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table inet host_fw",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet host_fw input { type filter hook input priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet host_fw input tcp dport 8080 counter drop",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table ip published",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip published pre { type nat hook prerouting priority -100; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip published pre iifname ens33 tcp dport 8080 counter dnat to 192.168.10.10:80",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table inet before_docker",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet before_docker f { type filter hook forward priority -1; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet before_docker f iifname ens33 meta l4proto tcp ct original proto-dst 8080 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:8080/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table inet host_fw {\n\t\ttcp dport 8080 counter packets 0 bytes 0 drop\ntable ip published {\n\t\tiifname \"ens33\" tcp dport 8080 counter packets 2 bytes 120 dnat to 192.168.10.10:80\ntable inet before_docker {\n\t\tiifname \"ens33\" meta l4proto tcp ct original proto-dst 8080 counter packets 2 bytes 120 drop",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "outside": "blocked",
+    "forward_rule_saw": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "17-03": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip acl",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip acl f { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip acl f tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip acl f counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table ip acl",
+     "out": "\t\ttcp dport 80 counter packets 2 bytes 120 accept\n\t\tcounter packets 3 bytes 180 drop",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft insert rule ip acl f tcp sport 80 tcp dport 1024-65535 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "one_rule": "blocked",
+    "reply_dropped": true,
+    "with_reply_rule": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "17-04": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip sg",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip sg f { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip sg f ct state established counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip sg f tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip sg f counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table ip sg",
+     "out": "\t\tct state established counter packets 9 bytes 669 accept\n\t\ttcp dport 80 counter packets 1 bytes 60 accept\n\t\tcounter packets 0 bytes 0 drop",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "one_rule": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "14",
+ "examples": {
+  "14-01": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 37376, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "dmz",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "nc: connect to 192.168.10.10 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 33986, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 203.0.113.50 22",
+     "out": "nc: connect to 203.0.113.50 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    }
+   ],
+   "facts": {
+    "public_web": "pass",
+    "dmz_to_lan": "blocked",
+    "staff_web": "pass",
+    "staff_ssh_out": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "14-02": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "dmz",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "Connection to 192.168.10.10 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"ens35\" oifname \"ens34\" counter packets 1 bytes 60 accept comment \"fac:pol:5\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "dmz_to_lan": "pass",
+    "counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "14-03": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip route get 192.168.10.20",
+     "out": "192.168.10.20 dev eth0 src 192.168.10.10 uid 0 \n    cache ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ip route get 203.0.113.50",
+     "out": "203.0.113.50 via 192.168.10.1 dev eth0 src 192.168.10.10 uid 0 \n    cache ",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "same_network": "direct",
+    "other_network": "through the firewall"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

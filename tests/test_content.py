@@ -321,6 +321,7 @@ def test_academy_links_exist(academy):
             assert u["lessons"] and u["labs"], u["id"]
             for s in academy["units"][u["id"]]["screens"]:
                 assert f"'{s['page']}'" in routes, s["page"]
+                assert f"'page.{s['page']}'" in (ROOT / "frontend/js/strings.js").read_text(encoding="utf-8"), s["page"]      # else the raw key is shown
 
 
 def test_academy_is_written_in_korean_and_english(academy):

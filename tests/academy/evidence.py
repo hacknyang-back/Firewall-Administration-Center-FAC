@@ -87,7 +87,9 @@ class Run:
         if not hide:
             self.steps.append({"at": at, "cmd": private(cmd), "out": out, "rc": p.returncode, **({"fold": True} if fold else {}),
                                **({"cut": True} if cut else {}), **({"in": private(input)} if input else {})})
-        return Res(p.returncode, p.stdout + p.stderr)
+        raw = p.stdout + p.stderr
+        # what an example decides on is what the page shows: with ``keep`` only those lines, or another rule's counter would count as proof
+        return Res(p.returncode, "\n".join(x for x in raw.split("\n") if re.search(keep, x)) if keep else raw)
 
     def setup(self, *cmds: str, at: str = "fw", fold: bool = True):
         for c in cmds:

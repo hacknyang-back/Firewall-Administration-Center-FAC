@@ -957,6 +957,12 @@ select.edu-input { font-family: var(--font-ui); font-weight: 500; min-width: 0; 
 .ac-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .ac-field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; min-width: 0; } .ac-field select { max-width: 100%; } .ac-field input { width: 110px; }
 
+/* unit 14: a policy for each requirement; unit 16: check after check */
+.ac-plan { display: grid; gap: 12px; margin: 0; padding-left: 22px; } .ac-plan li { min-width: 0; } .ac-plan li > p { margin: 0 0 5px; }
+.ac-plan-row { display: flex; flex-wrap: wrap; gap: 6px; } .ac-plan-row select { flex: 1 1 130px; min-width: 0; max-width: 190px; }
+.ac-plan-out { margin-top: 6px; border-left: 3px solid var(--accent); padding: 4px 12px; font-size: 14px; display: grid; gap: 3px; } .ac-plan-out[hidden] { display: none; } .ac-plan-out p { margin: 0; }
+.ac-triage, .ac-triage-out { display: grid; gap: 8px; min-width: 0; } .ac-predict { display: grid; gap: 10px; } .ac-triage > .edu-btn, .ac-predict > .edu-btn { justify-self: start; } .ac-triage .edu-seg, .ac-predict .edu-seg { flex-wrap: nowrap; }
+
 /* large view: takes the place of the page inside <main>; the pinned banners above it stay visible */
 .ac.is-present { max-width: none; padding-bottom: 16px; }
 .ac.is-present > :not(.ac-present) { display: none !important; }

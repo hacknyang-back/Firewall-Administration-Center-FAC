@@ -1,0 +1,208 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "16",
+ "examples": {
+  "16-01": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 www.example.com @203.0.113.50",
+     "out": ";; communications error to 203.0.113.50#53: timed out\n;; no servers could be reached",
+     "rc": 9,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 34852, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tcounter packets 1 bytes 84 drop comment \"fac:sys:fwd-default\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "name": "no answer",
+    "address": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "16-02": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip route replace default via 192.168.10.254",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -i ens34 'tcp port 80'",
+     "out": "0 packets captured",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ip route",
+     "out": "default via 192.168.10.254 dev eth0 \n192.168.10.0/24 dev eth0 proto kernel scope link src 192.168.10.10 ",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ip neigh",
+     "out": "192.168.10.254 dev eth0  INCOMPLETE",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ip route replace default via 192.168.10.1",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 34872, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "connection": "blocked",
+    "arrived": 0,
+    "counted": false,
+    "fixed": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "16-03": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:81/",
+     "out": "curl: (7) Failed to connect to 203.0.113.50 port 81 after 0 ms: Connection refused",
+     "rc": 7
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 counter packets 1 bytes 60 accept comment \"fac:pol:10\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "answer": "refused",
+    "allowed": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "16-04": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:22/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tcounter packets 2 bytes 120 drop comment \"fac:sys:fwd-default\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "answer": "timeout",
+    "counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "16-05": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" tcp dport 80 counter packets 2 bytes 120 drop comment \"fac:pol:5\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "blocked": "blocked",
+    "writes_log": false,
+    "counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

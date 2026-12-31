@@ -10,6 +10,7 @@ import { BASELINE } from './content/baseline.js';
 import { CASES } from './content/academy/cases.js';
 import { SCORE } from './content/academy/score.js';
 import { swap, ask } from './academy-policy.js';
+import { plan, triage, predict } from './academy-plan.js';
 
 const W = {
   yes: { ko: '보임', en: 'shown' }, no: { ko: '안 보임', en: 'not shown' },
@@ -152,4 +153,4 @@ function score({ t }) {
     h('tbody', rows.map(([l, k]) => h('tr', h('th', { scope: 'row' }, t(l)), h('td', { 'data-h': 'v0.5.1' }, String(SCORE.old[k])), h('td', { 'data-h': 'v0.6.0' }, String(SCORE.now[k])))))));
 }
 
-export const WIDGETS = { readers, compare, score, swap, ask };
+export const WIDGETS = { readers, compare, score, swap, ask, plan, triage, predict };

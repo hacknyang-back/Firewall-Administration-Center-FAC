@@ -1,0 +1,238 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "18",
+ "examples": {
+  "18-01": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 57598, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" counter packets 2 bytes 120 drop comment \"fac:pol:5\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 tcp dport { 22, 80, 8080 } counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 0 bytes 0 drop comment \"fac:pol:90\"",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 57622, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 2 bytes 120 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 tcp dport { 22, 80, 8080 } counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 0 bytes 0 drop comment \"fac:pol:90\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "before": "pass",
+    "during": "blocked",
+    "after": "pass",
+    "state": "rolled_back",
+    "rule_left": false
+   },
+   "data": {
+    "event": {
+     "type": "rolled_back",
+     "reason": "confirm timeout expired",
+     "ok": true
+    }
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "18-02": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 203.0.113.50 22",
+     "out": "Connection to 203.0.113.50 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" tcp dport 22 counter packets 1 bytes 60 accept comment \"fac:pol:5\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 tcp dport { 22, 80, 8080 } counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 0 bytes 0 drop comment \"fac:pol:90\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "confirmed": true,
+    "second_apply": "refused",
+    "stays": true
+   },
+   "data": {
+    "second": {
+     "ok": false,
+     "error": "another apply is waiting for confirmation",
+     "detail": null
+    }
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "18-03": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft insert rule inet fac forward tcp dport 23 counter accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\ttcp dport 23 counter packets 0 bytes 0 accept\n\t\tiifname \"ens34\" oifname \"ens33\" tcp dport 22 counter packets 0 bytes 0 accept comment \"fac:pol:5\"",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 tcp dport { 22, 80, 8080 } counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.0/24 ip daddr 172.16.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 0 bytes 0 drop comment \"fac:pol:90\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "confirm": "refused",
+    "noticed": true
+   },
+   "data": {
+    "answer": {
+     "ok": false,
+     "error": "the rules in the kernel are not the ones you are confirming (changed): something outside FAC changed them. Roll back and apply again"
+    }
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "18-04": {
+   "kind": "ok",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "printf '%s\\n' 'add table inet t' 'add chain inet t c { type filter hook forward priority 0; policy drop; }' 'add rule inet t c ct state established accept' 'add rule inet t c tcp dport 80 acept' > change.nft",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft -f change.nft",
+     "out": "change.nft:4:37-37: Error: syntax error, unexpected newline\nadd rule inet t c tcp dport 80 acept\n                                    ^",
+     "rc": 1
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "refused": true,
+    "tables_left": 0
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "18-05": {
+   "kind": "fail",
+   "env": "box",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table inet t",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet t c { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet t c ct state established accept",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet t c tcp dport 80 acept",
+     "out": "Error: syntax error, unexpected newline\nadd rule inet t c tcp dport 80 acept\n                                    ^",
+     "rc": 1
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table inet t {\n\tchain c {\n\t\ttype filter hook forward priority filter; policy drop;\n\t\tct state established accept\n\t}\n}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "half_done": true,
+    "web_rule": false
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

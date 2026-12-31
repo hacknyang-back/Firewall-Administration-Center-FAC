@@ -11,9 +11,8 @@ def two(e, *tables):
         e.setup(f"nft add table ip {name}", T.format(t=name, p=prio), f"nft add rule ip {name} through tcp dport 80 counter {verdict}", fold=False)
     e.fact(result="pass" if e.tcp("203.0.113.50", 80) else "blocked")
     out = e.run("nft list ruleset", keep="table|hook|counter").out
-    e.fact(**{f"{n}_counted": bool(re.search(rf"table ip {n} .*?counter packets [1-9]", out.replace("\n}", "\x00"), re.S)
-                                   and re.search(r"counter packets [1-9]", re.search(rf"table ip {n} {{(.*?)\n}}", out, re.S).group(1)))
-              for n, _, _ in tables})
+    of = dict(re.findall(r"table ip (\w+) \{\n(.*?)(?=\ntable |\Z)", out.strip(), re.S))        # the lines of each table
+    e.fact(**{f"{n}_counted": bool(re.search(r"counter packets [1-9]", of[n])) for n, _, _ in tables})
 
 
 @example("05-01", result="pass")

@@ -44,13 +44,18 @@ export const UNITS = [
     { ready: true, tries: 3, lessons: ['vpn', 'routing'], labs: ['vpn-road'], terms: ['vpn', 'wireguard', 'allowedips', 'wg-handshake', 'zone', 'least-privilege'] }),
   U('13', '03', 'QoS와 트래픽 관리', 'QoS and traffic management', 20, { ko: '상한을 걸고, 잰 값이 상한과 왜 조금 다른지 설명할 수 있다.', en: 'You can set a limit and explain why the measured value differs a little.' },
     { ready: true, tries: 3, lessons: ['qos'], labs: ['qos-shaping'], terms: ['qos', 'htb', 'fq-codel', 'token-bucket'] }),
-  U('14', '04', '기업 네트워크 보안 설계', 'Designing a company network', 30, { ko: '요구사항을 존과 정책 표로 바꿀 수 있다.', en: 'You can turn requirements into zones and a policy table.' }),
+  U('14', '04', '기업 네트워크 보안 설계', 'Designing a company network', 30, { ko: '요구사항을 존과 정책 표로 바꿀 수 있다.', en: 'You can turn requirements into zones and a policy table.' },
+    { ready: true, tries: 3, lessons: ['segmentation', 'policy'], labs: ['zone-isolation', 'dmz-least-priv', 'default-deny', 'bulk-baseline'], terms: ['zone', 'least-privilege', 'microsegmentation', 'zero-trust', 'lateral-movement', 'egress'] }),
   U('15', '04', '정책 검증: 예상, 시뮬레이터, 실제 커널', 'Proving a policy: prediction, simulator, real kernel', 35, { ko: '정책이 적은 그대로 동작하는지 예상하고, 실제 패킷과 커널의 증거로 보일 수 있다.', en: 'You can predict what a policy does and prove it with a real packet and evidence from the kernel.' },
     { ready: true, tries: 4, lessons: ['policy', 'netfilter'], labs: ['sim-vs-real', 'two-tables', 'policy-order', 'find-the-rule'], terms: ['conntrack', 'shadowing', 'change-verification'] }),
-  U('16', '04', '방화벽 장애 분석', 'Troubleshooting', 30, { ko: '접속이 안 될 때 방화벽 탓인지 아닌지 증거로 가릴 수 있다.', en: 'When a connection fails you can show whether it is the firewall.' }),
-  U('17', '04', 'Docker, Kubernetes, 클라우드 방화벽', 'Docker, Kubernetes and cloud firewalls', 25, { ko: '도구마다 무엇을 통제하는지 구분하고, 겹칠 때 어디를 볼지 안다.', en: 'You can tell what each tool controls and where to look when they overlap.' }),
-  U('18', '04', '변경 관리와 장애 복구', 'Change management and recovery', 25, { ko: '되돌릴 방법을 준비하고 정책을 바꿀 수 있다.', en: 'You can change a policy with a way back prepared.' }),
-  U('19', '05', '기업 방화벽 설계와 검증 프로젝트', 'Project: design and prove a company firewall', 90, { ko: '요구사항에서 시작해 정책을 설계하고, 증거를 붙인 보고서를 낼 수 있다.', en: 'You can go from requirements to a policy and a report with evidence.' }),
+  U('16', '04', '방화벽 장애 분석', 'Troubleshooting', 30, { ko: '접속이 안 될 때 방화벽 탓인지 아닌지 증거로 가릴 수 있다.', en: 'When a connection fails you can show whether it is the firewall.' },
+    { ready: true, tries: 3, lessons: ['routing', 'capture', 'logs'], labs: ['broken-office', 'find-the-rule', 'dns-policy', 'sim-vs-real', 'drop-vs-reject'], terms: ['triage', 'pcap', 'bpf', 'log', 'tcp-flags', 'rst'] }),
+  U('17', '04', 'Docker, Kubernetes, 클라우드 방화벽', 'Docker, Kubernetes and cloud firewalls', 25, { ko: '도구마다 무엇을 통제하는지 구분하고, 겹칠 때 어디를 볼지 안다.', en: 'You can tell what each tool controls and where to look when they overlap.' },
+    { ready: true, tries: 3, lessons: ['netfilter', 'segmentation'], labs: ['two-tables', 'port-forward'], terms: ['hook', 'chain', 'dnat', 'stateful', 'namespace'] }),
+  U('18', '04', '변경 관리와 장애 복구', 'Change management and recovery', 25, { ko: '되돌릴 방법을 준비하고 정책을 바꿀 수 있다.', en: 'You can change a policy with a way back prepared.' },
+    { ready: true, tries: 3, lessons: ['change-mgmt', 'logs'], labs: ['safe-rollback'], terms: ['commit-confirm', 'auto-rollback', 'candidate-config', 'change-verification', 'fail-open'] }),
+  U('19', '05', '기업 방화벽 설계와 검증 프로젝트', 'Project: design and prove a company firewall', 90, { ko: '요구사항에서 시작해 정책을 설계하고, 증거를 붙인 보고서를 낼 수 있다.', en: 'You can go from requirements to a policy and a report with evidence.' },
+    { ready: true, tries: 3, lessons: ['objects', 'policy', 'nat', 'logs'], labs: ['dmz-least-priv', 'broken-office', 'shadow-hunt', 'ids-detect', 'dns-filter', 'vpn-road', 'qos-shaping'], terms: ['least-privilege', 'default-deny', 'dnat', 'snat', 'change-verification', 'shadowing'] }),
 ];
 
 export const ROLES = {

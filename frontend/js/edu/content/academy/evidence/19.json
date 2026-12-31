@@ -1,0 +1,219 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "19",
+ "examples": {
+  "19-01": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip addr replace 192.168.10.20/24 dev eth0",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 53568, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 www.example.com @203.0.113.50",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 60255\nwww.example.com.\t60\tIN\tA\t203.0.113.60",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 www.example.com @203.0.113.60",
+     "out": ";; communications error to 203.0.113.60#53: timed out",
+     "rc": 9,
+     "cut": true
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 35784, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "nc -v -z -w 2 203.0.113.1 22",
+     "out": "nc: connect to 203.0.113.1 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 172.16.10.10 22",
+     "out": "Connection to 172.16.10.10 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 -s 192.168.10.20 172.16.10.10 22",
+     "out": "nc: connect to 172.16.10.10 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "dmz",
+     "cmd": "nc -v -z -w 2 192.168.10.10 22",
+     "out": "nc: connect to 192.168.10.10 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 80, 443 } counter packets 1 bytes 60 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 ip daddr 203.0.113.50 tcp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:11\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 ip daddr 203.0.113.50 udp dport 53 counter packets 1 bytes 84 accept comment \"fac:pol:11\"\n\t\tiifname \"ens34\" oifname \"ens35\" ip saddr 192.168.10.10 ip daddr 172.16.10.10 tcp dport 22 counter packets 1 bytes 60 accept comment \"fac:pol:20\"\n\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 8080 counter packets 1 bytes 60 accept comment \"fac:pol:30\"\n\t\tiifname \"ens35\" oifname \"ens34\" counter packets 2 bytes 120 drop comment \"fac:pol:90\"\n\t\tlimit rate 10/second burst 20 packets log prefix \"FAC:FWD:D LAB \" comment \"fac:log:fwd-default\"\n\t\tcounter packets 3 bytes 204 drop comment \"fac:sys:fwd-default\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "web": "pass",
+    "dns": "pass",
+    "other_dns": "blocked",
+    "public_web": "pass",
+    "to_firewall": "blocked",
+    "admin_ssh": "pass",
+    "staff_ssh": "blocked",
+    "dmz_to_lan": "blocked",
+    "every_policy_counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "19-02": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.60:80/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 34554, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.60\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 52416, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp",
+     "out": "tcp      6 119 TIME_WAIT src=203.0.113.50 dst=203.0.113.1 sport=52416 dport=80 packets=5 bytes=343 src=172.16.10.10 dst=203.0.113.50 sport=8080 dport=52416 packets=5 bytes=573 [ASSURED] mark=0 use=1\ntcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.60 sport=34554 dport=80 packets=5 bytes=344 src=203.0.113.60 dst=203.0.113.1 sport=80 dport=34554 packets=5 bytes=571 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "snat": "203.0.113.1",
+    "dnat": "172.16.10.10:8080"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "19-03": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tiifname \"ens33\" oifname \"ens35\" ip daddr 172.16.10.10 tcp dport 80 counter packets 0 bytes 0 accept comment \"fac:pol:30\"\n\t\tlimit rate 10/second burst 20 packets log prefix \"FAC:FWD:D LAB \" comment \"fac:log:fwd-default\"\n\t\tcounter packets 2 bytes 120 drop comment \"fac:sys:fwd-default\"\n\t\tmeta nfproto ipv4 iifname \"ens33\" tcp dport 80 counter packets 2 bytes 120 dnat ip to 172.16.10.10:8080 comment \"fac:nat:100\"",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 2 http://203.0.113.1:80/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 52430, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "broken": "blocked",
+    "dnat_counted": true,
+    "default_counted": true,
+    "repaired": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "19-04": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip addr replace 192.168.10.20/24 dev eth0",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 -s 192.168.10.20 172.16.10.10 22",
+     "out": "Connection to 172.16.10.10 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 -s 192.168.10.20 172.16.10.10 22",
+     "out": "nc: connect to 172.16.10.10 port 22 (tcp) timed out: Operation now in progress",
+     "rc": 1
+    },
+    {
+     "at": "pc",
+     "cmd": "nc -v -z -w 2 172.16.10.10 22",
+     "out": "Connection to 172.16.10.10 22 port [tcp/ssh] succeeded!",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "staff_before": "pass",
+    "staff_after": "blocked",
+    "admin_after": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}
