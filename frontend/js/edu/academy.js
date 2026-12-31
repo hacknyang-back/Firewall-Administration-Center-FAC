@@ -159,7 +159,7 @@ const t2 = (c, o) => c.t(o);
 /* ------------------------------------------------------------ blocks */
 function block(b, c) {
   const { t } = c;
-  const title = b.h ? h('h2', t(b.h)) : null;
+  const title = b.h ? h('h2', rich(t(b.h))) : null;
   const says = b.after ? h('p.ac-p', rich(t(b.after))) : null;
   switch (b.t) {
     case 'text': return h('section.edu-block', title, paras(b.p, t));
@@ -171,7 +171,7 @@ function block(b, c) {
     }
     case 'cmd': return h('section.edu-block', title, b.p ? paras(b.p, t) : null, command({ ...b, h: null }, c), says);
     case 'pair': return h('section.edu-block', title, b.p ? paras(b.p, t) : null, h('div.ac-pair', b.of.map((x) => command(x, c))), says);
-    case 'fold': return h('details.ac-fold', h('summary', t(b.h)), b.p ? paras(b.p, t) : null, (b.of || []).map((x) => block(x, c)));
+    case 'fold': return h('details.ac-fold', h('summary', rich(t(b.h))), b.p ? paras(b.p, t) : null, (b.of || []).map((x) => block(x, c)));
     case 'notrun': return h('section.edu-block', title, notRun(b, t));
     case 'widget': {
       const w = WIDGETS[b.name](c, b);
@@ -184,8 +184,8 @@ const paras = (p, t) => (Array.isArray(p) ? p : [p]).map((x) => h('p.ac-p', rich
 
 export function table(b, t) {
   const cell = (x) => (x && x.tag ? h('b', { class: 'ac-tag is-' + x.tag }, rich(t(x))) : rich(t(x)));
-  return h('div.ac-tablebox', h('table.edu-table.ac-table', h('thead', h('tr', b.cols.map((x) => h('th', t(x))))),
-    h('tbody', b.rows.map((r) => { const cells = r.of || r; return h('tr', { class: r.tone ? 'is-' + r.tone : '' }, cells.map((x, n) => h(n ? 'td' : 'th', { scope: n ? null : 'row', 'data-h': t(b.cols[n]) }, cell(x)))); }))));
+  return h('div.ac-tablebox', h('table.edu-table.ac-table', h('thead', h('tr', b.cols.map((x) => h('th', rich(t(x)))))),
+    h('tbody', b.rows.map((r) => { const cells = r.of || r; return h('tr', { class: r.tone ? 'is-' + r.tone : '' }, cells.map((x, n) => h(n ? 'td' : 'th', { scope: n ? null : 'row', 'data-h': t(b.cols[n]).replace(/`/g, '') }, cell(x)))); }))));
 }
 
 function copyBtn(text, { t, ctx }) {
@@ -228,7 +228,7 @@ function command(b, c) {
   const seen = new Set();
   const opts = shown.flatMap((s) => optionsOf(s.cmd)).filter(([k]) => !seen.has(k) && seen.add(k));
   return h('div.ac-ex', { class: b.tone ? 'is-' + b.tone : '', id: 'ex-' + b.ex, dataset: { ex: b.ex } },
-    b.h ? h('h3', b.tone ? h('span.ac-mark', { 'aria-hidden': 'true' }, b.tone === 'ok' ? '✓' : '✕') : null, ' ', t(b.h)) : null,
+    b.h ? h('h3', b.tone ? h('span.ac-mark', { 'aria-hidden': 'true' }, b.tone === 'ok' ? '✓' : '✕') : null, ' ', rich(t(b.h))) : null,
     shown.map((s) => termStep(s, b, c)),
     b.says ? h('p.ac-says', h('b', t(S.says)), ' ', ...rich(t(b.says))) : null,
     h('div.ac-foot',
@@ -281,6 +281,6 @@ function links(u, { t, ctx }) {
 }
 
 function refs(u, t) {
-  const list = (rs) => h('ul', rs.map((r) => h('li', h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, r.title), r.what ? h('span.edu-muted', t(r.what)) : null)));
+  const list = (rs) => h('ul', rs.map((r) => h('li', h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, r.title), r.what ? h('span.edu-muted', rich(t(r.what))) : null)));
   return h('section.edu-block.edu-refs', h('h2', t(S.refs)), list(u.refs), u.deep && u.deep.length ? h('details.ac-mini', h('summary', t(S.deep)), list(u.deep)) : null);
 }

@@ -63,6 +63,8 @@ def test_unit_is_complete_and_not_too_long(visit, unit, lang):
     p.wait_for_selector(".ac-unit footer")
     m = p.evaluate(MEASURE)
     assert m["more"] <= 3.5, m
+    raw = p.evaluate("[...document.querySelectorAll('.ac-unit h2, .ac-unit h3, .ac-unit p, .ac-unit th, .ac-unit td, .ac-unit li, .ac-unit summary')].map((e) => e.textContent).filter((x) => /`|\\*\\*/.test(x))")
+    assert raw == []                                                      # marks of the source text that were not turned into <code> or <b>
     assert m["wide"] <= 0 and not m["out"], m
     text = p.locator(".ac-unit").inner_text()
     assert "undefined" not in text and "[object" not in text and "null\n" not in text

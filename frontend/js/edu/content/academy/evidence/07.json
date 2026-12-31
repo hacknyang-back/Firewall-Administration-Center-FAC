@@ -1,0 +1,501 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "07",
+ "examples": {
+  "07-01": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established,related counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip saddr 192.168.10.0/24 tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --dport 80",
+     "out": "tcp      6 119 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=53638 dport=80 src=203.0.113.50 dst=192.168.10.10 sport=80 dport=53638 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\ttype filter hook forward priority filter; policy drop;\n\t\tct state established,related counter packets 9 bytes 669 accept\n\t\tip saddr 192.168.10.0/24 tcp dport 80 counter packets 1 bytes 60 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "web": "pass",
+    "orig": "192.168.10.10 203.0.113.50 80",
+    "reply": "203.0.113.50 192.168.10.10",
+    "est_counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-02": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip saddr 192.168.10.0/24 tcp dport 80 counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\ttype filter hook forward priority filter; policy drop;\n\t\tip saddr 192.168.10.0/24 tcp dport 80 counter packets 2 bytes 120 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "web": "blocked",
+    "new_counted": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-03": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state new counter",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established counter",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state invalid counter",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -E -p tcp --dport 80",
+     "out": "[NEW] tcp      6 120 SYN_SENT src=192.168.10.10 dst=203.0.113.50 sport=40934 dport=80 [UNREPLIED] src=203.0.113.50 dst=192.168.10.10 sport=80 dport=40934\n[UPDATE] tcp      6 60 SYN_RECV src=192.168.10.10 dst=203.0.113.50 sport=40934 dport=80 src=203.0.113.50 dst=192.168.10.10 sport=80 dport=40934\n[UPDATE] tcp      6 432000 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=40934 dport=80 src=203.0.113.50 dst=192.168.10.10 sport=80 dport=40934 [ASSURED]\n[UPDATE] tcp      6 120 FIN_WAIT src=192.168.10.10 dst=203.0.113.50 sport=40934 dport=80 src=203.0.113.50 dst=192.168.10.10 sport=80 dport=40934 [ASSURED]\n[UPDATE] tcp      6 30 LAST_ACK src=192.168.10.10 dst=203.0.113.50 sport=40934 dport=80 src=203.0.113.50 dst=192.168.10.10 sport=80 dport=40934 [ASSURED]\n[UPDATE] tcp      6 120 TIME_WAIT src=192.168.10.10 dst=203.0.113.50 sport=40934 dport=80 src=203.0.113.50 dst=192.168.10.10 sport=80 dport=40934 [ASSURED]",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\tct state new counter packets 1 bytes 60\n\t\tct state established counter packets 9 bytes 669\n\t\tct state invalid counter packets 0 bytes 0",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "tcp": [
+     "SYN_SENT",
+     "SYN_RECV",
+     "ESTABLISHED"
+    ],
+    "states": [
+     "NEW",
+     "ESTABLISHED",
+     "ESTABLISHED"
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-04": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state new counter",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "echo hi | nc -u -w 1 203.0.113.50 5354",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p udp --dport 5354",
+     "out": "udp      17 28 src=192.168.10.10 dst=203.0.113.50 sport=60714 dport=5354 [UNREPLIED] src=203.0.113.50 dst=192.168.10.10 sport=5354 dport=60714 mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "echo hi | nc -u -w 1 203.0.113.50 5353",
+     "out": "answer",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p udp --dport 5353",
+     "out": "udp      17 28 src=192.168.10.10 dst=203.0.113.50 sport=52737 dport=5353 src=203.0.113.50 dst=192.168.10.10 sport=5353 dport=52737 mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "udp_unreplied": true,
+    "udp_replied": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-05": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "sysctl net.netfilter.nf_conntrack_tcp_timeout_syn_sent net.netfilter.nf_conntrack_tcp_timeout_established net.netfilter.nf_conntrack_tcp_timeout_time_wait net.netfilter.nf_conntrack_udp_timeout net.netfilter.nf_conntrack_udp_timeout_stream net.netfilter.nf_conntrack_icmp_timeout net.netfilter.nf_conntrack_max",
+     "out": "net.netfilter.nf_conntrack_tcp_timeout_syn_sent = 120\nnet.netfilter.nf_conntrack_tcp_timeout_established = 432000\nnet.netfilter.nf_conntrack_tcp_timeout_time_wait = 120\nnet.netfilter.nf_conntrack_udp_timeout = 30\nnet.netfilter.nf_conntrack_udp_timeout_stream = 120\nnet.netfilter.nf_conntrack_icmp_timeout = 30\nnet.netfilter.nf_conntrack_max = 262144",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "keys": 7
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-06": {
+   "kind": "answer",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established,related counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp flags '& (syn|ack) != syn' ct state new drop",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip saddr 192.168.10.0/24 tcp dport 9000 counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft -a list chain ip a through",
+     "out": "\tchain through { # handle 1\n\t\tct state established,related counter packets 6 bytes 328 accept # handle 2\n\t\ttcp flags != syn / syn,ack ct state new drop # handle 3\n\t\tip saddr 192.168.10.0/24 tcp dport 9000 counter packets 1 bytes 60 accept # handle 4",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft delete rule ip a through handle 4",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --dport 9000",
+     "out": "tcp      6 299 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=45960 dport=9000 src=203.0.113.50 dst=192.168.10.10 sport=9000 dport=45960 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:9000/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "conntrack -D -p tcp --dport 9000 --state ESTABLISHED",
+     "out": "tcp      6 431998 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=45960 dport=9000 src=203.0.113.50 dst=192.168.10.10 sport=9000 dport=45960 [ASSURED] mark=0 use=1\nconntrack v1.4.6 (conntrack-tools): 1 flow entries have been deleted.",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "nc 203.0.113.50 9000",
+     "out": "one\ntwo",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "before": "answer",
+    "after": "answer",
+    "new": "blocked",
+    "killed": "no answer"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-07": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy drop; }'",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state related counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ct state established counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through ip saddr 192.168.10.0/24 udp dport 9999 counter accept",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "python3 -c \"import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(1); s.connect(('203.0.113.50', 9999)); s.send(b'hi'); s.recv(9)\"",
+     "out": "ConnectionRefusedError: [Errno 111] Connection refused",
+     "rc": 1,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain ip a through",
+     "out": "\t\ttype filter hook forward priority filter; policy drop;\n\t\tct state related counter packets 1 bytes 58 accept\n\t\tct state established counter packets 0 bytes 0 accept\n\t\tip saddr 192.168.10.0/24 udp dport 9999 counter packets 1 bytes 30 accept",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "related_counted": true,
+    "answer": "unreachable"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "07-08": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "conntrack -L -p tcp --dport 9000",
+     "out": "tcp      6 299 ESTABLISHED src=192.168.10.10 dst=203.0.113.50 sport=48498 dport=9000 packets=9 bytes=500 src=203.0.113.50 dst=203.0.113.1 sport=9000 dport=48498 packets=3 bytes=168 [ASSURED] mark=0 use=1",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list chain inet fac forward",
+     "out": "\t\tip saddr @fac_block4 counter packets 0 bytes 0 drop comment \"fac:ips:block-src\"\n\t\tip daddr @fac_block4 counter packets 5 bytes 280 drop comment \"fac:ips:block-dst\"\n\t\tip6 saddr @fac_block6 counter packets 0 bytes 0 drop comment \"fac:ips:block-src\"\n\t\tip6 daddr @fac_block6 counter packets 0 bytes 0 drop comment \"fac:ips:block-dst\"\n\t\tct state established,related counter packets 6 bytes 328 accept comment \"fac:sys:est\"",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "nc 203.0.113.50 9000",
+     "out": "one",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "before": "answer",
+    "after": "no answer",
+    "block_first": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

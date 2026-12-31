@@ -1,0 +1,403 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "09",
+ "examples": {
+  "09-01": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table ip a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain ip a through { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule ip a through tcp dport 80 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://[2001:db8:50::50]:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"2001:db8:10::10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table ip a {\n\t\ttcp dport 80 counter packets 2 bytes 120 drop",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "v4": "blocked",
+    "v6": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "09-02": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft add table inet a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet a through { type filter hook forward priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet a through tcp dport 80 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://[2001:db8:50::50]:80/",
+     "out": "curl: (28) Connection timed out after 2001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list ruleset",
+     "out": "table inet a {\n\t\ttcp dport 80 counter packets 4 bytes 280 drop",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "v4": "blocked",
+    "v6": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "09-03": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip -6 addr show dev eth0",
+     "out": "2: eth0@if2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000 link-netns ev-fw\n    inet6 2001:db8:10::10/64 scope global nodad \n       valid_lft forever preferred_lft forever\n    inet6 fe80::d0f4:4cff:fe12:6c29/64 scope link \n       valid_lft forever preferred_lft forever",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ip -6 route",
+     "out": "2001:db8:10::/64 dev eth0 proto kernel metric 256 pref medium\nfe80::/64 dev eth0 proto kernel metric 256 pref medium\ndefault via 2001:db8:10::1 dev eth0 metric 1024 pref medium",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "link_local": true,
+    "global_addr": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "09-04": {
+   "kind": "ok",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "ip -6 neigh flush dev eth0",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 2001:db8:10::1",
+     "out": "64 bytes from 2001:db8:10::1: icmp_seq=1 ttl=64 time=0.059 ms\n1 packets transmitted, 1 received, 0% packet loss, time 0ms",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "tcpdump -n -t -c 2 -i ens34 'icmp6 and (ip6[40] == 135 or ip6[40] == 136)'",
+     "out": "IP6 2001:db8:10::10 > ff02::1:ff00:1: ICMP6, neighbor solicitation, who has 2001:db8:10::1, length 32\nIP6 2001:db8:10::1 > 2001:db8:10::10: ICMP6, neighbor advertisement, tgt is 2001:db8:10::1, length 32",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ip -6 neigh",
+     "out": "2001:db8:10::1 dev eth0 lladdr 1a:5b:97:0f:b0:a9 router REACHABLE",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "found": true,
+    "mac": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "09-05": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://[2001:db8:50::50]:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"2001:db8:10::10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table inet a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet a inp { type filter hook input priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet a out { type filter hook output priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet a inp meta l4proto icmpv6 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet a out meta l4proto icmpv6 counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "ip -6 neigh flush dev ens34",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "fw",
+     "cmd": "ip -6 neigh flush dev ens33",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ip -6 neigh flush dev eth0",
+     "out": "",
+     "rc": 0,
+     "fold": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://[2001:db8:50::50]:80/",
+     "out": "curl: (28) Connection timed out after 2000 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "pc",
+     "cmd": "ip -6 neigh",
+     "out": "2001:db8:10::1 dev eth0  INCOMPLETE",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 2 http://203.0.113.50:80/",
+     "out": "{\"server\": \"web\", \"port\": 80, \"seen_src\": \"192.168.10.10\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet a",
+     "out": "\t\tmeta l4proto ipv6-icmp counter packets 2 bytes 144 drop\n\t\tmeta l4proto ipv6-icmp counter packets 1 bytes 116 drop",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "before": "pass",
+    "after": "blocked",
+    "ipv4": "pass",
+    "neighbour": "not found"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "09-06": {
+   "kind": "fail",
+   "env": "tri",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "ip link set dev ens33 mtu 1300",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add table inet a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft 'add chain inet a out { type filter hook output priority 0; policy accept; }'",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft add rule inet a out icmpv6 type packet-too-big counter drop",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 -s 1000 2001:db8:50::50",
+     "out": "1008 bytes from 2001:db8:50::50: icmp_seq=1 ttl=63 time=0.125 ms\n1 packets transmitted, 1 received, 0% packet loss, time 0ms",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 -M do -s 1400 2001:db8:50::50",
+     "out": "1 packets transmitted, 0 received, 100% packet loss, time 0ms",
+     "rc": 1,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet a",
+     "out": "\t\ticmpv6 type packet-too-big counter packets 1 bytes 1280 drop",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "nft delete table inet a",
+     "out": "",
+     "rc": 0
+    },
+    {
+     "at": "pc",
+     "cmd": "ping -c 1 -W 1 -M do -s 1400 2001:db8:50::50",
+     "out": "From 2001:db8:10::1 icmp_seq=1 Packet too big: mtu=1300\n1 packets transmitted, 0 received, +1 errors, 100% packet loss, time 0ms",
+     "rc": 1,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "closed_to": "IPv6",
+    "small": "pass",
+    "big": "blocked"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "09-07": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "table inet fac {\n\t\tmeta l4proto ipv6-icmp counter packets 1 bytes 56 accept comment \"fac:sys:icmpv6\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 tcp dport { 53, 80, 443 } counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 udp dport 53 counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tiifname \"ens34\" oifname \"ens33\" ip saddr 192.168.10.0/24 meta l4proto icmp counter packets 0 bytes 0 accept comment \"fac:pol:10\"\n\t\tcounter packets 0 bytes 0 drop comment \"fac:sys:fwd-default\"\n\t\tmeta nfproto ipv4 iifname \"ens33\" tcp dport 80 counter packets 0 bytes 0 dnat ip to 172.16.10.10:8080 comment \"fac:nat:100\"\n\t\toifname \"ens33\" ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } counter packets 0 bytes 0 masquerade comment \"fac:nat:200\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "table": "inet",
+    "nat_v4_only": true,
+    "icmpv6_rule": true,
+    "default": "both"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

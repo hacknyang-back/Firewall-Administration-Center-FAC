@@ -143,6 +143,7 @@ class Tri:
         for n in self.NS.values() if hosts else [self.NS["fw"]]:
             _sh("ip", "netns", "add", n)
             _sh("ip", "link", "set", "lo", "up", ns=n)
+            _sh("sysctl", "-qw", "net.ipv6.conf.default.accept_dad=0", ns=n)       # no wait of two seconds for each new address
         if not hosts:
             return
         for n, dev, a, b in (("pc", "ens34", "192.168.10", "2001:db8:10::"), ("web", "ens33", "203.0.113", "2001:db8:50::")):

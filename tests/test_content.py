@@ -27,7 +27,7 @@ NODE = shutil.which("node")  # full path now: importing fac sets a fixed PATH
 OFFICIAL_HOSTS = (
     "www.rfc-editor.org", "man7.org", "wiki.nftables.org", "www.netfilter.org", "conntrack-tools.netfilter.org",
     "docs.kernel.org", "docs.suricata.io", "www.wireguard.com", "www.tcpdump.org", "www.ntop.org", "lartc.org",
-    "csrc.nist.gov", "www.iana.org", "thekelleys.org.uk",
+    "csrc.nist.gov", "nvlpubs.nist.gov", "media.defense.gov", "www.iana.org", "thekelleys.org.uk",
     # the course (content/academy): easy, current vendor documentation first
     "ubuntu.com", "documentation.ubuntu.com", "docs.redhat.com", "firewalld.org", "manpages.debian.org", "docs.docker.com",
     "kubernetes.io", "docs.aws.amazon.com", "developers.cloudflare.com",

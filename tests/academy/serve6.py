@@ -49,7 +49,7 @@ def echo(port):
 
 
 def hold(ip, port, fifo):
-    s = socket.create_connection((ip, port), timeout=3)
+    s = socket.create_connection((ip, port), timeout=2)
     print("open", flush=True)
     for line in open(fifo):
         try:
