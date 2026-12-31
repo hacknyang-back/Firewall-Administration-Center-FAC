@@ -1,14 +1,15 @@
-# PROJECT STATUS — HackNyang FAC Aegis v0.6.0
+# PROJECT STATUS — HackNyang FAC Aegis v0.7.0
 
-최종 갱신: 2026-12-27. 현재 릴리스는 [**v0.6.0**](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.6.0)(2026-12-27)입니다. 새 기능 없이 적은 정책과 커널이 같은지를 채점하고, 깨 보고, 고쳤습니다. 규칙은 `docs/RULES.md`, 숫자는 `docs/verification/v0.6.0/README.md`, 돌리지 못한 검사는 `VERIFICATION.md` v0.6.0 절에 있습니다.
+최종 갱신: 2026-12-31. 이 문서는 v0.7.0을 설명합니다. v0.7.0은 레슨과 실습을 19단원의 **방화벽 교육 과정**으로 이은 버전이고, 방화벽 엔진의 동작은 v0.6.0(2026-12-27)과 같습니다. 설계는 `docs/education/MASTER_CURRICULUM.md`, 확인한 것과 고친 설명은 `docs/education/EDUCATION_VERIFICATION.md`, 돌리지 못한 검사는 `VERIFICATION.md` v0.7.0 절에 있습니다. 발행했는지는 [릴리스 목록](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases)이 기준입니다.
 
 | 구분 | 상태 |
 |---|---|
+| 방화벽 교육 과정 (PART 5, 19단원, 한국어와 영어) | 완성. 저장한 예제 118개를 다시 돌려 다른 것 0. 실제 수업에서는 써 보지 않음 |
 | 정답지 채점(정책, NAT, 앱, 차단, 열린 연결), 공격 채점, 깨 보기 | 모두 0 (`docs/verification/v0.6.0/README.md`) |
-| 자동 테스트, 격리 네임스페이스의 실제 엔진 | 통과 (`VERIFICATION.md` v0.6.0 절) |
+| 자동 테스트, 격리 네임스페이스의 실제 엔진 | 통과 (`VERIFICATION.md` v0.7.0 절) |
 | 새 설치, 호스트 적용과 자동 복구, 강제 종료, v0.5.1에서 올리기, 실패한 올리기, 제거 | 일회용 우분투 22.04와 24.04에서 통과 (apt와 systemd 포함) |
 | **재부팅, 실제 NIC, 실제 LAN** | **미검증** (폐기용 VM에서 `tests/vmware/verify_host_rollback.py`) |
-| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.5부터 0.6.0까지 미검증 |
+| 실제 패킷 캡처, 실제 AI 제공자 연결 | 0.4.5부터 0.7.0까지 미검증 |
 | Safari·Firefox·실제 휴대폰, 다른 장비의 성능 | 미검증 (헤드리스 Chromium만) |
 | 이전 버전 사용자 | 업데이트 안내 게시 (`SECURITY.md`) |
 | 전체 보안 점검 (2026-12-23) | 약점 51개 모두 수정 (높음 1, 중간 9, 낮음 41). 위험이 거의 없는 14개와 확인하지 못한 3개가 남음 |
@@ -40,6 +41,7 @@
 | 10-F | 디자인 네 가지와 v0.5.0 (HSF 1.3.0, 화면만) | Completed (2026-12-25) |
 | 10-H | 새 마스코트와 v0.5.1 | Completed (2026-12-26) |
 | 10-I | 적은 정책과 커널이 같은지 채점하고 깨 보기, v0.6.0 | Completed (2026-12-27). 재부팅과 실제 LAN 대기 |
+| 10-J | 방화벽 교육 과정 19단원, v0.7.0 (기능 개발을 닫은 뒤 소유자가 정한 예외) | Completed (2026-12-31) |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -70,10 +72,10 @@ v0.2.1에서 고친 실환경 오류는 `CHANGELOG.md` [0.2.1] 참고 (nft 1.0.2
 |---|---|
 | 방화벽 코어 (nftables 정책·객체·NAT, conntrack, 시뮬레이터) | **실제 커널에서 검증** |
 | 통합 적용 파이프라인 (7개 엔진 검증→적용→확인/자동 롤백, +60초 연장, 충돌 복구) | **실제 커널에서 검증** |
-| Suricata IDS + 능동 차단, 앱 제어, 분석·보고서 | **Lab에서 실제 Suricata로 검증**, 인라인 NFQUEUE IPS는 VMware 필요 |
+| Suricata IDS + 능동 차단, 앱 제어, 분석·보고서 | **Lab에서 실제 Suricata로 검증**, 인라인 NFQUEUE IPS는 VMware VM의 Lab에서 확인(V16). 실제 LAN에서는 미검증 |
 | DNS 필터, WireGuard, QoS, 인터페이스·라우팅 롤백 | **Lab에서 실제 엔진으로 검증**, 커널 WireGuard·VLAN·fq_codel은 VMware 필요 |
 | 관리 GUI v2 (위협 센터, 엔진 화면, 실시간 토폴로지, 패킷 흐름, NAT 맵) | **Playwright e2e 통과**, 한/영 × Light/Dark 전 화면 확인 |
-| 교육 (실습 30개, 레슨 23개, 용어집 80개) | **실습 전부 실제 Lab e2e 통과** |
+| 교육 (방화벽 교육 과정 19단원, 실습 31개, 레슨 23개, 용어집 80개) | **실습 전부 실제 Lab e2e 통과** |
 | 설치·진단 (`install.sh --with-all`, `--uninstall`, `run.sh --doctor`) | 컨테이너에서 실행 검증, systemd·재부팅은 VMware 필요 |
 
 ## 2. 테스트 결과 (클라우드 Ubuntu 24.04 컨테이너, root, kernel 6.18)
@@ -197,7 +199,7 @@ VMware 검증 절차: `docs/USER_ACTIONS.md` §4 (V1~V24), 세부 단계 `docs/d
 | V9–V10 | 방화벽 로그·패킷 캡처 | 🟡 | Lab/GUI e2e 통과 |
 | V11 | IDS/IPS | 🟡 | Suricata 6.0.4 실제 탐지·능동 차단 (Lab) |
 | V12–V14 | DNS 필터·WireGuard·QoS | 🟡 | Lab 실제 엔진 |
-| V15 | 실습 콘텐츠 | ✅ | 30개 실습 전부 실제 Lab에서 검증 통과 |
+| V15 | 실습 콘텐츠 | ✅ | 30개 실습 전부 실제 Lab에서 검증 통과 (v0.7.0에서 31개) |
 | V16 | 인라인 IPS (NFQUEUE) | 🟡 | nft_queue 사용 가능, `drop_sids` 지정 시 Nikto 요청 첫 패킷부터 차단, 일반 요청 통과 (ET Open 적재 상태 포함) |
 | V17 | ET Open | ✅ | 다운로드 9.2초, 69,542개 중 53,565개 활성, Lab 로드 53,580개·실패 0. `suricata -T` 139초, RSS 약 720 MB, 전체 적용 129초 (2 vCPU) |
 | V18 | 실제 인터넷 앱 제어 | ☐ | LAN 클라이언트 VM + 인터넷 경유 NIC 필요 |

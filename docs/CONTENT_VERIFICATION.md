@@ -1,5 +1,7 @@
 # 교육 콘텐츠 검증 기록 (Easy Center / Learning Center)
 
+> 방화벽 교육 과정(v0.7.0)과 그때 고친 레슨·실습의 확인은 [EDUCATION_VERIFICATION.md](education/EDUCATION_VERIFICATION.md)에 있습니다. 아래는 레슨과 실습을 처음 만들 때의 기록이며, 그때 확인했다고 적었어도 v0.7.0에서 틀린 것으로 밝혀진 설명이 있습니다.
+
 작성일: 2026-12-05 · 대상: `frontend/js/edu/**`, `frontend/css/edu.css`
 
 이 문서는 HackNyang FAC 교육 영역의 **모든 수업(15개)과 실습(10개)**에 대해
@@ -23,7 +25,7 @@
 
 ## 수업별 검증
 
-### 1. osi — OSI/TCP-IP 계층과 패킷 해부
+### 1. osi — OSI/TCP-IP 계층과 패킷 구조
 | 주장 | 출처 | 방법 | 결과 |
 |---|---|---|---|
 | 인터넷은 링크·인터넷·전송·응용 4계층 모델(RFC 1122/1123) | https://www.rfc-editor.org/rfc/rfc1122 | 문서 (RFC 1122은 link/IP/transport, 응용은 RFC 1123) | ✅ |

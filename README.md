@@ -4,7 +4,7 @@
   <p><strong>Firewall Administration Center</strong></p>
   <p>Linux 커널 방화벽을 웹에서 운영하고, 정책이 실제 패킷에 남기는 결과를 직접 확인하는 보안 콘솔 겸 실습 환경</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.6.0-D7263D" alt="v0.6.0">
+    <img src="https://img.shields.io/badge/version-v0.7.0-D7263D" alt="v0.7.0">
     <img src="https://img.shields.io/badge/Ubuntu-22.04_%2F_24.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 / 24.04">
     <img src="https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI">
@@ -19,7 +19,7 @@
 FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으로 컴파일해 Linux 커널에 적용합니다. 운영자는 콘솔에서 **어떤 규칙에 적중했는지**, **NAT가 주소와 포트를 어떻게 바꿨는지**, **적용 결과를 언제 확정해야 하는지** 확인합니다. 학습자는 같은 콘솔에서 적용 대상을 **Practice Lab**으로 바꿔, 네트워크 네임스페이스 안의 실제 트래픽으로 결과를 비교합니다.
 
 > [!WARNING]
-> **이전 버전을 쓰고 있다면 v0.6.0으로 올리세요.** 적은 정책과 커널이 다르게 움직이던 곳을 고쳤습니다([점검 기록](docs/security/2026-12-27-same-as-kernel.md)). 포트를 적은 any 서비스는 올리면 그 포트로 좁아집니다. v0.4.4 이하는 특히 급합니다. 2026-12-23에 v0.4.4 전체를 보안 점검해 찾은 약점 51개를 고쳤습니다. IDS와 자동 차단, 앱 제어를 쓰고 있다면 특히 그렇습니다. 올릴 때 달라지는 동작: [업데이트 안내](SECURITY.md) · 무엇을 어떻게 고쳤나: [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)
+> **이전 버전을 쓰고 있다면 v0.7.0으로 올리세요.** v0.6.0에서 적은 정책과 커널이 다르게 움직이던 곳을 고쳤습니다([점검 기록](docs/security/2026-12-27-same-as-kernel.md)). 포트를 적은 any 서비스는 올리면 그 포트로 좁아집니다. v0.4.4 이하는 특히 급합니다. 2026-12-23에 v0.4.4 전체를 보안 점검해 찾은 약점 51개를 고쳤습니다. IDS와 자동 차단, 앱 제어를 쓰고 있다면 특히 그렇습니다. 올릴 때 달라지는 동작: [업데이트 안내](SECURITY.md) · 무엇을 어떻게 고쳤나: [점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)
 
 > [!IMPORTANT]
 > **재부팅과 실제 LAN은 아직 확인하지 않았습니다.** v0.6.0의 설치, 호스트 방화벽 적용, 자동 복구, 업그레이드, 제거는 일회용 우분투 22.04와 24.04에서 확인했습니다. 재부팅, 실제 네트워크 카드, 사람들이 만드는 통신은 확인하지 못했습니다. 운영 장비에 쓰기 전에 폐기할 수 있는 VM에서 먼저 시험하세요. [나중에 확인할 것](docs/TO_VERIFY.md)
@@ -110,8 +110,9 @@ flowchart LR
 | 위협 관리 | IDS 경보·격리·앱·DNS·방화벽 차단을 한 흐름으로, 격리 해제 | Suricata EVE, nftables | 구현 |
 | 구성 관리·롤백 | 검증 → 스냅샷 → 적용 → 60초 안에 확인하지 않으면 자동 복구, 리비전 비교·복원. 복원에 실패하면 차단하고 관리 접속 유지 | 모든 엔진 공통 | 구현 (**실제 호스트에서 미검증**) |
 | 모니터링·보고서 | 대시보드, 트래픽 추이, 방화벽·감사 로그, 기간별 보고서 | SQLite 샘플러 | 구현 |
+| 방화벽 교육 과정 | PART 5개, 19단원. 예상 → 실제 패킷 → 커널의 증거로 배움. 결과는 모두 실제로 돌려 얻은 것 | 격리된 네임스페이스, Practice Lab | 구현 (v0.7.0) |
 | Learning Center | 23개 레슨, 애니메이션, 퀴즈, 실시간 엔진 버튼, 공식 레퍼런스 | – | 구현 |
-| Easy Center | 미션 맵의 30개 실습(엔진·운영 실습 9개 포함), 예측 → 실행 → 검증, 배지 | Practice Lab | 구현 |
+| Easy Center | 미션 맵의 31개 실습(엔진·운영 실습 9개 포함), 예측 → 실행 → 검증, 배지 | Practice Lab | 구현 |
 | Practice Lab | 한 VM 안에 WAN·LAN·DMZ와 인터넷 사이트 7개를 네임스페이스로 구성 | netns, veth | 구현 |
 | AI 탑승 (선택) | Claude Code나 Codex CLI가 **실습 Lab만** 관측하고 방어를 제안. 변경은 관리자 승인 뒤 같은 적용·복구 흐름으로 실행 | fac-mcp (MCP) | 선택 설치 (`--with-agent`), 본인 계정 사용만 확인 |
 | Security & Trust | 보안 검사 10개 분야의 결과, 수정 이력, 남은 위험을 콘솔과 로그인 전 페이지에 공개 | – | 구현 (v0.3.0) |
@@ -173,9 +174,16 @@ flowchart LR
 
 | 영역 | 학습 흐름 |
 | --- | --- |
-| **Easy Center** | 미션 맵에서 **30개 실습**을 고르고, 결과를 예측한 뒤 실행·검증합니다. 이 중 **9개**는 IDS, DNS, VPN, QoS, 자동 롤백 등 엔진 및 운영 실습입니다. |
+| **방화벽 교육 과정** (v0.7.0) | **PART 5개, 19단원.** "방화벽이란"부터 종합 프로젝트까지 순서대로 배웁니다. 레슨과 실습을 단원에 이어 두었고, 단원마다 실제로 돌려 저장한 명령과 결과, 흔한 오해, 면접 질문이 있습니다. |
+| **Easy Center** | 미션 맵에서 **31개 실습**을 고르고, 결과를 예측한 뒤 실행·검증합니다. 이 중 **9개**는 IDS, DNS, VPN, QoS, 자동 롤백 등 엔진 및 운영 실습입니다. |
 | **Learning Center** | **23개 레슨**에서 패킷 흐름, DNS, TLS SNI 등 개념을 애니메이션·퀴즈로 익힙니다. 지원 레슨에서는 엔진을 직접 조작하고 공식 레퍼런스를 확인합니다. |
 | **Practice Lab** | 한 VM 안의 Linux 네트워크 네임스페이스로 WAN·LAN·DMZ와 테스트 서버를 구성합니다. 접속 결과와 서버가 본 출발지 주소로 정책·NAT의 효과를 확인합니다. 호스트 방화벽은 건드리지 않습니다. |
+
+| 방화벽 교육 과정 · 목차 | 15단원 · 내 예상, 시뮬레이터, 실제 패킷, 증거 |
+| --- | --- |
+| [![PART 5개와 19단원을 순서대로 보여 주는 방화벽 교육 과정의 목차](docs/screenshots/readme/academy.webp)](docs/screenshots/readme/academy.webp) | [![같은 접속을 내 예상, 시뮬레이터, 실제 패킷, 증거의 네 칸으로 견주는 15단원](docs/screenshots/readme/academy-verify.webp)](docs/screenshots/readme/academy-verify.webp) |
+
+수업에 쓰는 문서: [과정 설계서](docs/education/MASTER_CURRICULUM.md) · [강사용 안내](docs/education/INSTRUCTOR_GUIDE.md) · [종합 프로젝트](docs/education/FIREWALL_PROJECT.md) · [레슨과 실습의 연결표](docs/education/CONTENT_MAPPING.md) · [무엇을 어떻게 확인했나, 무엇이 틀렸었나](docs/education/EDUCATION_VERIFICATION.md)
 
 | Easy Center · 미션 맵 | Learning Center |
 | --- | --- |
@@ -204,6 +212,7 @@ flowchart LR
 | **v0.5.0 릴리스** | 2026-12-25 · v0.5.0 | 화면만 변경 · 전체 시험 **821 통과**(실제 엔진과 실습 30개 포함), 실패 0 · 디자인 네 가지 화면 점검 문제 0 · 새 설치, v0.4.5에서 업그레이드, 되돌리기를 격리 환경에서 확인 · [자세히](VERIFICATION.md#v050-릴리스-검증-2026-12-25) |
 | **v0.5.1 릴리스** | 2026-12-26 · v0.5.1 | 마스코트 그림만 변경 · [VERIFICATION.md](VERIFICATION.md#v051-릴리스-검증-2026-12-26) |
 | **v0.6.0 릴리스** | 2026-12-27 · v0.6.0 | 정답지 채점 28,000개: 샌 것 50 → **0**, 잘못 막은 것 21 → **0**, 커널이 거절한 구성 369 → **0** · 일회용 우분투 22.04와 24.04에서 설치, 호스트 적용과 자동 복구, 업그레이드, 제거 통과 · 전체 시험 912 통과, 실패 0, 건너뜀 2 · [결과](VERIFICATION.md#v060-릴리스-검증-2026-12-27) |
+| **v0.7.0** | 2026-12-31 · v0.7.0 | 방화벽 교육 과정 19단원, 새 실습 1개 · 저장한 예제 118개(명령 533개)를 다시 돌려 다른 것 0 · 교재의 틀린 설명을 찾아 고침 · [자세히](VERIFICATION.md#v070-검증-2026-12-31) |
 
 **검증하지 않은 것**: 재부팅 뒤 복원, 실제 LAN, 실제 NIC·VLAN 트렁크·휴대폰 VPN 클라이언트, Safari·Firefox·실제 휴대폰 화면, 다른 장비의 성능, 수동 침투 테스트·외부 감사. 할 일과 합격 기준은 [나중에 확인할 것](docs/TO_VERIFY.md)에 순서대로 적었습니다.
 
@@ -260,6 +269,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | 10-F | 디자인 네 가지 · **v0.5.0** (HSF 1.3.0) | Completed. 실제 호스트 검증 대기 |
 | 10-H | 새 마스코트 · **v0.5.1** | Completed |
 | 10-I | 적은 정책과 커널이 같은지 채점하고 깨 보기 · **v0.6.0** ([규칙](docs/RULES.md), [숫자](docs/verification/v0.6.0/README.md)) | Completed. 재부팅과 실제 LAN 대기 |
+| 10-J | 방화벽 교육 과정 19단원 · **v0.7.0** ([설계서](docs/education/MASTER_CURRICULUM.md), [검증](docs/education/EDUCATION_VERIFICATION.md)) | Completed. 소유자가 정한 예외 |
 | 08 | Red Team / Blue Team Integration Validation | Planned. 두 제품을 약 한 달 따로 사용한 뒤 시작 |
 | 09 | Final Security & Regression | Planned |
 | 10 | AI-Integrated Product Release | Planned |
@@ -280,7 +290,7 @@ FAC는 보안 검사 결과를 점수 하나로 요약하지 않고, **무엇을
 | N10 | 보안 점검에서 남겨 둔 것 정리 | 예정 |
 | N11 | 라이선스(Apache-2.0), 개발 기록과 발행 문 | v0.5.1에 포함 |
 
-기능 개발은 끝났습니다. AI 제공자 정책과 v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
+방화벽 기능의 개발은 끝났습니다. v0.7.0의 교육 과정은 소유자가 정한 예외입니다. AI 제공자 정책과 v0.3.0 별도 패치 여부는 [향후 검토 사항](docs/ROADMAP.md#향후-검토-사항-소유자-결정)입니다. 실행 순서와 명령은 [NEXT.md](NEXT.md), 완료 기준은 [ROADMAP](docs/ROADMAP.md), 진행 상황은 [GitHub Issues](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/issues)에 있습니다.
 
 ### AI 탑승 (선택 기능)
 
@@ -299,7 +309,7 @@ AI 에이전트가 방화벽 엔진을 대체하지 않습니다. 검증된 FAC�
 ### 1. 설치와 환경 진단
 
 ```bash
-git clone --branch v0.6.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.7.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all
 sudo /opt/fac/run.sh --doctor
@@ -307,10 +317,10 @@ sudo /opt/fac/run.sh --doctor
 
 `--with-all`은 Suricata, dnsmasq, WireGuard 등 선택 엔진을 함께 설치합니다. 기본 설치 경로는 `/opt/fac`, 서비스는 `fac.service`입니다. 이미 설치한 VM에서 다시 실행하면 데이터, 구성, TLS 키, 관리자 비밀번호를 그대로 둔 채 프로그램만 바꿉니다. [설치 옵션과 백업·복원](docs/RESTORE.md)
 
-받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.6.0)의 `SHA256SUMS-v0.6.0.txt`로 설치본을 대조합니다.
+받은 파일을 확인하려면 [GitHub Release](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.7.0)의 `SHA256SUMS-v0.7.0.txt`로 설치본을 대조합니다.
 
 ```bash
-tests/security/integrity.sh check SHA256SUMS-v0.6.0.txt /opt/fac
+tests/security/integrity.sh check SHA256SUMS-v0.7.0.txt /opt/fac
 ```
 
 ### 2. 최초 로그인

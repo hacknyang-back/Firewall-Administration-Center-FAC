@@ -229,7 +229,7 @@ v0.2.0의 목표는 v0.1에서 "설정 생성·미리보기"에 머물던 엔진
 | NET-03/04/08 | 인터페이스(주소·MTU·VLAN)·정적 라우트 차분 적용, 게이트웨이 도달성 검증, 적용 후 검증, 확인 타이머 공유 자동 롤백 | `engine/network.py`, `appliers/network.py`, `api/netops.py` | ✅ / VLAN 🔵 |
 | MON-03/05/06 | 백그라운드 샘플러(처리량·세션·상위 호스트/앱/정책·경보) SQLite 보존, 시계열·상위 N, 위협 이벤트 피드, 보고서 JSON/인쇄용 HTML(ko/en)/CSV | `engine/analytics.py`, `engine/report.py`, `api/analytics.py` | ✅ |
 | CFG-09/10 | 엔진별 검증/적용/복구 결과, 확인 시간 +60초 연장, 충돌 후 미확인 적용 자동 복구, 부팅 시 복원 | `engine/apply.py` | ✅ (재부팅 🔵) |
-| EDU | Easy Center 30개 실습(엔진 실습 9개 포함), Learning Center 23개 레슨, 용어집 80개, 샌드박스 엔진 토글 | `frontend/js/edu/` | ✅ 실제 Lab e2e |
+| EDU | 방화벽 교육 과정 19단원(v0.7.0), Easy Center 31개 실습(엔진 실습 9개 포함), Learning Center 23개 레슨, 용어집 80개, 샌드박스 엔진 토글 | `frontend/js/edu/` | ✅ 실제 Lab e2e |
 | SYS | `run.sh --doctor` 자가 진단(ko/en/json), `install.sh --with-all / --uninstall [--purge]` | `backend/fac/doctor.py`, `install.sh` | ✅ (systemd 🔵) |
 
 남은 P1/P2: 다중 사용자/역할(SYS-05), 백업/복원(SYS-06), 리비전 구조적 diff(CFG-09 일부), 스케줄 정책(POL-11), 위협 인텔 목록 자동 갱신(POL-13), IPv6 NAT(NAT-06), TShark 해석(TOOL-05), 강사 모드(EDU-08).

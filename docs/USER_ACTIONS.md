@@ -28,7 +28,7 @@ network:
 ## 2. 설치
 
 ```bash
-git clone --branch v0.6.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.7.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh                # 핵심 엔진 + 서비스
 # 또는 전체 엔진:  sudo ./install.sh --with-all
@@ -63,7 +63,7 @@ sudo ./install.sh                # 핵심 엔진 + 서비스
 | V12 | DNS 필터 | 생성된 dnsmasq 설정을 `/etc/dnsmasq.d/fac.conf`로 복사, dnsmasq 재시작 | 차단 도메인 NXDOMAIN |
 | V13 | WireGuard | `wg genkey` 로 키 생성 → 설정 → `wg setconf` | 피어 핸드셰이크 (`wg show`) |
 | V14 | QoS | 생성된 tc 명령 실행 | `tc -s class show dev ens33` 클래스별 통계 |
-| V15 | 실습 콘텐츠 | Easy Center 30개 실습 | 모두 “검증 통과” |
+| V15 | 실습 콘텐츠 | Easy Center 31개 실습 | 모두 “검증 통과” |
 | V16 | 인라인 IPS | `sudo modprobe nft_queue` → 보안 > IPS 모드 “인라인” → 적용 | `nft list table inet fac`에 `queue`, drop 룰 적중 시 연결 차단 |
 | V17 | ET Open 룰 | `sudo suricata-update` → IPS 룰 화면 | 룰 수 수만 개, `suricata -T` 통과, CPU 사용량 기록 |
 | V18 | 실제 앱 제어 | LAN 클라이언트에서 YouTube/Netflix 접속, 앱 정책 차단 | 앱 트래픽 화면에 식별, 차단 시 접속 실패 |

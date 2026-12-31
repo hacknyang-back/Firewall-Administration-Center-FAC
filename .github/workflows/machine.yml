@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 env:
-  BEFORE: v0.5.1
+  BEFORE: v0.6.0
 
 jobs:
   machine:

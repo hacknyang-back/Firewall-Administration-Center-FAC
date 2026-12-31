@@ -1,12 +1,36 @@
 # Education area (v0.2.0): Easy Center + Learning Center
 
-Owner: education work stream. Status: 21 labs and 21 lessons. Every lab runs end to end against the real
+Owner: education work stream. Status: v0.7.0: 19 course units, 31 labs and 23 lessons (section 0 is the course; the rest was written for v0.2.0). Every lab runs end to end against the real
 Practice Lab (`tests/e2e/test_edu_labs.py`, opt-in). Content is ko+en and every reference comes from an
 official host (`tests/test_content.py`).
 
 The education area relies only on the shell contract `ctx = {api, target, t, lang, h, navigate, toast, params}`
 and `/js/api.js`. It reads `css/tokens.css` variables and never edits them. There is no build step, CDN or
 external font.
+
+## 0. Firewall Academy (v0.7.0)
+
+`#/academy` (index) and `#/academy/NN` (19 units). Design: `docs/education/MASTER_CURRICULUM.md`.
+
+```
+academy.js            index, unit page, large view (takes the place of the page inside <main>, so the confirm banner stays visible)
+academy-widgets.js    unit 15: compare() (prediction first, then simulator | real packet | evidence; "send it again" runs in the Lab), score()
+academy-policy.js     units 05/06: order table, swap, ask the simulator;  academy-plan.js  units 14, 16, 19: tables to fill in (nothing is sent)
+content/academy/index.js      PARTS, UNITS (lessons, labs, terms of every unit; every lesson and lab belongs to one, tested)
+content/academy/uNN.js        the text of a unit, { ko, en }
+content/academy/evidence/NN.json   measured results, written only by tests/academy/evidence.py
+content/academy/commands.js   one line per command and the options that stand in it
+content/labs-academy.js       the lab two-tables (backend: engine/other_table.py, three fixed tables, Lab only)
+```
+
+- **Results are never typed.** `tests/academy/exNN.py` has the examples. `FAC_RUN=tests/academy/evidence.py tests/agent/run_rootless.sh build NN`
+  runs and stores them, `check` runs them again and compares exit codes and facts. It does not compare the text of an output: a number that a page
+  quotes and that must stay belongs into the facts of the example.
+- `keep` of a run is what the page shows **and** what the example may judge.
+- **The order of the forward chain** is data (`FORWARD_ORDER`, lessons.js); `test_content.py` compares it with the compiled rules.
+- `k.withTempConfig` runs one at a time in a tab and first removes a table left by two-tables.
+- A unit is at most 3.5 screens at 1440x900 in both languages (`test_academy.py`). More goes into a fold.
+- Words: short, no metaphors. Stored result, live result, example for teaching and "not run" are told apart in words, not only in colour.
 
 ## 1. Layout
 

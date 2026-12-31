@@ -1,18 +1,26 @@
-# NEXT — v0.6.0 이후 할 일
+# NEXT — v0.7.0 다음 할 일
 
-작성 2026-12-23, 고침 2026-12-27. v0.6.0은 새 기능 없이 **적은 정책과 커널이 같은가**만 다뤘습니다. 규칙은 [docs/RULES.md](docs/RULES.md), 찾아서 고친 것은 [점검 기록](docs/security/2026-12-27-same-as-kernel.md), 전과 뒤의 숫자는 [측정과 채점표](docs/verification/v0.6.0/README.md)에 있습니다. 남은 큰일은 **재부팅과 실제 LAN**입니다. 사람이 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md), 장기 계획은 [docs/ROADMAP.md](docs/ROADMAP.md), 현황은 [PROJECT_STATUS.md](PROJECT_STATUS.md)에 있습니다.
+작성 2026-12-23, 고침 2026-12-31. v0.7.0은 레슨과 실습을 **19단원의 방화벽 교육 과정**으로 이었습니다. 방화벽 엔진의 동작은 v0.6.0과 같습니다. 과정의 설계는 [MASTER_CURRICULUM.md](docs/education/MASTER_CURRICULUM.md), 무엇을 어떻게 확인했고 무엇이 틀렸었는지는 [검증 보고서](docs/education/EDUCATION_VERIFICATION.md)에 있습니다. 남은 큰일은 전과 같이 **재부팅과 실제 LAN**입니다. 사람이 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md), 장기 계획은 [docs/ROADMAP.md](docs/ROADMAP.md), 현황은 [PROJECT_STATUS.md](PROJECT_STATUS.md)에 있습니다.
 
 ## 지금 상태
 
 | 구분 | 상태 |
 | --- | --- |
-| 정답지 채점, 공격 채점, 깨 보기 | 모두 0 (여기와 우분투 22.04, 24.04) |
-| 격리 네임스페이스의 실제 엔진, 자동 테스트 | 통과 ([VERIFICATION.md](VERIFICATION.md#v060-릴리스-검증-2026-12-27)) |
-| 진짜 호스트: 새 설치, 적용과 자동 복구, 강제 종료, v0.5.1에서 올리기, 실패한 올리기, 제거 | 일회용 우분투 22.04와 24.04에서 통과 |
+| **v0.7.0** | `feat/v0.7.0-academy` 브랜치에 준비됨. 합치기, 태그, Release는 소유자가 화면을 본 뒤에 정함. 그 전까지 공개된 최신은 v0.6.0 |
+| 교육 과정 19단원, 저장한 예제 118개, 실습 31개, 자동 시험 | 통과 ([VERIFICATION.md](VERIFICATION.md#v070-검증-2026-12-31)) |
+| 정답지 채점, 공격 채점, 깨 보기 | 모두 0 |
+| 진짜 호스트: 새 설치, 적용과 자동 복구, 강제 종료, 올리기, 제거 | 일회용 우분투 22.04와 24.04에서 확인 |
 | **재부팅, 실제 NIC와 LAN, 사람들의 통신** | **미검증** |
-| Safari·Firefox·실제 휴대폰, 다른 장비의 성능 | 미검증 |
+| Safari·Firefox·실제 휴대폰, 실제 수업 | 미검증 |
 
-바꾼 뒤에는 이렇게 돌립니다: 여기서 `tests/agent/run_rootless.sh`(전체 시험), GitHub에서 Actions › machine (진짜 우분투). 정책의 뜻을 바꾸면 `docs/RULES.md`, `tests/truth/oracle.py`를 함께 고칩니다.
+바꾼 뒤에는 이렇게 돌립니다: 여기서 `tests/agent/run_rootless.sh`(전체 시험), 단원의 결과는 `FAC_RUN=tests/academy/evidence.py tests/agent/run_rootless.sh check`, GitHub에서 Actions › machine (진짜 우분투). 정책의 뜻을 바꾸면 `docs/RULES.md`, `tests/truth/oracle.py`, 그것을 가르치는 단원을 함께 고칩니다.
+
+## 교육 과정을 실제 수업에서 써 보기 (N13)
+
+사람이 해야 합니다. 단원마다 막힌 곳, 걸린 시간, 틀리게 이해한 곳을 [docs/USER_FEEDBACK.md](docs/USER_FEEDBACK.md)에 적습니다. 다음에 볼 것:
+
+- 실습망에 연결을 붙잡아 두거나 PC의 게이트웨이를 바꾸는 기능이 필요한지. 지금 15단원의 6번과 8번은 저장한 결과로만 봅니다.
+- 보고서의 "많이 공격한 곳"이 패킷을 보낸 쪽을 셉니다. 규칙이 정한 공격자(`alert.source`)로 세는 것이 맞는지 정합니다.
 
 ## 1. 실제 VMware 환경에서 방화벽 적용과 복구 검증 (N1)
 
@@ -46,7 +54,7 @@ systemctl status fac fac-lockdown
 
 ## 4. 탭별 로그인의 사용성 검토 (N4)
 
-v0.6.0도 탭마다 로그인하는 방식을 **유지합니다**. 수업과 운영에서 써 보고 불편을 [docs/USER_FEEDBACK.md](docs/USER_FEEDBACK.md)에 적은 뒤, 보안을 낮추지 않는 개선이 필요한지 정합니다.
+v0.7.0도 탭마다 로그인하는 방식을 **유지합니다**. 수업과 운영에서 써 보고 불편을 [docs/USER_FEEDBACK.md](docs/USER_FEEDBACK.md)에 적은 뒤, 보안을 낮추지 않는 개선이 필요한지 정합니다.
 
 ## 5. 공개판 v0.3.0 후속 보안 대응 (N5)
 
@@ -97,7 +105,7 @@ v0.4.5는 IDS 경보가 나와도 커널의 연결 기록과 FAC의 DNS 기록�
 
 ## 다시 할 검사
 
-v0.6.0에서는 저장소 전체를 AI 점검자가 다시 봤지만 도구 검사는 다시 돌리지 않았습니다. v0.4.5에서 Bandit, Semgrep(바뀐 파일), Gitleaks를 다시 돌렸고 고칠 것은 나오지 않았습니다([결과](VERIFICATION.md#v045-릴리스-검증-2026-12-23)). **OWASP ZAP, ClamAV, 실행 행위 관찰(strace)과 실제 Claude Code·Codex 계정 연결은 다시 하지 않았습니다.** 그래서 콘솔의 보안 검증 화면은 "검증한 버전과 다름"을 표시합니다. `tests/security/`의 스크립트로 다시 실행하고 데이터를 새로 만들면 사라집니다.
+v0.6.0에서는 저장소 전체를, v0.7.0에서는 바뀐 곳을 AI 점검자가 봤지만 도구 검사는 다시 돌리지 않았습니다. v0.4.5에서 Bandit, Semgrep(바뀐 파일), Gitleaks를 다시 돌렸고 고칠 것은 나오지 않았습니다([결과](VERIFICATION.md#v045-릴리스-검증-2026-12-23)). **OWASP ZAP, ClamAV, 실행 행위 관찰(strace)과 실제 Claude Code·Codex 계정 연결은 다시 하지 않았습니다.** 그래서 콘솔의 보안 검증 화면은 "검증한 버전과 다름"을 표시합니다. `tests/security/`의 스크립트로 다시 실행하고 데이터를 새로 만들면 사라집니다.
 
 ## 하지 말 것
 
