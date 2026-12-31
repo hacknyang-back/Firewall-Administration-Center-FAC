@@ -9,7 +9,7 @@
 | 검사 | 상태 | 결과 |
 |---|---|---|
 | 저장한 예제를 다시 돌려 뜻을 견주기 | PASS | 예제 118개, 명령 533개. 다른 것 0 |
-| 자동 시험 (서버, 커널, 콘텐츠, 화면, 실습) | PASS | 1,072 통과, 실패 0, 건너뜀 1(우분투의 dnsmasq에 nftset 기능이 없음). 실습 31개를 모두 실제 Lab에서 돌림. 진짜 우분투 22.04와 24.04에서도 통과([실행 기록](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/actions/runs/52889988196)) |
+| 자동 시험 (서버, 커널, 콘텐츠, 화면, 실습) | PASS | 1,072 통과, 실패 0, 건너뜀 1(우분투의 dnsmasq에 nftset 기능이 없음). 실습 31개를 모두 실제 Lab에서 돌림. 진짜 우분투 22.04와 24.04에서도 통과([실행 기록](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/actions/runs/52954475218)) |
 | 실습 31개를 화면에서 끝까지 | PASS | 엔진 실습 9개와 새 실습 포함 |
 | 터미널과 화면의 값 견주기 | PASS | 카운터, 세션과 NAT, 경로, 인터페이스, 규칙 전체가 같음 |
 | 정책 채점 (구성 120개, 패킷 4,800개) | PASS | 샌 것 0, 잘못 막은 것 0, 거절된 구성 0 |
