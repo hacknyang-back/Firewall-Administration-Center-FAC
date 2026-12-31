@@ -1,0 +1,260 @@
+{
+ "generated": "tests/academy/evidence.py build",
+ "unit": "10",
+ "examples": {
+  "10-01": {
+   "kind": "ok",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A sqlmap/1.7 http://203.0.113.1/?id=1",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 33068, \"http\": true, \"method\": \"GET\", \"path\": \"/?id=1\", \"host\": \"203.0.113.1\", \"user_agent\": \"sqlmap/1.7\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "jq -c 'select(.alert.signature_id == 9000001) | {src_ip, dest_ip, sid: .alert.signature_id, severity: .alert.severity, action: .alert.action, signature: .alert.signature}' eve.json | tail -n 1",
+     "out": "{\"src_ip\":\"203.0.113.50\",\"dest_ip\":\"172.16.10.10\",\"sid\":9000001,\"severity\":1,\"action\":\"allowed\",\"signature\":\"FAC Web attack tool User-Agent (sqlmap)\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A sqlmap/1.7 http://203.0.113.1/?id=1",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 33082, \"http\": true, \"method\": \"GET\", \"path\": \"/?id=1\", \"host\": \"203.0.113.1\", \"user_agent\": \"sqlmap/1.7\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "attack": "pass",
+    "alert": true,
+    "action": "allowed",
+    "again": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "10-02": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A sqlmap/1.7 http://203.0.113.1/?id=1",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 50228, \"http\": true, \"method\": \"GET\", \"path\": \"/?id=1\", \"host\": \"203.0.113.1\", \"user_agent\": \"sqlmap/1.7\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A Mozilla/5.0 http://203.0.113.1/",
+     "out": "curl: (28) Connection timed out after 3001 milliseconds",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list set inet fac fac_block4",
+     "out": "\t\telements = { 203.0.113.50 timeout 1h expires 59m56s445ms }",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 3 http://172.16.10.10:8080/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"192.168.10.10\", \"seen_sport\": 47304, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"172.16.10.10:8080\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "first": "pass",
+    "then": "blocked",
+    "listed": true,
+    "office": "pass"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "10-03": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A 'report-reader sqlmap/1.7 summary' http://203.0.113.1/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 50256, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"report-reader sqlmap/1.7 summary\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "jq -c 'select(.alert.signature_id == 9000001) | {sid: .alert.signature_id, action: .alert.action, user_agent: .http.http_user_agent}' eve.json | tail -n 1",
+     "out": "{\"sid\":9000001,\"action\":\"allowed\",\"user_agent\":\"report-reader sqlmap/1.7 summary\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "names_only": "pass",
+    "alert": true,
+    "action": "allowed"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "10-04": {
+   "kind": "answer",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 malware.badcat.example @192.168.10.1",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 22591",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "dig +time=2 +tries=1 www.example.com @192.168.10.1",
+     "out": ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 58533\nwww.example.com.\t60\tIN\tA\t203.0.113.60",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "known": "NXDOMAIN",
+    "unknown": "NOERROR"
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "10-05": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "pc",
+     "cmd": "echo | timeout 3 openssl s_client -connect 203.0.113.66:443 -servername malware.badcat.example",
+     "out": "CONNECTED(00000003)\nno peer certificate available\n80DB6EA1E37E0000:error:0A000126:SSL routines:ssl3_read_n:unexpected eof while reading:../ssl/record/rec_layer_s3.c:317:",
+     "rc": 1,
+     "cut": true
+    },
+    {
+     "at": "fw",
+     "cmd": "jq -c 'select(.alert.signature_id == 9000011) | {src_ip, dest_ip, sid: .alert.signature_id, sni: .tls.sni, action: .alert.action}' eve.json | tail -n 1",
+     "out": "{\"src_ip\":\"192.168.10.10\",\"dest_ip\":\"203.0.113.66\",\"sid\":9000011,\"sni\":\"malware.badcat.example\",\"action\":\"allowed\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list set inet fac fac_cut4",
+     "out": "\t\telements = { 192.168.10.10 . 203.0.113.66 timeout 1h expires 59m58s935ms }",
+     "rc": 0,
+     "cut": true
+    },
+    {
+     "at": "pc",
+     "cmd": "curl -s -S -m 3 http://203.0.113.50/",
+     "out": "{\"server\": \"fac-wan\", \"port\": 80, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.1\", \"seen_sport\": 55452, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.50\", \"user_agent\": \"curl/7.81.0\"}",
+     "rc": 0
+    }
+   ],
+   "facts": {
+    "alert": true,
+    "cut": true,
+    "others": "pass"
+   },
+   "data": {
+    "blocks": [
+     {
+      "ip": "203.0.113.66",
+      "client": "192.168.10.10",
+      "set": "fac_cut4",
+      "reason": "rule-metadata",
+      "sid": 9000011
+     }
+    ]
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  },
+  "10-06": {
+   "kind": "fail",
+   "env": "lab",
+   "vary": true,
+   "steps": [
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A sqlmap/1.7 http://203.0.113.1/?id=1",
+     "out": "curl: (28) Operation timed out after 3001 milliseconds with 0 bytes received",
+     "rc": 28
+    },
+    {
+     "at": "fw",
+     "cmd": "jq -c 'select(.event_type == \"alert\" and .alert.signature_id == 9000001 and .alert.action == \"blocked\") | {src_ip, dest_ip, sid: .alert.signature_id, severity: .alert.severity, action: .alert.action, signature: .alert.signature}' eve.json | tail -n 1",
+     "out": "{\"src_ip\":\"203.0.113.50\",\"dest_ip\":\"172.16.10.10\",\"sid\":9000001,\"severity\":1,\"action\":\"blocked\",\"signature\":\"FAC Web attack tool User-Agent (sqlmap)\"}",
+     "rc": 0
+    },
+    {
+     "at": "web",
+     "cmd": "curl -s -S -m 3 -A Mozilla/5.0 http://203.0.113.1/",
+     "out": "{\"server\": \"fac-dmz\", \"port\": 8080, \"proto\": \"tcp\", \"seen_src\": \"203.0.113.50\", \"seen_sport\": 49052, \"http\": true, \"method\": \"GET\", \"path\": \"/\", \"host\": \"203.0.113.1\", \"user_agent\": \"Mozilla/5.0\"}",
+     "rc": 0
+    },
+    {
+     "at": "fw",
+     "cmd": "nft list table inet fac",
+     "out": "\t\tcounter packets 35 bytes 3427 queue flags bypass to 0 comment \"fac:sys:ips\"",
+     "rc": 0,
+     "cut": true
+    }
+   ],
+   "facts": {
+    "first": "blocked",
+    "server_saw": false,
+    "action": "blocked",
+    "normal": "pass",
+    "queue": true
+   },
+   "on": {
+    "date": "2026-12-31",
+    "os": "Ubuntu 22.04.5",
+    "kernel": "6.8",
+    "nft": "1.0.2",
+    "iptables": "1.8.7",
+    "iproute2": "5.15.0"
+   }
+  }
+ }
+}

@@ -73,11 +73,12 @@ class Run:
         self.env, self.world, self.steps, self.facts, self.data = env, world, [], {}, {}
 
     def run(self, cmd: str, at: str = "fw", fold: bool = False, hide: bool = False, input: str | None = None, timeout: float = 15,
-            keep: str | None = None, ns: bool = True) -> "Res":
+            keep: str | None = None, ns: bool = True, cwd: str | None = None) -> "Res":
         """Run ``cmd`` (as a student would type it) in namespace ``at``. fold: setup, shown closed. hide: not shown at all.
-        keep: regular expression, only the lines that match are stored (the page says that lines were left out)."""
+        keep: regular expression, only the lines that match are stored (the page says that lines were left out).
+        cwd: the folder the command is run in (for files of FAC, whose folder has another name on every machine)."""
         argv = (["ip", "netns", "exec", self.world.name(at)] if ns else []) + ["sh", "-c", cmd]
-        p = subprocess.run(argv, input=input, capture_output=True, text=True, timeout=timeout, env=ENV)
+        p = subprocess.run(argv, input=input, capture_output=True, text=True, timeout=timeout, env=ENV, cwd=cwd)
         out = private((p.stdout + p.stderr).rstrip("\n"))
         cut = False
         if keep:
