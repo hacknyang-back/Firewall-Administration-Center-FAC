@@ -37,6 +37,13 @@ class IpsApplier(Applier):
     sections = ("ips", "app_control", "zones", "settings", "policies")
     always = True  # block sets must be re-populated after every nft reload
 
+    def __init__(self, data_dir=None):
+        import os
+        self.data_dir = Path(data_dir or os.environ.get("FAC_DATA_DIR", "/var/lib/fac"))
+
+    def for_store(self, store):
+        return type(self)(store.dir)
+
     def validate(self, cfg, target, ns):
         errors: list[str] = []
         warnings: list[str] = []
@@ -45,7 +52,7 @@ class IpsApplier(Applier):
         if not suricata.installed():
             return {"errors": ["IDS/IPS is enabled but Suricata is not installed (sudo ./install.sh --with-suricata)"],
                     "warnings": warnings}
-        sock = str(suricata.paths(_data_dir_hint(), target)["socket"])
+        sock = str(suricata.paths(self.data_dir, target)["socket"])
         if len(sock.encode()) > 107:  # AF_UNIX sun_path limit: Suricata would start without its control socket
             errors.append(f"Suricata socket path is longer than 107 bytes ({sock}); use a shorter FAC_DATA_DIR")
         if cfg.ips.mode == "ips" and not suricata.nfqueue_available():
@@ -65,12 +72,12 @@ class IpsApplier(Applier):
             missing = [i for i in ifs if have and i not in have and i not in future]
             if missing and suricata.effective_mode(cfg) == "ids":
                 errors.append(f"monitored interfaces do not exist in target {target}: {missing}")
-        if cfg.ips.et_open and not suricata.update_rules_path(_data_dir_hint()):
+        if cfg.ips.et_open and not suricata.update_rules_path(self.data_dir):
             warnings.append("ET Open rules not downloaded yet (Security > Rules > Update); using FAC local rules")
         tmp = Path(tempfile.mkdtemp(prefix="fac-suricata-validate-"))
         try:
-            suricata.write_config(cfg, _data_dir_hint(), target, base=tmp)
-            t = suricata.test_config(_data_dir_hint(), target, base=tmp)
+            suricata.write_config(cfg, self.data_dir, target, base=tmp)
+            t = suricata.test_config(self.data_dir, target, base=tmp)
             warnings += t.get("warnings", [])
             if not t["ok"]:
                 errors.append(f"suricata -T failed: {t['error']}")
@@ -80,11 +87,9 @@ class IpsApplier(Applier):
 
     def snapshot(self, target, ns, ctx):
         snap = suricata.snapshot_files(ctx.data_dir, target)
-        _set_data_dir(ctx.data_dir)
         return snap
 
     def apply(self, cfg, target, ns, ctx):
-        _set_data_dir(ctx.data_dir)
         cmds: list[str] = []
         mon = ids.get_monitor(ctx.data_dir, target, cfg_provider=lambda: live_config(ctx.store, target))
         rs = mon.resync_blocks(cfg)
@@ -135,21 +140,6 @@ class IpsApplier(Applier):
         except Exception as e:
             return {"ok": False, "error": str(e)}
         return {"ok": True, "error": None}
-
-
-# validate() does not receive the data dir; remember the last one seen (the
-# ApplyManager always snapshots before applying, and the API router sets it at
-# startup). Only used for reading ET Open rules and scratch paths.
-_DATA_DIR: dict = {"path": None}
-
-
-def _set_data_dir(d) -> None:
-    _DATA_DIR["path"] = Path(d)
-
-
-def _data_dir_hint() -> Path:
-    import os
-    return _DATA_DIR["path"] or Path(os.environ.get("FAC_DATA_DIR", "/var/lib/fac"))
 
 
 APPLIER = IpsApplier()

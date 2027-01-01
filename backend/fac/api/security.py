@@ -460,9 +460,7 @@ POLLER = _Poller()
 
 def setup(app) -> None:
     import os
-    from ..appliers import ips as ips_applier
     st = app.state
-    ips_applier._set_data_dir(st.data_dir)
     if os.environ.get("FAC_EVE_POLLER", "on") == "off":
         return
     app.router.on_startup.append(lambda: POLLER.add(Ctx(st.store, st.am, Path(st.data_dir))))
