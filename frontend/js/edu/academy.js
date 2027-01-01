@@ -50,6 +50,11 @@ export async function renderAcademy(el, ctx) {
   const root = h('div.edu.edu-learn.ac', { lang });
   el.replaceChildren(root);
   const id = (ctx.params || [])[0];
+  if (id === 'lab') {
+    const { classroom } = await import('./classroom.js');
+    if (!ctx.isCurrent || ctx.isCurrent()) return classroom(root, ctx);
+    return null;
+  }
   const u = UNITS.find((x) => x.id === id && x.ready);
   if (!u) { indexPage(root, t); return null; }
   const [mod, ev] = await Promise.all([import(`./content/academy/u${u.id}.js`), evidence(u.id)]);
@@ -69,11 +74,13 @@ async function evidence(id) {
 const answers = (id) => (store.get('academy', {})[id] || {});
 const labsOf = (u) => (u.labs || []).map((id) => LABS.find((x) => x.id === id)).filter(Boolean);
 
+const roomLink = (t) => h('a.edu-btn.is-ghost', { href: '#/academy/lab' }, t({ ko: '실험실 · CLI와 대조', en: 'Lab · compare with CLI' }));
+
 function indexPage(root, t) {
   root.append(
     h('header.edu-hero.is-learn',
       h('div.edu-hero-cat', cat('idle', 92)),
-      h('div.edu-hero-text', h('h1', t(S.title)), h('p.edu-lead', t(S.lead)))),
+      h('div.edu-hero-text', h('h1', t(S.title)), h('p.edu-lead', t(S.lead)), roomLink(t))),
     h('details.ac-fold', h('summary', t(S.ask)), h('ul', t({
       ko: ['이 패킷은 어디에서, 어떤 규칙 때문에 지나가거나 막히는가?', 'ufw, iptables, nft, FAC는 서로 어떤 관계인가?', '회사의 요구사항을 어떻게 정책 표로 바꾸는가?', '접속이 안 될 때 방화벽 탓인지 아닌지 무엇으로 아는가?', '정책이 그대로 적용됐다는 것을 무엇으로 보이는가?'],
       en: ['Where, and because of which rule, does this packet pass or stop?', 'How do ufw, iptables, nft and FAC relate?', 'How do company requirements become a policy table?', 'A connection fails: how do you know whether it is the firewall?', 'What shows that the policy was applied as written?'],
@@ -100,7 +107,7 @@ function unitPage(root, c, u) {
   c.present = present;
   const near = (x, back) => x ? h('a.edu-btn.is-ghost', { href: '#/academy/' + x.id }, back ? `‹ ${x.id} ${t(x.title)}` : `${x.id} ${t(x.title)} ›`) : h('span');
   root.append(
-    h('nav.edu-crumbs', h('a', { href: '#/academy' }, '‹ ' + t(S.title)), h('span', `PART ${part.id} · ${t(part.title)}`)),
+    h('nav.edu-crumbs', h('a', { href: '#/academy' }, '‹ ' + t(S.title)), roomLink(t), h('span', `PART ${part.id} · ${t(part.title)}`)),
     h('div.edu-lesson',
       h('article.edu-lesson-main.ac-unit', { dataset: { unit: u.id } },
         h('header.ac-head', h('p.ac-no', `${t(S.unit)} ${u.id} · ${u.minutes}${t(S.min)}`), h('h1', t(u.title)),

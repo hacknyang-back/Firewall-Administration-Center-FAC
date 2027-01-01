@@ -80,7 +80,7 @@ export function facAdapter(main, actions = []) {
 
 function topParts() {
   const tgt = h('div.seg', { role: 'group', 'aria-label': t('target.label') },
-    ['host', 'lab'].map((v) => h('button', { type: 'button', 'aria-pressed': String(target.get() === v), dataset: { target: v },
+    (me.classroom ? ['lab'] : ['host', 'lab']).map((v) => h('button', { type: 'button', 'aria-pressed': String(target.get() === v), dataset: { target: v },
       onclick: () => { if (target.get() !== v) target.set(v); } }, h('span.tgt-dot', { class: v === 'lab' && labUp ? 'on' : null }), t('target.' + v))));
   const visor = h('div.visor', { role: 'status', 'aria-live': 'polite' });
   const lang = h('div.seg.fac-lang', { role: 'group', 'aria-label': t('lang.toggle') },
@@ -104,7 +104,10 @@ function renderVisor(st) {
   v.className = 'visor';
   v.title = label;
   const prompt = h('span.prompt', '>_');
-  if (st.pending) {
+  if (me.classroom) {
+    v.classList.add(st.lost || off ? 'off' : st.pending ? 'pending' : st.dirty ? 'dirty' : 'synced');
+    v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label));
+  } else if (st.pending) {
     v.classList.add('pending');
     v.classList.toggle('off', !!off && !st.lost);
     v.replaceChildren(prompt, h('span.state-dot'), h('span.vlabel', label),
@@ -171,11 +174,12 @@ function renderBanner(st) {
       s != null ? h('span.count', s + 's') : null,
       s != null ? h('div.countbar', h('i', { style: { width: (s / total) * 100 + '%' } })) : null,
       h('span.grow'),
-      s != null ? btn(t('af.extend'), { sm: true, icon: 'plus', onclick: () => extendNow(60) }) : null,
+      me.classroom ? h('code', 'CLI · confirm / cancel') : [s != null ? btn(t('af.extend'), { sm: true, icon: 'plus', onclick: () => extendNow(60) }) : null,
       btn(t('pending.rollback'), { kind: 'danger', sm: true, onclick: rollbackNow }),
-      btn(t('pending.confirm'), { kind: 'primary', sm: true, icon: 'check', onclick: confirmNow })));
+      btn(t('pending.confirm'), { kind: 'primary', sm: true, icon: 'check', onclick: confirmNow })]));
   }
-  if (target.get() === 'lab') parts.push(h('div.banner.lab', icon('lab'), h('span', t('target.labBanner')), labUp ? null
+  if (target.get() === 'lab') parts.push(h('div.banner.lab', icon('lab'), h('span', me.classroom ? (getLang() === 'ko' ? '전용 실습망 · 변경은 별도 터미널에서만 가능합니다.' : 'Private Lab · make changes in the terminal only.') : t('target.labBanner')),
+    me.classroom ? h('a', { href: '#/academy/lab' }, getLang() === 'ko' ? '실험으로 복귀' : 'Back to experiment') : null, labUp ? null
     : h('a', { href: '#/lab', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } }, t('page.lab'))));
   if (target.get() === 'lab' && isDraftOpen()) parts.push(h('div.banner.lab', { dataset: { testid: 'draft-banner' } }, icon('easy'), h('span', t('draft.banner')), h('span.grow'),
     btn(t('draft.end'), { sm: true, onclick: endPractice })));
@@ -377,6 +381,7 @@ async function boot() {
     const s = await api.get('/session', { urgent: true });   // unauthenticated probe: no 401 noise
     if (!s.authenticated) return renderLogin();
     me = await api.get('/me', { urgent: true });
+    if (me.classroom) localStorage.setItem('fac.target', 'lab');
   } catch (e) {
     if (e.status === 401) return renderLogin();
     root.replaceChildren(h('div', { style: { padding: '60px' } }, empty(t('err.title'), t('err.network'), btn(t('common.retry'), { icon: 'refresh', onclick: boot }), { error: true })));
