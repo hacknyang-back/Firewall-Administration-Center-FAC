@@ -865,7 +865,7 @@ select.edu-input { font-family: var(--font-ui); font-weight: 500; min-width: 0; 
 
 /* ---------------------------------------------------------------- Firewall Academy (#/academy) */
 .ac .edu-lesson { grid-template-columns: minmax(0, 1fr) 236px; }
-.ac-unit { gap: 26px; }
+.ac-unit { gap: 22px; }
 .ac-unit .edu-block { gap: 10px; }
 .ac-unit h2 { font-size: 19px; }
 .ac * { min-width: 0; }

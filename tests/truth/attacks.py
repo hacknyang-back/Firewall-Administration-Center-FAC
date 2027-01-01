@@ -162,8 +162,13 @@ class Range:
         if resolver:
             c["dns_filter"].update(enabled=True, upstream=["203.0.113.50"], categories=[], log_queries=True)
         store.save_candidate(FacConfig.model_validate(c))
-        r = ApplyManager(store).apply(target="lab", confirm_timeout=0, message="attacks")
-        assert r["ok"], r
+        try:
+            r = ApplyManager(store).apply(target="lab", confirm_timeout=0, message="attacks")
+            assert r["ok"], r
+        except BaseException:
+            # Construction failed, so the caller has no Range to close.
+            self.close()
+            raise
         self.mon = ids.get_monitor(self.dir, "lab", cfg_provider=lambda: store.running("lab"))
         self.alerts: list[dict] = []
         real = self.mon._respond

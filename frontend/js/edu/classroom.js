@@ -56,12 +56,19 @@ export function classroom(root, ctx) {
     const real = r.verified ? 'HTTP 200 · ' + r.id : r.result.error || word('유효한 응답 미확인', 'No verified reply');
     const section = (label, value) => h('div.ac-col', h('h3', label), value);
     const ct = r.ct[0];
+    const other = { again: 'new', new: 'again' }[r.mode];
+    const paired = current.records.find((x) => x.mode === other && x.policy === r.policy && x.kernel === r.kernel &&
+      x.src === r.src && x.dst === r.dst && x.port === r.port && x.stable && r.stable && x.result.sport !== r.result.sport);
+    const compare = (x) => section(x.mode === 'again' ? word('기존 연결', 'Reuse') : word('새 연결', 'New'),
+      h('div', code(time(x.end) + ' UTC · ' + x.id), h('p', 'TCP ', String(x.result.sport), ' · ', x.ct[0]?.state || '?'),
+        code(delta(x)), h('p', x.verified ? 'HTTP 200' : word('응답 미확인', 'Reply unverified'))));
     return h('article.cr-trace', { dataset: { sample: r.id } },
       h('p.ac-small', time(r.start), ' – ', time(r.end), ' UTC · Lab ', current.session, ' · ', r.id, ' · ', r.policy, ' · ', r.mode, ' · nft ', r.kernel || '?', ' · ', r.live),
       h('h2', tuple(sim.original), ' / TCP'),
       h('div.ac-four', section(word('내 예상', 'My prediction'), mine ? (mine === 'yes' ? 'HTTP 200' : word('응답 없음', 'No valid reply')) : '—'),
         section(word('시뮬레이터 · NEW', 'Simulator · NEW'), sim.verdict),
         section(word('커널 · 공유 증분', 'Kernel · shared Δ'), code(delta(r))), section(word('응용 응답', 'Application'), real)),
+      paired ? h('div.ac-four.cr-pair', [paired, r].sort((a, b) => a.end - b.end).map(compare)) : null,
       h('p.edu-callout', word('추정 · 다음 확인  ', 'Inference · next check  '), next),
       fold(word('① 출발지와 PC 경로 · 관측', '① Source route · observed'), code(`ip netns exec fac-${r.src} ip route get ${ip[r.dst]}`), pre(r.route ?? '?'),
         h('p', word('경로 조회만으로 도착을 알 수 없습니다.', 'A route lookup does not prove arrival.'))),
@@ -143,7 +150,7 @@ export function classroom(root, ctx) {
   }
   function visibility() {
     stamp.textContent = word('이전 기록 · 재확인 중', 'Stale · refreshing');
-    if (!document.hidden) read(true);
+    if (document.hidden) { epoch++; pending = false; } else read(true);
   }
   const board = h('section.cr-board', h('div.ac-row', manual, stamp), state, fields,
     h('p', word('터미널에서  ', 'In the terminal  '), command), note, log, out);

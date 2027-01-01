@@ -99,7 +99,8 @@ function indexPage(root, t) {
 /* ------------------------------------------------------------ unit */
 function unitPage(root, c, u) {
   const { t } = c;
-  const i = UNITS.findIndex((x) => x.id === u.id);
+  const prereq = ['', '01', '01', '', '03, 04', '05', '04, 06', '05, 06', '04, 05', '06, 07',
+    '04, 06', '04, 06', '04', '06, 08', '05–08', '04–08, 15', '05, 07, 08', '06, 15', '04–08, 14–16'][Number(u.id) - 1];
   const ready = UNITS.filter((x) => x.ready);
   const k = ready.findIndex((x) => x.id === u.id);
   const part = PARTS.find((p) => p.id === u.part);
@@ -107,7 +108,12 @@ function unitPage(root, c, u) {
   c.present = present;
   const near = (x, back) => x ? h('a.edu-btn.is-ghost', { href: '#/academy/' + x.id }, back ? `‹ ${x.id} ${t(x.title)}` : `${x.id} ${t(x.title)} ›`) : h('span');
   root.append(
-    h('nav.edu-crumbs', h('a', { href: '#/academy' }, '‹ ' + t(S.title)), roomLink(t), h('span', `PART ${part.id} · ${t(part.title)}`)),
+    h('nav.edu-crumbs', h('a', { href: '#/academy' }, '‹ ' + t(S.title)), roomLink(t),
+      h('details', h('summary', `PART ${part.id} · ` + t({ ko: '선수 단원 · 3분 발표', en: 'Prerequisites · 3-minute report' })),
+        h('b', prereq || '—'), h('p', t({
+          ko: '예상과 근거 45초 · 반례와 명령 출력 75초 · 복구 후 재측정과 미확인 항목 60초. 저장 예제는 실행 위치·명령·출력·종료 코드를 짚고 직접 측정과 구분하세요.',
+          en: 'Prediction and reasons (45 s), counterexample and command output (75 s), retest after reset and unknowns (60 s). For saved evidence name the node, command, output and exit code. Identify what you measured yourself.',
+        })))),
     h('div.edu-lesson',
       h('article.edu-lesson-main.ac-unit', { dataset: { unit: u.id } },
         h('header.ac-head', h('p.ac-no', `${t(S.unit)} ${u.id} · ${u.minutes}${t(S.min)}`), h('h1', t(u.title)),
@@ -124,7 +130,6 @@ function unitPage(root, c, u) {
       h('aside.edu-lesson-side.ac-side', h('div.edu-side-card', PARTS.map((p) => h('details', { open: p.id === u.part }, h('summary', `PART ${p.id} · ${t(p.title)}`),
         h('ul.edu-side-list', UNITS.filter((x) => x.part === p.id).map((x) => h('li', { class: x.id === u.id ? 'is-on' : '' },
           x.ready ? h('a', { href: '#/academy/' + x.id }, `${x.id} ${t(x.title)}`) : h('span.edu-muted', `${x.id} ${t(x.title)} (${t(S.soon)})`))))))))));
-  void i;
   return present.off;
 }
 
