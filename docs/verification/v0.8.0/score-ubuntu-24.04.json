@@ -1,0 +1,170 @@
+{
+ "apps": {
+  "cases": 120,
+  "packets": 4800,
+  "refused_configs": 0,
+  "expected": {
+   "reject": 268,
+   "drop": 3063,
+   "local-drop": 744,
+   "local-accept": 158,
+   "accept": 567
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 34.4
+ },
+ "attacks-resolver": {
+  "seed": 12,
+  "rounds": 3,
+  "played": {
+   "attack": 36,
+   "normal": 27,
+   "forged": 21
+  },
+  "alerts expected": 36,
+  "blocks due": 21,
+  "Suricata's rules": {
+   "missed": 0,
+   "false_alert": 0,
+   "blocked_by_false_alert": 0
+  },
+  "FAC's code": {
+   "not_blocked": 0,
+   "wrongly_blocked": 0,
+   "wrong_target": 0
+  }
+ },
+ "attacks": {
+  "seed": 11,
+  "rounds": 5,
+  "played": {
+   "attack": 60,
+   "normal": 45,
+   "forged": 35
+  },
+  "alerts expected": 60,
+  "blocks due": 35,
+  "Suricata's rules": {
+   "missed": 0,
+   "false_alert": 0,
+   "blocked_by_false_alert": 0
+  },
+  "FAC's code": {
+   "not_blocked": 0,
+   "wrongly_blocked": 0,
+   "wrong_target": 0
+  }
+ },
+ "blocks": {
+  "cases": 80,
+  "packets": 3200,
+  "refused_configs": 0,
+  "expected": {
+   "drop": 2054,
+   "local-drop": 514,
+   "local-accept": 133,
+   "accept": 417,
+   "reject": 82
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 23.4
+ },
+ "clock": {
+  "cases": 100,
+  "packets": 4000,
+  "refused_configs": 0,
+  "expected": {
+   "drop": 2471,
+   "local-drop": 632,
+   "accept": 654,
+   "local-accept": 147,
+   "reject": 96
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 28.8
+ },
+ "open": {
+  "cases": 150,
+  "packets": 6000,
+  "refused_configs": 0,
+  "expected": {
+   "open": 798
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 8.1
+ },
+ "policies": {
+  "cases": 250,
+  "packets": 10000,
+  "refused_configs": 0,
+  "expected": {
+   "accept": 1327,
+   "drop": 6513,
+   "local-drop": 1633,
+   "local-accept": 376,
+   "reject": 151
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 72.2
+ }
+}

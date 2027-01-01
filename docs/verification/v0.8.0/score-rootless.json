@@ -1,0 +1,128 @@
+{
+ "apps": {
+  "cases": 120,
+  "packets": 4800,
+  "refused_configs": 0,
+  "expected": {
+   "reject": 268,
+   "drop": 3063,
+   "local-drop": 744,
+   "local-accept": 158,
+   "accept": 567
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 43.5
+ },
+ "blocks": {
+  "cases": 80,
+  "packets": 3200,
+  "refused_configs": 0,
+  "expected": {
+   "drop": 2054,
+   "local-drop": 514,
+   "local-accept": 133,
+   "accept": 417,
+   "reject": 82
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 30.3
+ },
+ "clock": {
+  "cases": 100,
+  "packets": 4000,
+  "refused_configs": 0,
+  "expected": {
+   "drop": 2471,
+   "local-drop": 632,
+   "accept": 654,
+   "local-accept": 147,
+   "reject": 96
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 49.7
+ },
+ "open": {
+  "cases": 150,
+  "packets": 6000,
+  "refused_configs": 0,
+  "expected": {
+   "open": 798
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 17.9
+ },
+ "policies": {
+  "cases": 250,
+  "packets": 10000,
+  "refused_configs": 0,
+  "expected": {
+   "accept": 1327,
+   "drop": 6513,
+   "local-drop": 1633,
+   "local-accept": 376,
+   "reject": 151
+  },
+  "simulator": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "kernel": {
+   "leaked": 0,
+   "wrongly_stopped": 0,
+   "wrong_address": 0,
+   "wrong_rule": 0
+  },
+  "examples": [],
+  "seconds": 95.9
+ }
+}

@@ -1,0 +1,129 @@
+{
+ "system": "Ubuntu 24.04.5 LTS\n7.0.0-1020-azure",
+ "steps": [
+  {
+   "step": "a fresh installation with apt and systemd",
+   "ok": true,
+   "seen": {
+    "version": "0.8.0",
+    "doctor": [
+     "counts",
+     "items"
+    ],
+    "modes": {
+     "/var/lib/fac": "0o700",
+     "/etc/fac": "0o700",
+     "/etc/fac/tls/fac.key": "0o600",
+     "/etc/fac/initial-admin-password": "0o600"
+    },
+    "engines": "This is Suricata version 7.0.3 RELEASE\nDnsmasq version 2.91  Copyright (c) 2000-2025 Simon Kelley\nnftables v1.0.9 (Old Doc Yak #3)"
+   },
+   "seconds": 49.1
+  },
+  {
+   "step": "an apply that nobody confirms goes back by itself",
+   "ok": true,
+   "seen": {
+    "before": {
+     "lan to web": null,
+     "lan to a closed port": null,
+     "published server": null,
+     "outside to lan": null,
+     "dmz to lan": "172.16.10.10"
+    },
+    "while it waited": {
+     "lan to web": "203.0.113.1",
+     "lan to a closed port": null,
+     "published server": "203.0.113.50",
+     "outside to lan": null,
+     "dmz to lan": null
+    },
+    "after": "confirm timeout expired"
+   },
+   "seconds": 27.8
+  },
+  {
+   "step": "an apply that is confirmed does what the policy says",
+   "ok": true,
+   "seen": {
+    "traffic": {
+     "lan to web": "203.0.113.1",
+     "lan to a closed port": null,
+     "published server": "203.0.113.50",
+     "outside to lan": null,
+     "dmz to lan": null
+    },
+    "live": "loaded",
+    "milliseconds": 92
+   },
+   "seconds": 6.3
+  },
+  {
+   "step": "a rule from outside is noticed, and the next apply puts it right",
+   "ok": true,
+   "seen": {
+    "said": "changed"
+   },
+   "seconds": 16.0
+  },
+  {
+   "step": "killed while it waits for the confirm: the service starts again and goes back",
+   "ok": true,
+   "seen": {
+    "event": "rolled_back",
+    "live": "loaded"
+   },
+   "seconds": 25.4
+  },
+  {
+   "step": "the service is stopped: the firewall stays",
+   "ok": true,
+   "seen": {},
+   "seconds": 12.7
+  },
+  {
+   "step": "uninstalled: nothing of FAC is left, everything else is",
+   "ok": true,
+   "seen": {},
+   "seconds": 1.4
+  },
+  {
+   "step": "the version before, installed and in use",
+   "ok": true,
+   "seen": {
+    "version": "0.7.0"
+   },
+   "seconds": 22.0
+  },
+  {
+   "step": "the upgrade keeps the configuration, the blocks and the traffic",
+   "ok": true,
+   "seen": {
+    "version": "0.8.0",
+    "ping during the upgrade": {
+     "sent": 307,
+     "lost": 0,
+     "longest silence ms": 0
+    }
+   },
+   "seconds": 18.6
+  },
+  {
+   "step": "an upgrade that fails half way leaves the running firewall alone, and the version before can be put back",
+   "ok": true,
+   "seen": {
+    "the installer said": "ERROR: No matching distribution found for fac-no-such-package==1",
+    "files after the failure": "0.8.0",
+    "after going back": "0.7.0",
+    "at the end": "0.8.0"
+   },
+   "seconds": 50.7
+  },
+  {
+   "step": "uninstalled: nothing of FAC is left, everything else is",
+   "ok": true,
+   "seen": {},
+   "seconds": 1.4
+  }
+ ]
+}
