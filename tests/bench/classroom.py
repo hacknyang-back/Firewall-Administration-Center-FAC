@@ -72,15 +72,22 @@ class Trial:
         self.p, self.proc = page, proc
         self.samples = set()
         self.buf = b""
+        self.bytes = self.requests = 0
         self.last = {}
         page.on("response", self.observe)
         page.add_locator_handler(page.locator(".modal .mini-h", has_text="엔진별 롤백 결과"),
-                                 lambda: page.keyboard.press("Escape"))
+                                 lambda: page.locator(".modal", has_text="엔진별 롤백 결과").locator(".btn.primary").last.click())
         self.login(self.prompt())
 
     def observe(self, response):
-        if response.url.endswith("/api/lab/classroom") and response.status == 200:
-            self.last = response.json()
+        self.requests += 1
+        if response.url.split("?")[0].endswith("/api/lab/classroom") and response.status == 200:
+            data = response.json()
+            if "records" not in data:
+                assert data["session"] == self.last["session"]
+                data["records"] = self.last["records"]
+            self.last = data
+            self.bytes += len(response.body())
 
     def prompt(self):
         end = clock() + 25
@@ -110,7 +117,7 @@ class Trial:
 
     def refresh(self):
         start = clock()
-        with self.p.expect_response(lambda r: r.url.endswith("/api/lab/classroom") and r.status == 200) as resp:
+        with self.p.expect_response(lambda r: r.url.split("?")[0].endswith("/api/lab/classroom") and r.status == 200) as resp:
             self.p.locator(".cr-board > .ac-row button").click()
         resp.value.finished()
         self.p.locator('.cr-board > .ac-row button:enabled').wait_for()
@@ -158,6 +165,7 @@ class Trial:
         assert first["result"]["sport"] == held["result"]["sport"]
         new, row["deny"] = self.probe(success=False)
         assert new["hits"]["fac:pol:4"] and new["sim"]["verdict"] == held["sim"]["verdict"] == "drop"
+        assert self.p.locator(".cr-pair .ac-col").count() == 2
         assert new["result"]["sport"] != held["result"]["sport"]
         t = clock()
         self.cmd("reset")
@@ -168,9 +176,9 @@ class Trial:
         nat, row["nat"] = self.probe("probe wan fw 80")
         assert nat["result"]["reply"]["port"] == 8080 and nat["hits"]["fac:nat:100"]
         t = clock()
-        self.p.goto(self.url.replace("academy/lab", "academy/15"))
+        self.p.evaluate("location.hash = '#/academy/15'")
         self.p.locator(".ac-compare").wait_for()
-        self.p.goto(self.url)
+        self.p.evaluate("location.hash = '#/academy/lab'")
         self.p.wait_for_selector('[data-sample="' + nat["id"] + '"]')
         row["return"] = round((clock() - t) * 1000)
         return row
@@ -259,6 +267,8 @@ def main():
     try:
         with sync_playwright() as pw:
             opt = dict(executable_path=os.environ["FAC_CHROME"]) if a.browser == "chromium" else {}
+            if a.browser == "webkit" and os.getenv("FAC_WEBKIT"):
+                opt["executable_path"] = os.environ["FAC_WEBKIT"]
             b = getattr(pw, a.browser).launch(**opt)
             p = b.new_page(viewport=dict(width=1366, height=768), reduced_motion="reduce")
             p.on("pageerror", lambda err: errors.append(str(err)))
@@ -267,18 +277,19 @@ def main():
             trial = Trial(p, proc)
             start_at = clock()
             driver = next(int(x) for x in Path(f"/proc/self/task/{os.getpid()}/children").read_text().split() if int(x) != proc.pid)
-            for i in range(a.rounds):
+            i = 0
+            while i < a.rounds or clock() - start_at < a.minutes * 60:
                 data = trial.cycle(i)
-                if a.scenes:
+                if a.scenes or (a.minutes and i % 3 == 2):
                     data.update(trial.scenes())
                 assert not errors, errors
                 print(json.dumps(dict(i=i, t=round(clock() - start_at, 2), ms=data, samples=len(trial.samples),
-                                      resource=resources(proc.pid, driver))), file=log, flush=True)
+                                      responses=trial.requests, snapshot_bytes=trial.bytes, resource=resources(proc.pid, driver))), file=log, flush=True)
                 if i == 0:
                     p.screenshot(path=a.directory / "class.png")
-                deadline = start_at + (i + 1) * a.minutes * 60 / a.rounds
-                if deadline > clock():
-                    p.wait_for_timeout((deadline - clock()) * 1000)
+                i += 1
+            assert len(trial.samples) == 5 * i + 26 * (i if a.scenes else i // 3 if a.minutes else 0)
+            assert not errors, errors
             b.close()
     finally:
         log.close()

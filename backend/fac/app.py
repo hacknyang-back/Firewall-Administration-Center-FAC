@@ -649,9 +649,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     # ------------------------------------------------------------ lab
     # Only the private classroom launcher attaches a terminal. No shell or control API.
     @app.get("/api/lab/classroom")
-    def lesson(u: str = Depends(user)):
+    def lesson(since: str = "", u: str = Depends(user)):
         room = getattr(app.state, "classroom", None)
-        return room.snapshot() if room else {"active": False}
+        if not room:
+            return {"active": False}
+        snapshot = room.snapshot()
+        # Immutable, newest first. Never reuse across a reset or different classroom.
+        records = snapshot["records"]
+        if records and since == snapshot["session"] + "." + records[0]["id"]:
+            snapshot.pop("records")
+        return snapshot
 
     app.state.predict = predict
 

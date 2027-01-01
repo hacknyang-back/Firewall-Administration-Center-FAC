@@ -538,3 +538,21 @@ def test_a_page_left_while_loading_stays_quiet(browser, server):
     assert not own, own
     assert not pg.problems, pg.problems
     ctx.close()
+
+
+def test_foundation_retry_keeps_the_selected_design(browser, server):
+    """A transient empty static response must not leave the whole console blank."""
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('fac.design','dense')")
+        seen = []
+        page.on("request", lambda r: seen.append(r.url) if "/hn-foundation.js" in r.url else None)
+        page.route("**/hn/dist/hn-foundation.js",
+                   lambda r: r.fulfill(status=200, content_type="application/javascript", body=""))
+        page.goto(server + "/#/academy")
+        page.locator(".ac-parts").wait_for()
+        assert len(seen) == 2 and seen[-1].endswith("?retry=1")
+        assert page.evaluate("window.HN.getDesign()") == "dense"
+    finally:
+        context.close()

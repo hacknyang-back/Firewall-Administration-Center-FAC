@@ -134,13 +134,15 @@ export function classroom(root, ctx) {
     pending = true;
     manual.disabled = true;
     try {
-      const s = await ctx.api.get('/lab/classroom');
+      const cursor = current?.records[0] ? '?since=' + current.session + '.' + current.records[0].id : '';
+      const s = await ctx.api.get('/lab/classroom' + cursor);
       if (stopped || mine !== epoch || !root.isConnected) return;
       if (!s.active) {
         stopped = true;
         board.replaceChildren(h('p.edu-callout', word('기록 학습 · 이 서버에는 전용 터미널이 없습니다. 단원 예제를 열거나 새 터미널에서 아래 명령으로 별도 FAC를 시작하세요.', 'Stored study · no classroom terminal on this server. Open the examples or start a separate FAC from the source folder.')), code('.venv/bin/python scripts/classroom.py'));
         return;
       }
+      if (!s.records && current?.session === s.session) s.records = current.records;
       render(s);
     } catch {
       if (mine === epoch && !stopped) stamp.textContent = word('갱신 실패 · 이전 기록', 'Refresh failed · stale');
