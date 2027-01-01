@@ -72,13 +72,39 @@ def _exists(logical: str, names: list[str] | None = None) -> bool:
     return runner.labns(logical) in (names if names is not None else _netns_list())
 
 
+def _member(name: str, pid: int) -> bool:
+    """A recycled PID is not proof of ownership."""
+    try:
+        return Path(f"/proc/{pid}/ns/net").samefile("/run/netns/" + runner.labns(name))
+    except OSError:
+        return False
+
+
+def _owns(data_dir: Path, names: list[str], pids: dict) -> bool:
+    try:
+        marker = json.loads((Path(data_dir) / "lab-owner.json").read_text())
+        return marker["boot"] == Path("/proc/sys/kernel/random/boot_id").read_text().strip() and all(
+            marker["net"].get(n) == Path("/run/netns", n).stat().st_ino for n in names)
+    except FileNotFoundError:
+        # An existing v0.7 Lab has agent PIDs but no ownership marker.
+        return all(_member(k, pids.get(k, 0)) for k in HOSTS)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _names(ns):
+    return [runner.labns(n) for n in [FW, *HOSTS, *EXTRA_HOSTS] if _exists(n, ns)]
+
+
 def status(data_dir: Path) -> dict:
     ns = _netns_list()
     up = _exists(FW, ns) and all(_exists(h, ns) for h in HOSTS)
     pids = _read_pids(data_dir)
-    alive = {k: _alive(v) for k, v in pids.items()}
+    alive = {k: _alive(v) and _member(k, v) for k, v in pids.items() if k in HOSTS or k in EXTRA_HOSTS}
+    present = _names(ns)
     return {
         "up": up,
+        "owned": _owns(data_dir, present, pids) if present else None,
         "lab_prefix": __import__("os").environ.get("FAC_LAB_PREFIX", "fac"),
         "namespaces": [n for n in ns if n.startswith(runner.labns("fac-x")[:-1])],
         "servers": alive,                       # every lab agent (core hosts + extra hosts such as fac-road)
@@ -129,7 +155,10 @@ _lifecycle = threading.RLock()
 def create(data_dir: Path) -> dict:
     with _lifecycle:
         names = _netns_list()
-        if any(_exists(n, names) for n in [FW, *HOSTS, *EXTRA_HOSTS]):
+        if _names(names):
+            st = status(data_dir)
+            if st["up"] and st["owned"] and all(st["servers"].get(n) for n in [*HOSTS, *EXTRA_HOSTS]):
+                return {"ok": True, "reused": True, "status": st, "steps": []}
             err = "Practice Lab already exists or is incomplete. Check its owner before removing it."
             return {"ok": False, "error": err, "steps": [{"cmd": "ip netns list", "ok": False, "err": err}]}
         return _create(data_dir)
@@ -138,8 +167,14 @@ def create(data_dir: Path) -> dict:
 def _create(data_dir: Path) -> dict:
     steps = []
 
+    created = {}
+
     def do(argv, ns=None):
         r = runner.run(argv, ns=ns)
+        if r.ok and argv[:3] == ["ip", "netns", "add"]:
+            created[argv[3]] = Path("/run/netns", argv[3]).stat().st_ino
+            marker = {"net": created, "boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+            (Path(data_dir) / "lab-owner.json").write_text(json.dumps(marker))
         steps.append({"cmd": r.cmdline, "ok": r.ok, "err": r.stderr.strip()[:200]})
         return r
 
@@ -180,13 +215,18 @@ def _create(data_dir: Path) -> dict:
 
 def destroy(data_dir: Path) -> dict:
     with _lifecycle:
+        names = _names(_netns_list())
+        if names and not _owns(data_dir, names, _read_pids(data_dir)):
+            return {"ok": False, "error": "Cannot establish Lab ownership. Use its original FAC instance."}
         return _destroy(data_dir)
 
 
 def _destroy(data_dir: Path) -> dict:
     from . import other_table
     other_table.forget_timer()                  # the table goes with the namespace; its timer must not meet the next Lab
-    for pid in _read_pids(data_dir).values():
+    for host, pid in _read_pids(data_dir).items():
+        if host not in (*HOSTS, *EXTRA_HOSTS) or not _member(host, pid):
+            continue
         try:
             os.killpg(pid, signal.SIGTERM)
         except OSError:
@@ -204,6 +244,9 @@ def _destroy(data_dir: Path) -> dict:
             runner.run(["ip", "netns", "del", runner.labns(n)])
         shutil.rmtree(runner.wg_sock_dir(runner.labns(n)), ignore_errors=True)
     procs.reap()
+    if _names(_netns_list()):
+        return {"ok": False, "error": "Lab namespace removal incomplete."}
+    (Path(data_dir) / "lab-owner.json").unlink(missing_ok=True)
     return {"ok": True}
 
 

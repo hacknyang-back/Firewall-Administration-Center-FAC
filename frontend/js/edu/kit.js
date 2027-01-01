@@ -176,6 +176,7 @@ export function makeKit(ctx, opts = {}) {
     async prepare() {
       const notes = [];
       const st = await k.labStatus();
+      if (st.owned === false) throw new Error(t({ ko: '다른 설치본의 실습망입니다. 소유자를 확인하세요.', en: 'Cannot verify Lab ownership. Check with its owner.' }));
       if (!st.up || Object.values(st.servers || {}).some((x) => !x)) { await k.createLab(); notes.push(t({ ko: '실습 네트워크를 새로 만들었습니다.', en: 'Built the practice network.' })); }
       else notes.push(t({ ko: '실습 네트워크가 이미 실행 중입니다.', en: 'Practice network is already running.' }));
       await api.del('/lab/other-table');                      // a lab that was closed half way may have left it
