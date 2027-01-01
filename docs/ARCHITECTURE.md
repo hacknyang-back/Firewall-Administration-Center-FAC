@@ -1,5 +1,11 @@
 # FAC 아키텍처
 
+## v0.8.0 전용 수업
+
+`scripts/classroom.py`는 일반 계정으로 loopback 소켓 하나를 연 뒤 unshare로 사용자·마운트·네트워크·PID 공간을 분리합니다. 임시 /run에서 기존 FAC와 Practice Lab을 시작합니다. 수업 터미널은 고정된 실험 동사를 처리합니다. HTTP/1.1 전용 서비스와 클라이언트는 `scripts/class_http.py`에 있습니다. 방화벽 변경은 기존 ApplyManager의 Lab 경로를 사용합니다. PID 1 종료로 수업 프로세스를 함께 종료합니다.
+
+브라우저는 세션 인증 뒤 `GET /api/lab/classroom`으로 최근 6건과 상태를 읽습니다. 일반 설치본에서는 inactive입니다. 셸을 여는 API는 없습니다. 9000 이외의 서비스는 기존 서버가 응답에 넣은 자료만 표시합니다. nft 표와 저장 정책의 해시를 분리하고 두 측정 사이에 정책이 바뀌면 증분을 제외합니다. 전후 사이에 바뀌었다가 돌아오는 변경까지 증명하지는 못합니다. 이전 ApplyManager와 커널 규칙의 의미는 [RULES.md](RULES.md)에 있습니다.
+
 HackNyang FAC · v0.1 코어 구조와 v0.2 엔진 확장
 
 ## 1. 전체 구조

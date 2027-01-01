@@ -1,4 +1,10 @@
-# PROJECT STATUS — HackNyang FAC Aegis v0.7.0
+# PROJECT STATUS — HackNyang FAC Aegis v0.8.0
+
+## v0.8.0 · 2027-01-02
+
+[터미널 수업](docs/education/CLASSROOM.md), [근거표](docs/education/UNIT_EVIDENCE.md), [시험 결과와 미실시 범위](VERIFICATION.md#v080)를 기준으로 합니다. 정책과 설치 데이터 형식을 유지합니다. 이전 판의 성과는 아래 원문을 보존합니다.
+
+## v0.7.0 당시 기록
 
 최종 갱신: 2026-12-31. 이 문서는 v0.7.0을 설명합니다. v0.7.0은 레슨과 실습을 19단원의 **방화벽 교육 과정**으로 이은 버전이고, 방화벽 엔진의 동작은 v0.6.0(2026-12-27)과 같습니다. 설계는 `docs/education/MASTER_CURRICULUM.md`, 확인한 것과 고친 설명은 `docs/education/EDUCATION_VERIFICATION.md`, 돌리지 못한 검사는 `VERIFICATION.md` v0.7.0 절에 있습니다. 발행했는지는 [릴리스 목록](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases)이 기준입니다.
 

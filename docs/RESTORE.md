@@ -1,5 +1,7 @@
 # 새 Ubuntu에서 FAC 복원하기 (RESTORE)
 
+수업만 하려면 [전용 무권한 터미널](education/CLASSROOM.md)을 사용합니다. 아래의 시스템 설치와 운영 배포는 수업의 전제 조건이 아닙니다. v0.7.0에서 올릴 때는 미확정 변경을 먼저 정리하고 [업데이트와 실패 복원](../SECURITY.md)을 따릅니다. 같은 브라우저 프로필과 주소에서 이전 진도를 확인합니다.
+
 이 저장소만 있으면 새 Ubuntu 22.04 / 24.04 VM에 FAC를 다시 설치할 수 있습니다.
 **운영 데이터(비밀번호, 설정, 키)는 Git에 없습니다.** 필요하면 아래 §3의 백업 파일을 따로 보관하세요.
 
@@ -13,7 +15,7 @@
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.7.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.8.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh --with-all            # 엔진 전체 + /opt/fac + fac.service
 sudo /opt/fac/run.sh --doctor           # "실패 0" 확인
@@ -75,7 +77,7 @@ GitHub Release의 복구 패키지에는 소스, Git 이력, 검증한 버전의
 새 Ubuntu 22.04 VM (x86_64, 2 vCPU·RAM 4 GB 이상, apt용 인터넷 연결):
 
 ```bash
-TAG=v0.7.0
+TAG=v0.8.0
 for f in "fac-aegis-$TAG.tar.gz" "fac-aegis-$TAG.tar.gz.sha256"; do
   curl -fLO "https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/$TAG/$f"
 done

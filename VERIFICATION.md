@@ -1,5 +1,11 @@
 # VERIFICATION — HackNyang FAC
 
+## v0.8.0
+
+[격리 실습과 검증 결과](docs/verification/v0.8.0/README.md) · [19단원별 학습 근거](docs/education/UNIT_EVIDENCE.md) · [실기 검증 조건](docs/education/VM_CHECK.md)
+
+## 이전 기록
+
 이 문서는 v0.7.0까지 실행한 검증을 **단계별로, 실행한 날짜와 커밋 그대로** 모은 색인입니다. 각 줄의 결과는 그 커밋에 대한 것이며, 서로 다른 날짜와 커밋에서 나온 수치를 합쳐 하나의 최종 빌드 결과로 읽으면 안 됩니다.
 
 공통 환경: VMware VM, Ubuntu 22.04.5, 커널 6.8.0-149, 2 vCPU, 관리 NIC `ens32` 1개(v0.4.4와 v0.4.5 절은 클라우드의 Ubuntu 24.04, v0.5.0의 후보 검증은 다른 VMware VM의 Ubuntu 24.04). 관리 NIC 하나뿐이라 호스트 대상 적용은 자동화로 실행하지 않았습니다.
