@@ -119,6 +119,11 @@ def measure(browser, driver, folder, data, prefix):
             if load == "large":
                 p.locator("tr.clickable").first.wait_for()
             row[load + "_ms"] = elapsed(t)
+            # v0.7 starts a second reader on entry. Measure first render first,
+            # then give all versions the same gap before leaving the page.
+            p.wait_for_timeout(750)
+            row[load + "_reads"] = paths.count("sessions")
+            paths.clear()
             if load == "large":
                 study(load)
             t = clock()

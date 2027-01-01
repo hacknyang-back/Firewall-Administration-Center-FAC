@@ -72,7 +72,7 @@ class Trial:
         self.p, self.proc = page, proc
         self.samples = set()
         self.buf = b""
-        self.bytes = self.requests = 0
+        self.bytes = self.requests = self.snapshots = 0
         self.last = {}
         page.on("response", self.observe)
         page.add_locator_handler(page.locator(".modal .mini-h", has_text="엔진별 롤백 결과"),
@@ -82,6 +82,7 @@ class Trial:
     def observe(self, response):
         self.requests += 1
         if response.url.split("?")[0].endswith("/api/lab/classroom") and response.status == 200:
+            self.snapshots += 1
             data = response.json()
             if "records" not in data:
                 assert data["session"] == self.last["session"]
@@ -230,10 +231,21 @@ class Trial:
             self.probe("probe lan wan 80")
             t = clock()
             if choice == "timeout":
-                for _ in range(26):
-                    self.p.wait_for_timeout(1000)
-                    if not self.last["pending"]:
-                        break
+                # Exercise timer independence from the document visibility API.
+                visible = """hidden => {
+                    Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+                    Object.defineProperty(document,'visibilityState',{value:hidden?'hidden':'visible',configurable:true});
+                    document.dispatchEvent(new Event('visibilitychange'));
+                }"""
+                self.p.evaluate(visible, True)
+                self.p.wait_for_timeout(1000)
+                asleep = self.snapshots
+                self.p.wait_for_timeout(19500)
+                assert asleep == self.snapshots
+                assert "이전 기록" in self.p.locator(".cr-board > .ac-row small").inner_text()
+                with self.p.expect_response(lambda r: "/api/lab/classroom" in r.url and r.ok):
+                    self.p.evaluate(visible, False)
+                self.p.locator(".cr-board > .ac-row button:enabled").wait_for()
             elif choice == "interrupt":
                 self.login(self.cmd("interrupt"))
             else:
@@ -290,12 +302,20 @@ def main():
                 i += 1
             assert len(trial.samples) == 5 * i + 26 * (i if a.scenes else i // 3 if a.minutes else 0)
             assert not errors, errors
+            owned = set(tree(proc.pid)) | set(tree(driver))
             b.close()
     finally:
         log.close()
         proc.stdin.close()
         proc.wait(timeout=12)
         assert proc.returncode == 0
+    for _ in range(50):
+        residual = [pid for pid in owned if Path(f"/proc/{pid}").exists()]
+        if not residual:
+            break
+        time.sleep(.1)
+    print("remaining sampled processes", len(residual))
+    assert not residual
 
 
 if __name__ == "__main__":

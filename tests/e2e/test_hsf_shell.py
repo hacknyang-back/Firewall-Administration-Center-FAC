@@ -556,3 +556,23 @@ def test_foundation_retry_keeps_the_selected_design(browser, server):
         assert page.evaluate("window.HN.getDesign()") == "dense"
     finally:
         context.close()
+
+
+def test_session_read_cannot_restore_an_old_hash(browser, server):
+    context, page = _open(browser, server, route="academy", target="lab")
+    try:
+        held = []
+        page.route("**/api/sessions?*", lambda r: held.append(r))
+        with page.expect_request("**/api/sessions?target=lab"):
+            page.evaluate("location.hash = '#/sessions?group=none'")
+        page.locator(".sx-groups").wait_for(state="attached")
+        page.evaluate("location.hash = '#/academy/15'")
+        page.locator(".ac-compare").wait_for()
+        assert len(held) == 1
+        with page.expect_response("**/api/sessions?target=lab"):
+            held[0].fulfill(json={"source": "delayed", "sessions": [], "count": 0})
+        page.wait_for_timeout(200)
+        assert page.evaluate("location.hash") == "#/academy/15"
+        assert page.locator(".ac-compare").is_visible() and not page.problems
+    finally:
+        context.close()
