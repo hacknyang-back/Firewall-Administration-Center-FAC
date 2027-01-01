@@ -289,7 +289,7 @@ async function route() {
     console.warn('page failed', page, e);
     if (r.edu) {
       el.replaceChildren(h('div.edu-fallback', empty(t('edu.loadFail'), t('edu.loadFailText'),
-        h('div.row', btn(t('common.retry'), { icon: 'refresh', onclick: () => route() }), btn(t('notfound.home'), { kind: 'ghost', onclick: () => navigate('#/dashboard') })))));
+        h('div.row', btn(t('common.retry'), { icon: 'refresh', onclick: () => location.reload() }), btn(t('notfound.home'), { kind: 'ghost', onclick: () => navigate('#/dashboard') })))));
     } else {
       el.replaceChildren(errorState(e, () => route()));
     }

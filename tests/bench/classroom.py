@@ -21,7 +21,10 @@ clock = time.monotonic
 
 def start():
     if os.getuid() == 0:
-        raise RuntimeError("use an ordinary account")
+        # Browser too may be in an outer network namespace owned by a regular user.
+        mapping = Path("/proc/self/uid_map").read_text().split()
+        if len(mapping) != 3 or mapping[1] == "0" or mapping[2] != "1" or not os.getenv("FAC_TOOLS"):
+            raise RuntimeError("use an ordinary account")
     args = [sys.executable, "scripts/classroom.py"]
     fds = ()
     if tools := os.environ.get("FAC_TOOLS"):
