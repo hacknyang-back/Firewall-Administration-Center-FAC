@@ -1,5 +1,13 @@
 # DEV LOG — HackNyang FAC
 
+## 2027-01-02 · 터미널 수업
+
+[19단원 가이드](docs/education/UNIT_EVIDENCE.md) · [검증서](docs/verification/v0.8.0/README.md) · [PR #12](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/pull/12)
+
+화면이 바뀐 뒤에도 완료되는 세션 읽기가 수업 주소를 덮어쓰는 문제를 재현해 구독 하나로 통합했습니다. IPS 검증은 마지막으로 연 서버의 디렉터리 대신 각 Store의 디렉터리를 사용합니다. 영어 19단원의 화면 길이 회귀는 10단계 측정과 해설을 학생 질문 뒤에 펼치도록 고쳤습니다. 독립 정답지는 수정하지 않았습니다.
+
+v0.7.0 공개 확인 커밋에서 시작했습니다. 실습망 생성 때 기존 방화벽 네임스페이스를 발견하면 삭제하던 동작을 중단하고, 미완성 네임스페이스가 있어도 거부하는 회귀 시험을 더했습니다. 15단원은 같은 목적지와 포트의 이전 로그를 귀속하는 오류를 없앴습니다. 전용 수업은 동시 통신을 개별 요청과 구분하기 위해 한 번만 쓰는 번호를 서버와 요청자에서 대조합니다. [실험 순서](docs/education/CLASSROOM.md) · [검증 기록](VERIFICATION.md#v080)
+
 단계별 개발 기록입니다. 기능 단위 변경은 [CHANGELOG.md](CHANGELOG.md), 검증 수치는 [VERIFICATION.md](VERIFICATION.md)를 봅니다.
 
 | 단계 | 작업 | 기간 | 주요 커밋·태그 | 상태 |

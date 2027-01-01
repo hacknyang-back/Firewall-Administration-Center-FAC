@@ -29,12 +29,12 @@ const CORE_LABS = [
       {
         title: { ko: '실습 네트워크 만들기', en: 'Build the practice network' },
         body: {
-          ko: '버튼을 누르면 서버가 `ip netns add`, `ip link add ... type veth` 명령으로 방화벽 1대와 호스트 4대를 만듭니다. 이미 있으면 지우고 새로 만듭니다. 아래 터미널에 실제로 실행된 명령이 그대로 나옵니다.',
-          en: 'The server runs `ip netns add` and `ip link add ... type veth` to create one firewall and four hosts. An existing lab is torn down and rebuilt. The terminal below shows every command that actually ran.',
+          ko: '버튼을 누르면 서버가 `ip netns add`, `ip link add ... type veth` 명령으로 방화벽 1대와 호스트 4대를 만듭니다. 이 설치본의 정상 실습망은 그대로 씁니다. 공유 VM은 다른 사용자가 실습 중이면 중단하세요. 아래 터미널에 실제로 실행된 명령이 그대로 나옵니다.',
+          en: 'The server runs `ip netns add` and `ip link add ... type veth` to create one firewall and four hosts. A healthy lab owned by this installation is reused. On a shared VM, stop if someone else is using it. The terminal below shows every command that actually ran.',
         },
         action: {
           label: { ko: '실습망 만들기', en: 'Build the lab' },
-          async run(k) { await k.snapshot(); const r = await k.createLab(); k.topo && k.topo.setUp(true); return { view: k.view.notes([k.t({ ko: `명령 ${r.steps.length}개 실행, 실패 ${r.steps.filter((x) => !x.ok).length}개`, en: `${r.steps.length} commands, ${r.steps.filter((x) => !x.ok).length} failed` })]), data: r }; },
+          async run(k) { await k.snapshot(); const r = await k.createLab(); k.topo && k.topo.setUp(true); return { view: k.view.notes([r.reused ? k.t({ ko: "기존 실습망을 확인했습니다.", en: "Verified the existing lab." }) : k.t({ ko: `명령 ${r.steps.length}개 실행, 실패 ${r.steps.filter((x) => !x.ok).length}개`, en: `${r.steps.length} commands, ${r.steps.filter((x) => !x.ok).length} failed` })]), data: r }; },
         },
         async verify(k) {
           const st = await k.labStatus();

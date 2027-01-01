@@ -77,6 +77,7 @@ export async function renderSessions(el, ctx) {
   const zcol = (name) => zm.zones.find((z) => z.name === name)?.color || (name === 'FW' ? 'var(--fac-orange)' : 'var(--text-3)');
   const enrich = (s) => { const p = sessionPair(s, zm); const a = appOf(s, sites); return Object.assign(s, { _from: p.from, _to: p.to, _pair: p.from + '→' + p.to, _app: a.app, _site: a.site, _cat: a.category }); };
 
+  if (!ctx.isCurrent() || target.get() !== tg) return;
   function syncUrl() {
     const p = new URLSearchParams();
     Object.entries(f).forEach(([k, v]) => { if (v && !(k === 'group' && v === 'pair')) p.set(k, v === true ? '1' : v); });
@@ -139,14 +140,15 @@ export async function renderSessions(el, ctx) {
         h('b', g.key), h('span.n', fmtNum(g.n)), h('span.s', fmtBytes(g.bytes)), h('span.bar', h('i', { style: { width: (g.n / max) * 100 + '%', background: color } })));
     }));
   }
-  function refresh() {
-    syncUrl(); paintChips();
+  function refresh(userAction = true) {
+    if (userAction) syncUrl();
+    paintChips();
     const list = all.filter(match);
     // group cards ignore their own dimension's filter, so the other groups stay visible
     const gk = f.group === 'none' ? null : f.group;
     const saved = gk ? f[gk] : null;
     if (gk) f[gk] = '';
-    const base = all.filter(match);
+    const base = saved ? all.filter(match) : list;
     if (gk) f[gk] = saved;
     paintGroups(base);
     table.update(list);
@@ -161,10 +163,20 @@ export async function renderSessions(el, ctx) {
     // a failed kernel read is not "no sessions": say so instead of showing an empty table
     srcErr.replaceChildren(...(d.error ? [callout('warn', 'alert', h('p', h('strong', t('ses.unavailable'))), h('p.mono', d.error))] : []));
     table.el.hidden = !!d.error && !all.length;
-    refresh();
+    refresh(false);
   }
-  async function load() { try { ingest(await api.get('/sessions' + tq())); } catch (e) { toast(errMsg(e), 'error'); } }
-  ctx.onCleanup(live.subscribe('sessions', (d) => { if (liveTg.getValue() && !document.querySelector('.drawer')) ingest(d); }));
+  // Subscription already makes the initial request. A late result may never
+  // change the hash of a different page or repopulate a new target.
+  let manual = false;
+  function load() {
+    manual = true;
+    live.refresh('sessions');
+  }
+  ctx.onCleanup(live.subscribe('sessions', (d) => {
+    if (!ctx.isCurrent() || target.get() !== tg) return;
+    if (manual || (liveTg.getValue() && !document.querySelector('.drawer'))) ingest(d);
+    manual = false;
+  }));
   const cli = h('div', cliBox([nsp() + 'conntrack -L -o extended']));
 
   function openDetail(r) {
@@ -199,7 +211,6 @@ export async function renderSessions(el, ctx) {
       h('div.sx-bar', chips, h('span.grow'), countNote, srcNote, liveTg, btn(t('common.refresh'), { icon: 'refresh', sm: true, onclick: () => load() })),
       srcErr, groupsBox, table.el),
     cli));
-  await load();
 }
 
 /* ------------------------------------------------------------------ traffic */

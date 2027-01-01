@@ -1,5 +1,7 @@
 # 교육 콘텐츠와 기능 검증 보고서
 
+> v0.8.0 · [터미널 실험](CLASSROOM.md) · [19단원 근거표](UNIT_EVIDENCE.md) · [이번 검증](../../VERIFICATION.md#v080)
+
 > 대상: 방화벽 교육 과정(`#/academy`, 19단원)과 새 실습 하나, 고친 레슨과 실습. 날짜 2026-12-31.
 > 이 문서는 **이번 버전에서 확인한 것만** 적습니다. 예전 버전의 결과는 [VERIFICATION.md](../../VERIFICATION.md)에 있습니다.
 > 상태 표시: PASS, FAIL, NOT TESTED, N/A, BLOCKED

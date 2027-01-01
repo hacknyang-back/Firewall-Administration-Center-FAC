@@ -81,13 +81,15 @@ const state = {};   // name -> { subs:Set, timer, last, tg }
 function tick(name) {
   const s = state[name], src = SOURCES[name];
   const tg = target.get();
+  const request = s.request = Symbol();
+  const current = () => state[name] === s && s.request === request && target.get() === tg;
   return api.get(src.path + '?target=' + tg).then((d) => {
-    if (!state[name]) return;
+    if (!current()) return;
     if (src.push) src.push(tg, d);
     s.last = d; s.tg = tg; s.ok = Date.now();
     stale(name, null);
     s.subs.forEach((f) => { try { f(d, src.hist ? src.hist(tg) : null); } catch (e) { console.warn(e); } });
-  }).catch((e) => { if (state[name] && e.status !== 401) stale(name, s.ok || Date.now()); });   // values stay, with a notice that they are old
+  }).catch((e) => { if (current() && e.status !== 401) stale(name, s.ok || Date.now()); });   // values stay, with a notice that they are old
 }
 
 export const live = {
@@ -101,7 +103,9 @@ export const live = {
       s.timer = window.HN.every(every || src.every, () => tick(name));
       tick(name);
     } else if (s.last && s.tg === target.get()) {
-      setTimeout(() => fn(s.last, src.hist ? src.hist(target.get()) : null), 0);
+      setTimeout(() => {
+        if (s.subs.has(fn) && s.tg === target.get()) fn(s.last, src.hist ? src.hist(s.tg) : null);
+      }, 0);
     }
     s.subs.add(fn);
     return () => {
@@ -109,6 +113,6 @@ export const live = {
       if (!s.subs.size) { s.timer(); delete state[name]; stale(name, null); }
     };
   },
-  last(name) { return state[name]?.last || null; },
+  last(name) { return state[name]?.tg === target.get() ? state[name].last : null; },
   refresh(name) { if (state[name]) tick(name); },
 };

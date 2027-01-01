@@ -1,5 +1,7 @@
 # 사용자 작업 안내 (USER_ACTIONS)
 
+수업만 하려면 [전용 무권한 터미널](education/CLASSROOM.md)을 사용합니다. 아래의 시스템 설치와 운영 배포는 수업의 전제 조건이 아닙니다. v0.7.0에서 올릴 때는 미확정 변경을 먼저 정리하고 [업데이트와 실패 복원](../SECURITY.md)을 따릅니다. 같은 브라우저 프로필과 주소에서 이전 진도를 확인합니다.
+
 클라우드 개발 환경에서는 할 수 없고 **VMware에서 직접 해야 하는 일**을 순서대로 정리했습니다. 각 단계의 결과는 `PROJECT_STATUS.md`의 “VMware 검증 항목”에 체크하고, 이어서 로컬 Claude Code CLI로 개발을 계속하면 됩니다.
 
 ## 1. VM 준비
@@ -28,7 +30,7 @@ network:
 ## 2. 설치
 
 ```bash
-git clone --branch v0.7.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
+git clone --branch v0.8.0 https://github.com/hacknyang-back/Firewall-Administration-Center-FAC.git
 cd Firewall-Administration-Center-FAC
 sudo ./install.sh                # 핵심 엔진 + 서비스
 # 또는 전체 엔진:  sudo ./install.sh --with-all

@@ -63,7 +63,7 @@ registerStrings('ko', {
   'login.title': '로그인', 'login.user': '사용자 이름', 'login.pass': '비밀번호', 'login.submit': '로그인', 'login.failed': '사용자 이름 또는 비밀번호가 올바르지 않습니다', 'login.throttled': '로그인 실패가 너무 많습니다. 최대 5분 뒤에 다시 시도하세요.',
   'login.headline': '방화벽을 이해하면서 관리하세요.', 'login.lead': 'nftables, conntrack, NAT를 한 화면에서. 모든 GUI 작업 뒤에 실제로 실행된 명령을 그대로 보여줍니다.',
   'login.trust': '보안 검증 현황 보기', 'login.default': '초기 계정: admin · 비밀번호는 설치 시 생성됩니다. 서버에서 sudo cat /etc/fac/initial-admin-password 로 확인하고(install.sh 없이 실행했다면 데이터 폴더의 initial-admin-password) 로그인 후 변경하세요.',
-  'edu.loadFail': '교육 모듈을 아직 불러올 수 없습니다', 'edu.loadFailText': '교육 영역이 준비되는 중입니다. 잠시 후 다시 시도하거나 학습 자료가 설치되어 있는지 확인하세요.',
+  'edu.loadFail': '수업 자료를 불러오지 못했습니다', 'edu.loadFailText': '연결을 확인하세요. 다시 시도하면 이 페이지를 새로 불러옵니다.',
   'notfound.title': '페이지를 찾을 수 없습니다', 'notfound.text': '주소를 확인하거나 대시보드로 돌아가세요.', 'notfound.home': '대시보드로 이동',
   'user.logout': '로그아웃',
 });
@@ -130,7 +130,7 @@ registerStrings('en', {
   'login.title': 'Sign in', 'login.user': 'Username', 'login.pass': 'Password', 'login.submit': 'Sign in', 'login.failed': 'Wrong username or password', 'login.throttled': 'Too many failed sign-ins. Try again in up to 5 minutes.',
   'login.headline': 'Run your firewall and understand it.', 'login.lead': 'nftables, conntrack and NAT on one screen. Every GUI action shows the real command it ran.',
   'login.trust': 'Security verification status', 'login.default': 'Initial account: admin · the password is generated at install. Read it on the server with sudo cat /etc/fac/initial-admin-password (without install.sh: initial-admin-password in the data folder) and change it after signing in.',
-  'edu.loadFail': 'The education module is not available yet', 'edu.loadFailText': 'The education area is still being prepared. Try again shortly, or check that the course content is installed.',
+  'edu.loadFail': 'Could not load the lesson', 'edu.loadFailText': 'Check the connection. Retry reloads this page.',
   'notfound.title': 'Page not found', 'notfound.text': 'Check the address or head back to the dashboard.', 'notfound.home': 'Go to dashboard',
   'user.logout': 'Sign out',
 });

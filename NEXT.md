@@ -1,4 +1,10 @@
-# NEXT — v0.7.0 다음 할 일
+# NEXT — v0.8.0 다음 할 일
+
+## v0.8.0 후속 확인
+
+[전용 수업](docs/education/CLASSROOM.md)에서 N13의 두 예제를 재현합니다. 기존 확인 기록과 이후 작업을 구별하려고 아래에 v0.7.0 기록을 보존합니다. 실제 장비는 [조건을 충족한 별도 시험망](docs/education/VM_CHECK.md)에서만 점검합니다. SOC 자동 연동과 학생 평가 결과는 없습니다.
+
+## v0.7.0 당시 기록
 
 작성 2026-12-23, 고침 2026-12-31. v0.7.0은 레슨과 실습을 **19단원의 방화벽 교육 과정**으로 이었습니다. 방화벽 엔진의 동작은 v0.6.0과 같습니다. 과정의 설계는 [MASTER_CURRICULUM.md](docs/education/MASTER_CURRICULUM.md), 무엇을 어떻게 확인했고 무엇이 틀렸었는지는 [검증 보고서](docs/education/EDUCATION_VERIFICATION.md)에 있습니다. 남은 큰일은 전과 같이 **재부팅과 실제 LAN**입니다. 사람이 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md), 장기 계획은 [docs/ROADMAP.md](docs/ROADMAP.md), 현황은 [PROJECT_STATUS.md](PROJECT_STATUS.md)에 있습니다.
 

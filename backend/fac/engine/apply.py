@@ -219,7 +219,9 @@ def live_config(store: Store, target: str) -> FacConfig:
 class ApplyManager:
     def __init__(self, store: Store, appliers: list[Applier] | None = None):
         self.store = store
-        self.appliers = appliers if appliers is not None else discover_appliers()
+        plugins = appliers if appliers is not None else discover_appliers()
+        # Shared module instances must never retain another manager's data directory.
+        self.appliers = [a.for_store(store) if hasattr(a, "for_store") else a for a in plugins]
         self.pending: PendingApply | None = None
         self.lock = threading.RLock()
         self.last_event: dict | None = None

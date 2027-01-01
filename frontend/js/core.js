@@ -103,6 +103,24 @@ export function t(key, vars) {
 const themeListeners = new Set();
 // The console loads HackNyang Shared Foundation (window.HN), which owns brightness and layout (key fac.theme, fac.design);
 // pages without it (trust.html) keep this module's own handling.
+// A failed foundation request used to leave a blank console. Retry the same
+// local asset once, before any importer takes its reference to window.HN.
+if (!window.HN && document.querySelector('script[data-hn-auto]')) {
+  const original = document.querySelector('script[data-hn-auto]');
+  const retry = document.createElement('script');
+  Object.assign(retry.dataset, original.dataset);
+  retry.src = '/hn/dist/hn-foundation.js?retry=1';
+  await new Promise((done) => {
+    retry.onload = retry.onerror = done;
+    document.head.append(retry);
+  });
+  if (!window.HN) {
+    document.getElementById('app').textContent = getLang() === 'en'
+      ? 'The interface could not load. Check the connection and reload.'
+      : '화면을 불러오지 못했습니다. 연결을 확인하고 새로고침하세요.';
+    throw new Error('FAC foundation unavailable');
+  }
+}
 const HN = window.HN;
 if (HN) window.addEventListener('hn:theme', () => { const th = HN.getTheme(); themeListeners.forEach((cb) => { try { cb(th); } catch (e) { console.warn(e); } }); });
 export function getTheme() {

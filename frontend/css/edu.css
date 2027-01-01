@@ -865,7 +865,7 @@ select.edu-input { font-family: var(--font-ui); font-weight: 500; min-width: 0; 
 
 /* ---------------------------------------------------------------- Firewall Academy (#/academy) */
 .ac .edu-lesson { grid-template-columns: minmax(0, 1fr) 236px; }
-.ac-unit { gap: 26px; }
+.ac-unit { gap: 22px; }
 .ac-unit .edu-block { gap: 10px; }
 .ac-unit h2 { font-size: 19px; }
 .ac * { min-width: 0; }
@@ -993,3 +993,22 @@ select.edu-input { font-family: var(--font-ui); font-weight: 500; min-width: 0; 
 }
 .ac .edu-refs li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .ac-unit > .ac-fold + .ac-fold { margin-top: -16px; }
+
+/* Classroom · terminal and browser share a narrow screen. */
+.ac .cr-board, .ac .cr-trace, .ac .cr-state { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+.ac .cr-board { margin-block: 16px; }
+.ac .cr-state .ac-row { font-size: 13px; }
+.ac .cr-board pre, .ac .cr-board code, .ac > .ac-fold pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-size: 13px; }
+.ac .cr-board pre { max-height: 22rem; overflow-y: auto; }
+.ac .cr-log { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac .cr-log button { font-size: 12px; min-width: 0; white-space: normal; }
+.ac .cr-trace h2 { font-size: 18px; }
+.ac .cr-board .ac-four { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.ac .cr-board .ac-col { font-size: 14px; }
+.ac .cr-board p { margin: 0; }
+.ac .cr-board [role=status]:empty, .ac .cr-log:empty { display: none; }
+.ac .cr-board :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.ac .edu-crumbs { flex-wrap: wrap; }
+.ac .cr-header h1 { font-size: 25px; margin-right: auto; }
+.ac .cr-log button:first-child { border-color: var(--accent); }
+.ac .cr-log .edu-btn { padding: 4px 8px; }

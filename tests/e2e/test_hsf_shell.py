@@ -538,3 +538,41 @@ def test_a_page_left_while_loading_stays_quiet(browser, server):
     assert not own, own
     assert not pg.problems, pg.problems
     ctx.close()
+
+
+def test_foundation_retry_keeps_the_selected_design(browser, server):
+    """A transient empty static response must not leave the whole console blank."""
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        page.add_init_script("localStorage.setItem('fac.design','dense')")
+        seen = []
+        page.on("request", lambda r: seen.append(r.url) if "/hn-foundation.js" in r.url else None)
+        page.route("**/hn/dist/hn-foundation.js",
+                   lambda r: r.fulfill(status=200, content_type="application/javascript", body=""))
+        page.goto(server + "/#/academy")
+        page.locator(".ac-parts").wait_for()
+        assert len(seen) == 2 and seen[-1].endswith("?retry=1")
+        assert page.evaluate("window.HN.getDesign()") == "dense"
+    finally:
+        context.close()
+
+
+def test_session_read_cannot_restore_an_old_hash(browser, server):
+    context, page = _open(browser, server, route="academy", target="lab")
+    try:
+        held = []
+        page.route("**/api/sessions?*", lambda r: held.append(r))
+        with page.expect_request("**/api/sessions?target=lab"):
+            page.evaluate("location.hash = '#/sessions?group=none'")
+        page.locator(".sx-groups").wait_for(state="attached")
+        page.evaluate("location.hash = '#/academy/15'")
+        page.locator(".ac-compare").wait_for()
+        assert len(held) == 1
+        with page.expect_response("**/api/sessions?target=lab"):
+            held[0].fulfill(json={"source": "delayed", "sessions": [], "count": 0})
+        page.wait_for_timeout(200)
+        assert page.evaluate("location.hash") == "#/academy/15"
+        assert page.locator(".ac-compare").is_visible() and not page.problems
+    finally:
+        context.close()

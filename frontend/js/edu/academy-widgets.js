@@ -15,13 +15,13 @@ import { plan, triage, predict } from './academy-plan.js';
 const W = {
   yes: { ko: '보임', en: 'shown' }, no: { ko: '안 보임', en: 'not shown' },
   mine: { ko: '내 예상', en: 'My prediction' }, sim: { ko: '시뮬레이터', en: 'Simulator' }, real: { ko: '실제 패킷', en: 'Real packet' }, evid: { ko: '증거', en: 'Evidence' },
-  pass: { ko: '지나감', en: 'passes' }, blocked: { ko: '막힘', en: 'blocked' },
+  pass: { ko: '지나감', en: 'passes' }, blocked: { ko: '응답 미확인', en: 'no verified reply' },
   q1: { ko: '이 접속은?', en: 'This connection' }, q2: { ko: '무엇 때문에?', en: 'Because of' }, open: { ko: '결과 열기', en: 'Open the results' },
   locked: { ko: '예상을 고르면 열립니다', en: 'Opens after your prediction' },
   stored: { ko: '저장한 실제 결과', en: 'Stored real result' }, live: { ko: '지금 Lab에서 읽은 결과', en: 'Read from the Lab just now' },
   run: { ko: '지금 Lab에서 다시 보내기', en: 'Send it again in the Lab now' }, busy: { ko: '보내는 중…', en: 'Sending…' }, back: { ko: '저장한 결과 보기', en: 'Show the stored result' },
   build: { ko: '실습망 만들기', en: 'Build the practice network' }, noLab: { ko: '실습 네트워크가 없습니다. 만들까요? 실습망 안에서만 적용하고 실제 장비의 방화벽은 그대로입니다.', en: 'There is no practice network. Build it? Rules are applied only inside it; the firewall of the machine stays as it is.' },
-  notNow: { ko: '이 경우는 저장한 결과로만 봅니다: ', en: 'This case is shown from the stored result only: ' },
+  notNow: { ko: '여기는 저장 기록입니다. 실험실에서 재현하세요. ', en: 'Stored here. Reproduce it in the classroom. ' },
   good: { ko: '예상이 맞았습니다.', en: 'Your prediction was right.' }, half: { ko: '결과는 맞았지만 까닭이 다릅니다.', en: 'Right result, different reason.' }, bad: { ko: '예상과 다릅니다. 까닭을 아래에서 확인하세요.', en: 'Different from your prediction. See why below.' },
   rules: { ko: '오른 카운터', en: 'Counters that moved' }, none: { ko: '하나도 오르지 않음', en: 'none moved' }, ses: { ko: '세션(conntrack)', en: 'Session (conntrack)' }, nat: { ko: 'NAT', en: 'NAT' }, srv: { ko: '서버 응답', en: 'Server answer' }, log: { ko: '로그', en: 'Log' },
   nolog: { ko: '저장한 결과에는 없음. 격리된 네임스페이스에서는 커널 로그를 읽지 못합니다', en: 'not in the stored result: an isolated namespace cannot read the kernel log' },
@@ -44,8 +44,12 @@ function readers({ t, ev }, b) {
 /* one answer in one shape, whether stored or read now */
 function stored(x, n) {
   const r = x.data.cases[n];
-  const ct = x.steps.filter((s) => s.cmd.startsWith('conntrack -L')).map((s) => s.out).join('\n').split('\n').filter((l) => l.includes(`dst=${r.to.split('-> ')[1].split(':')[0]} `) || !r.real.pass);
-  return { sim: r.sim, pass: r.real.pass, said: r.real.said, hits: r.hits, ct: r.real.pass ? tuple(ct[ct.length - 1]) : null };
+  const [src, dest] = r.to.split(' -> '), [dst, port] = dest.split(':');
+  const ct = x.steps.filter((s) => s.cmd.startsWith('conntrack -L')).flatMap((s) => s.out.split('\n'))
+    .map(tuple).filter((s) => s && s.orig.src === src && s.orig.dst === dst && s.orig.dport === port);
+  const peer = (() => { try { return JSON.parse(r.real.said); } catch { return {}; } })();
+  const same = ct.filter((s) => s.reply.dst === peer.seen_src && s.reply.dport === String(peer.seen_sport));
+  return { sim: r.sim, pass: r.real.pass, said: r.real.said, hits: r.hits, ct: r.real.pass && same.length === 1 ? same[0] : null };
 }
 function tuple(line) {
   if (!line) return null;
@@ -90,14 +94,14 @@ function compare(c, b) {
     const nat = r.ct && (r.ct.orig.dst !== r.ct.reply.src || r.ct.orig.dport !== r.ct.reply.sport ? `${r.ct.orig.dst}:${r.ct.orig.dport} → ${r.ct.reply.src}:${r.ct.reply.sport}`
       : r.ct.orig.src !== r.ct.reply.dst ? `${r.ct.orig.src} → ${r.ct.reply.dst}` : null);
     return [
-      h('div.ac-col', h('h3', t(W.sim)), verdict(r.sim.verdict === 'accept'), h('p.ac-small', r.sim.policy ? [h('b', t(W.by)), r.sim.policy] : r.sim.reason),
+      h('div.ac-col', h('h3', t(W.sim)), h('b.ac-verdict', r.sim.verdict), h('p.ac-small', r.sim.policy ? [h('b', t(W.by)), r.sim.policy] : r.sim.reason),
         (r.sim.not_evaluated || []).length ? h('p.ac-small.is-warn', h('b', t(W.skip)), r.sim.not_evaluated.join(', ')) : null, src.cloneNode(true)),
       h('div.ac-col', h('h3', t(W.real)), verdict(r.pass), h('p.ac-small', h('code', r.pass ? t(W.ok0) : r.said)), src.cloneNode(true)),
       h('div.ac-col.is-evid', h('h3', t(W.evid)), h('dl.ac-ev',
         h('dt', t(W.rules)), h('dd', hits.length ? hits.map(([id, v]) => h('code', `${id} +${v}`)) : h('b', t(W.none))),
         h('dt', t(W.nat)), h('dd', nat ? h('code', nat) : t(W.noNat)),
         h('dt', t(W.ses)), h('dd', r.ct ? h('code', `${r.ct.orig.src}:${r.ct.orig.sport} → ${r.ct.orig.dst}:${r.ct.orig.dport}`) : t(W.noSes)),
-        h('dt', t(W.log)), h('dd', now ? (r.log ? h('code', r.log) : t(W.noLine)) : t(W.nolog)),
+        h('dt', t(W.log)), h('dd', now ? (r.log ? h('code', r.log) : t({ ko: '개별 요청 귀속 불가', en: 'No per-request attribution' })) : t(W.nolog)),
         h('dt', t(W.srv)), h('dd', r.pass ? h('code', server(r.said)) : t(W.noSrv))), src),
     ];
   }
@@ -106,7 +110,7 @@ function compare(c, b) {
     const right = (p.res === 0) === r.pass, both = right && p.why === k.answer;
     const say = h('div', { 'aria-live': 'polite' });
     const go = k.live ? h('button.edu-btn.ac-send', { type: 'button', disabled: busy, onclick: () => sendNow(n, k, say) }, t(busy ? W.busy : W.run)) : null;
-    return h('div.ac-after', h('p.ac-p', h('b', t(both ? W.good : right ? W.half : W.bad)), ' ', r.pass !== (r.sim.verdict === 'accept') ? h('b', t(W.differ) + ' ') : null, ...rich(t(k.learn))),
+    return h('div.ac-after', h('p.ac-p', now ? t({ ko: '실측과 예상을 대조하세요. 카운터는 다른 통신과 공유합니다. 저장 예시의 해설은 아래와 같습니다. ', en: 'Compare the measurement with your prediction. Counters are shared. Stored case explanation follows. ' }) : h('b', t(both ? W.good : right ? W.half : W.bad)), ' ', r.pass !== (r.sim.verdict === 'accept') ? h('b', t(W.differ) + ' ') : null, ...rich(t(k.learn))),
       h('div.ac-row', go, now ? h('button.edu-btn.is-ghost', { type: 'button', onclick: () => show(n) }, t(W.back)) : null, k.stored ? h('p.edu-muted', t(W.notNow) + t(k.stored)) : null), say);
   }
 
@@ -138,10 +142,9 @@ function compare(c, b) {
       }, async () => {
         const sim = await kit.simulate({ src: k.live.ip, dst: k.live.dst, proto: 'tcp', dport: k.live.port, in_if: k.live.in_if });
         const pr = await kit.probe(k.live.src, 'tcp', k.live.dst, k.live.port);
-        const log = (await kit.fwlog(20).catch(() => [])).find((e) => String(e.dst) === k.live.dst && String(e.dpt) === String(k.live.port));
         const hit = sim.steps.flatMap((s) => s.evaluated || []).find((e) => e.match);
         if (hit) sim.policy = `${hit.policy} ${hit.name}`;
-        return { sim, pass: pr.reached, said: pr.reached ? JSON.stringify(pr.reply || {}) : String(pr.error || ''), hits: pr.hits, ct: pr.reached ? pr.ct : null, log: log ? `${log.rule} ${log.action}` : null };
+        return { sim, pass: pr.reached, said: pr.reached ? JSON.stringify(pr.reply || {}) : String(pr.error || ''), hits: pr.hits, ct: pr.reached ? pr.ct : null };
       });
       if (mark === live && root.isConnected) show(n, r);
     } catch (e) {

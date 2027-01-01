@@ -290,7 +290,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/me")
     def me(u: str = Depends(user)):
-        return {"user": u, "version": __version__, "auth": not AUTH_DISABLED}
+        return {"user": u, "version": __version__, "auth": not AUTH_DISABLED,
+                **({"classroom": True} if hasattr(app.state, "classroom") else {})}
 
 
     @app.post("/api/password")
@@ -575,6 +576,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.post("/api/simulate")
     def simulate_(body: SimReq, u: str = Depends(user)):
         cfg = (store.running(body.target) if body.use_running else None) or store.candidate()
+        return predict(body, cfg)
+
+    def predict(body, cfg):
         ns = target_ns(body.target)
         links = system.get_links(ns)
         addrs_of = {l["name"]: [a.split("/")[0] for a in l["addresses"]] for l in links}
@@ -643,6 +647,21 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return ids.alerts(limit)
 
     # ------------------------------------------------------------ lab
+    # Only the private classroom launcher attaches a terminal. No shell or control API.
+    @app.get("/api/lab/classroom")
+    def lesson(since: str = "", u: str = Depends(user)):
+        room = getattr(app.state, "classroom", None)
+        if not room:
+            return {"active": False}
+        snapshot = room.snapshot()
+        # Immutable, newest first. Never reuse across a reset or different classroom.
+        records = snapshot["records"]
+        if records and since == snapshot["session"] + "." + records[0]["id"]:
+            snapshot.pop("records")
+        return snapshot
+
+    app.state.predict = predict
+
     @app.get("/api/lab")
     def lab_status(u: str = Depends(user)):
         return lab.status(data_dir)

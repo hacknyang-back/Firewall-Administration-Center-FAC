@@ -149,3 +149,15 @@ def test_auto_rollback_on_timeout(env):
     assert probe("fac-lan", "tcp", "203.0.113.50", 80)["result"]["ok"]  # previous (working) ruleset back
     # restore candidate for other tests
     store.save_candidate(store.running("lab"))
+
+
+def test_only_owner_can_reuse_or_remove_lab(env, tmp_path):
+    _, _, owner = env
+    original = lab._read_pids(owner)
+    assert lab.status(owner)["owned"] is True
+    assert lab.status(tmp_path)["owned"] is False
+    assert not lab.create(tmp_path)["ok"]
+    assert not lab.destroy(tmp_path)["ok"]
+    same = lab.create(owner)
+    assert same["ok"] and same["reused"] and not same["steps"]
+    assert lab._read_pids(owner) == original and all(same["status"]["servers"].values())
