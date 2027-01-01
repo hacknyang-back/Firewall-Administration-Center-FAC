@@ -1,0 +1,1 @@
+{"timestamp":"2027-01-01T09:30:00.000000+0900","event_type":"alert","flow_id":71,"src_ip":"192.168.10.10","dest_ip":"172.16.10.10","src_port":22,"dest_port":40400,"proto":"TCP","alert":{"signature_id":900001,"severity":2,"signature":"Synthetic classroom observation","action":"allowed","source":{"ip":"172.16.10.10"}}}

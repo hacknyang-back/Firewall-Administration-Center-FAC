@@ -22,6 +22,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -122,7 +123,19 @@ def _alive(pid: int) -> bool:
         return False
 
 
+_lifecycle = threading.RLock()
+
+
 def create(data_dir: Path) -> dict:
+    with _lifecycle:
+        names = _netns_list()
+        if any(_exists(n, names) for n in [FW, *HOSTS, *EXTRA_HOSTS]):
+            err = "Practice Lab already exists or is incomplete. Check its owner before removing it."
+            return {"ok": False, "error": err, "steps": [{"cmd": "ip netns list", "ok": False, "err": err}]}
+        return _create(data_dir)
+
+
+def _create(data_dir: Path) -> dict:
     steps = []
 
     def do(argv, ns=None):
@@ -130,10 +143,9 @@ def create(data_dir: Path) -> dict:
         steps.append({"cmd": r.cmdline, "ok": r.ok, "err": r.stderr.strip()[:200]})
         return r
 
-    if _exists(FW):
-        destroy(data_dir)
     for n in [FW, *HOSTS]:
-        do(["ip", "netns", "add", runner.labns(n)])
+        if not do(["ip", "netns", "add", runner.labns(n)]).ok:
+            return {"ok": False, "steps": steps}
         do(["ip", "link", "set", "lo", "up"], ns=n)
     for n, h in HOSTS.items():
         do(["ip", "link", "add", h["fw_if"], "netns", runner.labns(FW), "type", "veth", "peer", "name", "eth0",
@@ -147,7 +159,8 @@ def create(data_dir: Path) -> dict:
     for ip in SITES:
         do(["ip", "addr", "add", f"{ip}/24", "dev", "eth0"], ns="fac-wan")
     for n, h in EXTRA_HOSTS.items():
-        _create_extra(n, h, do)
+        if not _create_extra(n, h, do):
+            return {"ok": False, "steps": steps}
     do(["sysctl", "-w", "net.ipv4.ip_forward=1"], ns=FW)
     # per-flow byte/packet accounting (per network namespace, default off)
     runner.run(["sysctl", "-w", "net.netfilter.nf_conntrack_acct=1"], ns=FW)
@@ -166,6 +179,11 @@ def create(data_dir: Path) -> dict:
 
 
 def destroy(data_dir: Path) -> dict:
+    with _lifecycle:
+        return _destroy(data_dir)
+
+
+def _destroy(data_dir: Path) -> dict:
     from . import other_table
     other_table.forget_timer()                  # the table goes with the namespace; its timer must not meet the next Lab
     for pid in _read_pids(data_dir).values():
@@ -234,12 +252,13 @@ def _stop_lab_processes(data_dir: Path) -> None:
             procs.stop(data_dir, name, ns)
 
 
-def _create_extra(n: str, h: dict, do) -> None:
+def _create_extra(n: str, h: dict, do) -> bool:
     """Attach an extra host behind ``h['via']`` and publish it on that segment
     with proxy ARP (ip-sysctl: proxy_arp)."""
     via = h["via"]
     ip = h["ip"].split("/")[0]
-    do(["ip", "netns", "add", runner.labns(n)])
+    if not do(["ip", "netns", "add", runner.labns(n)]).ok:
+        return False
     do(["ip", "link", "set", "lo", "up"], ns=n)
     do(["ip", "link", "add", h["via_if"], "netns", runner.labns(via), "type", "veth", "peer", "name", "eth0",
         "netns", runner.labns(n)])
@@ -251,6 +270,7 @@ def _create_extra(n: str, h: dict, do) -> None:
     for i in ("eth0", h["via_if"]):
         runner.run(["sysctl", "-w", f"net.ipv4.conf.{i}.proxy_arp=1"], ns=via)
     runner.run(["sysctl", "-w", "net.ipv4.ip_forward=1"], ns=via)
+    return True
 
 
 def host_ip(src: str) -> str:
