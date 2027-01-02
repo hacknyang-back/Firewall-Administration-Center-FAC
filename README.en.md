@@ -1,23 +1,17 @@
-[한국어](README.md)　/　**HackNyang**　/　Stable release
-
-# FAC · Aegis · Ubuntu 22.04 / 24.04
+# HackNyang FAC · Aegis
 
 **Compare firewall rules with actual HTTP responses in an isolated lab.**
 
+[Download v0.8.0](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.8.0)　·　Ubuntu 22.04 / 24.04　·　[한국어](README.md)
+
+**Quick start**　Follow the install.sh instructions in a dedicated VM, run the health check and select the practice lab.
+
 Predict the outcomes of existing and new connections in the 19-unit course, then match logs by request ID.
 
-[Setup & usage](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/README.md) · [Tests](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/docs/verification/v0.8.0/README.md) · [History](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/CHANGELOG.md) · [Roadmap & gaps](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/docs/ROADMAP.md)
+<p align="center"><img src="docs/screenshots/readme/classroom.png" width="620" alt="HackNyang FAC · Aegis — Compare firewall rules with actual HTTP responses in an isolated lab."></p>
 
-<details open>
-<summary>View screenshot · FAC · Aegis · v0.8.0</summary>
-
-![FAC · Aegis — Compare firewall rules with actual HTTP responses in an isolated lab.](docs/screenshots/readme/classroom.png)
-
-</details>
-
-### Install & download
-
-Follow the install.sh instructions in a dedicated VM, run the health check and select the practice lab.
+<details>
+<summary><strong>Files and SHA-256</strong></summary>
 
 #### [v0.8.0](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.8.0) · 2027-01-01 UTC
 
@@ -26,10 +20,15 @@ Follow the install.sh instructions in a dedicated VM, run the health check and s
 
 [fac-aegis-v0.8.0.tar.gz.sha256](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/v0.8.0/fac-aegis-v0.8.0.tar.gz.sha256) · [SHA256SUMS-v0.8.0.txt](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/v0.8.0/SHA256SUMS-v0.8.0.txt)
 
-Before opening a file, compare its SHA-256 with the GitHub release digest above.
+Before launch, compare your file’s SHA-256 with the matching value above.
 
-### Evidence & limits
+</details>
+
+<details>
+<summary><strong>Test results, limitations and development history</strong></summary>
 
 1,080 local checks passed and one was skipped. A 61 min 9 s run covered 2,009 unique requests. Combined browser and driver memory grew. Physical NICs remain untested.
 
-The links above document the specified release. The default branch may also describe other versions.
+[Setup & usage](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/README.md) · [Tests](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/docs/verification/v0.8.0/README.md) · [History](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/CHANGELOG.md) · [Roadmap & gaps](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/docs/ROADMAP.md)
+
+</details>
