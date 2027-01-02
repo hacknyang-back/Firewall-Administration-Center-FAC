@@ -14,6 +14,44 @@
   <p><a href="#디자인-네-가지-v050">디자인</a> · <a href="#v04에서-달라진-것">v0.4</a> · <a href="#주요-기능">주요 기능</a> · <a href="#아키텍처">아키텍처</a> · <a href="#화면-갤러리">화면</a> · <a href="#교육-시스템">교육</a> · <a href="#검증-기록">검증 기록</a> · <a href="#security--trust">Security &amp; Trust</a> · <a href="#개발-진행도와-로드맵">로드맵</a> · <a href="#빠른-시작">빠른 시작</a></p>
 </div>
 
+[English](README.en.md)　/　**HackNyang**　/　정식판
+
+## FAC · Aegis · Ubuntu 22.04 / 24.04
+
+**격리 실습에서 방화벽 규칙과 실제 HTTP 응답을 대조합니다.**
+
+19단원 과정에서 기존 연결과 새 연결의 결과를 예측한 뒤 요청 번호로 기록을 맞춰 보세요.
+
+[설치·사용](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/README.md) · [검증](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/docs/verification/v0.8.0/README.md) · [개발 기록](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/blob/3c7a7e954b4b4bed6be267b047b821ba78d4217f9689479ab5f9e662835284d6/docs/ROADMAP.md)
+
+<details>
+<summary>화면 보기 · FAC · Aegis · v0.8.0</summary>
+
+![FAC · Aegis — 격리 실습에서 방화벽 규칙과 실제 HTTP 응답을 대조합니다.](docs/screenshots/readme/classroom.png)
+
+</details>
+
+### 설치와 다운로드
+
+전용 VM에서 설치 안내를 따라 install.sh를 실행하고 상태 진단 후 실습 모드를 선택합니다.
+
+#### [v0.8.0](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/tag/v0.8.0) · 2027-01-01 UTC
+
+- [fac-aegis-v0.8.0.tar.gz](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/v0.8.0/fac-aegis-v0.8.0.tar.gz)  
+  SHA-256 `82de3111fe1aae1f968c9389fd88a3f0fd7d52a2e2ee7d95a880cc2e03f1479e`
+
+[fac-aegis-v0.8.0.tar.gz.sha256](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/v0.8.0/fac-aegis-v0.8.0.tar.gz.sha256) · [SHA256SUMS-v0.8.0.txt](https://github.com/hacknyang-back/Firewall-Administration-Center-FAC/releases/download/v0.8.0/SHA256SUMS-v0.8.0.txt)
+
+실행 전 파일별 SHA-256을 위 GitHub 릴리스 값과 대조하세요.
+
+### 확인한 범위와 한계
+
+로컬 1,080건 통과·1건 제외. 61분 9초 동안 고유 요청 2,009건을 관찰했고 브라우저와 시험 도구의 합산 메모리가 늘었습니다. 물리 NIC는 미검증입니다.
+
+위 근거는 링크한 발행판 기준입니다. 아래에는 기본 브랜치의 상세 사용법과 이전 판의 기록이 포함될 수 있습니다.
+
+---
+
 <br>
 
 FAC는 존·주소·서비스 객체와 정책을 하나의 nftables 룰셋으로 컴파일해 Linux 커널에 적용합니다. 운영자는 콘솔에서 **어떤 규칙에 적중했는지**, **NAT가 주소와 포트를 어떻게 바꿨는지**, **적용 결과를 언제 확정해야 하는지** 확인합니다. 학습자는 같은 콘솔에서 적용 대상을 **Practice Lab**으로 바꿔, 네트워크 네임스페이스 안의 실제 트래픽으로 결과를 비교합니다.
